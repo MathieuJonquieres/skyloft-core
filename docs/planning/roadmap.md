@@ -41,10 +41,12 @@ seam ([ADR-012](../adr/ADR-012-identity-and-authorization.md)), `skyloft serve` 
 ### M1b — Web shell (next)
 
 Runtime tab registry, import map with pinned `react`/`react-dom`/`@skyloft/sdk`, module
-bundle loading, tab rendering from `/api/system/modules`.
+bundle loading, tab rendering from `/api/system/modules`. The shell is served by the core
+on the same origin, code-split per tab, with a PWA manifest
+([ADR-013](../adr/ADR-013-browser-only-client.md)).
 
 **Done when** the `hello` tab appears in the browser after adding the module folder, with
-no rebuild of the shell and a single React instance.
+no rebuild of the shell, a single React instance, and no client install of any kind.
 
 ## M2 — `devices` module (pilot)
 

@@ -41,6 +41,7 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 | [ADR-010](docs/adr/ADR-010-device-data-contract.md) | Device identity, addresses, services, endpoints |
 | [ADR-011](docs/adr/ADR-011-distribution-and-security.md) | CLI, artifacts, registry, trust model |
 | [ADR-012](docs/adr/ADR-012-identity-and-authorization.md) | Identity seam now, accounts module later |
+| [ADR-013](docs/adr/ADR-013-browser-only-client.md) | The browser is the client; no local install |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |
 | [Machine configuration](docs/planning/machines-config.md) | `machines.toml`, address resolution |
 | [Accounts and permissions](docs/planning/accounts-and-permissions.md) | Roles, guests, shared dashboard (M7) |
@@ -48,6 +49,8 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 
 ## Non-goals
 
+- No client to install: the browser is the client
+  ([ADR-013](docs/adr/ADR-013-browser-only-client.md)). No APK, no Electron, no desktop app.
 - No cloud dependency, no telemetry, no account to create.
 - Not a Kubernetes-scale orchestrator: one host, Docker Compose, SQLite.
 - No mandatory Tailscale, no mandatory domain, no mandatory public exposure.
