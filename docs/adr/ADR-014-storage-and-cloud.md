@@ -176,9 +176,9 @@ one copy exists.
 
 ## Follow-ups
 
-- M5: `drive` with its local-disk backend first (it unblocks `ide`, `projects`, `agents`,
+- P2: `drive` with its local-disk backend first (it unblocks `ide`, `projects`, `agents`,
   `chat`), then `storage-s3` as the first remote backend.
-- M5: `backup-restic` as the first backup target, plus `skyloft backup verify`.
-- M8 (optional): `storage-webdav`, `storage-gdrive`, per-folder encryption ("vault").
+- P6: `backup-restic` as the first backup target, plus `skyloft backup verify`.
+- Later modules (optional): `storage-webdav`, `storage-gdrive`, per-folder encryption ("vault").
 - ADR-012 interaction: a backup password is an instance secret, not a per-user secret;
   drive quotas and shares are per user once `accounts` exists.

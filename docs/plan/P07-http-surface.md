@@ -1,0 +1,35 @@
+# P07 — HTTP surface
+
+Goal: a module can stream a video, receive an upload, expose a signed webhook and answer a
+public share link without owning any of the plumbing.
+
+### P07-01 ⬜ Streaming and `Range` pass-through (deps: P02-02)
+- **Do**: streamed responses, `Range`, `Content-Disposition`, backpressure, timeouts.
+- **Verify**: seeking in a 1 GB video does not read the whole file.
+- **Notes**: Everything stays same-origin and guarded.
+
+### P07-02 ⬜ Central upload limits and chunk handling (deps: P07-01)
+- **Do**: max body size, chunked uploads, resumable offsets, timeout, temp storage.
+- **Verify**: exceeding the limit is refused before the first byte is stored.
+- **Notes**: The drive (P21) consumes this; no module parses multipart by hand.
+
+### P07-03 ⬜ Public routes and rate limiting (deps: P02-03)
+- **Do**: `[public] paths` in `module.toml`, mounted without the guard, token validated by
+  the module, per-token rate limit in the core.
+- **Verify**: a public share link works with no cookie; the same token is throttled.
+- **Notes**: Needed for share links, login, OAuth callbacks and webhooks.
+
+### P07-04 ⬜ Webhook signature helper (deps: P07-03)
+- **Do**: HMAC + timestamp + replay window, constant-time compare.
+- **Verify**: a replayed or altered payload is refused.
+- **Notes**: GitHub and alert providers use it.
+
+### P07-05 ⬜ Error envelope and request id (deps: P06-04)
+- **Do**: `{code, message, hint?, request_id}` for every 4xx/5xx, no stack traces.
+- **Verify**: an unhandled module exception returns the envelope, not HTML.
+- **Notes**: Modules raise typed errors, the core renders them.
+
+### P07-06 ⬜ Proxy awareness, static assets, security headers (deps: P07-01)
+- **Do**: forwarded proto/host, HTTPS detection, immutable hashed assets, CORS off.
+- **Verify**: `doctor` detects plain HTTP and warns about degraded features.
+- **Notes**: One origin, one Caddy, one auth middleware.

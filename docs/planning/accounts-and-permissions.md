@@ -1,4 +1,4 @@
-# Accounts, roles and shared dashboards (post-1.0, milestone M7)
+# Accounts, roles and shared dashboards (post-1.0, milestone P11)
 
 Design notes for the multi-user feature. The architectural rule is fixed by
 [ADR-012](../adr/ADR-012-identity-and-authorization.md); this document describes the
@@ -31,7 +31,7 @@ skyloft module install accounts     # multi-user: wizard + login
 
 Data models must stay valid with **no user**: instance-scoped settings, instance-scoped
 secrets, and dashboards that work without an owner row. This is a constraint on module
-authors from M3 onward, not a M7 detail.
+authors from core 1.0 onward, not a P11 detail.
 
 ## Switching modes
 
@@ -48,7 +48,7 @@ The demotion refuses when the instance is reachable from an untrusted network, b
 ## What is in the core and what is a module
 
 ```text
-core (M1)                          accounts module (M7)
+core (M1)                          accounts module (P11)
 ─────────────────────────────────  ─────────────────────────────────────
 Principal, Role, sessions          login page, user CRUD
 authz.check / require              invitations, passkey enrollment
@@ -191,7 +191,7 @@ Every authenticated action logs `principal, permission, resource, result`. The
 4. Uninstalling `accounts` requires typing the instance name, then returns to `trusted`
    with the synthetic owner.
 
-## Out of scope for M7
+## Out of scope for P11
 
 - Per-tab grants per member (roles only at first).
 - Teams, organizations, nested groups.

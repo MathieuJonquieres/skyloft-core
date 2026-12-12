@@ -1,0 +1,34 @@
+# P05 — Events, jobs and scheduling
+
+Goal: a module can push an event to the browser and run work in the background without
+building its own queue, websocket or scheduler.
+
+### P05-01 ⬜ Event bus with permission filtering (deps: P02-03, P04-01)
+- **Do**: publish from a module or the core; subscribers filtered by principal and role.
+- **Verify**: a guest subscriber never receives an admin event.
+- **Notes**: No module-to-module subscription; contracts only.
+
+### P05-02 ⬜ SSE endpoint with heartbeat and reconnect (deps: P05-01)
+- **Do**: `/api/events`, `Last-Event-ID`, heartbeat, clean disconnect.
+- **Verify**: reconnect resumes after the last received id; no leak on disconnect.
+- **Notes**: The shell consumes it through the UI SDK.
+
+### P05-03 ⬜ WebSocket support behind the guard (deps: P05-01)
+- **Do**: upgrade handshake resolves the principal, permission checked once, close codes.
+- **Verify**: anonymous upgrade refused; revoked session closes the socket.
+- **Notes**: Needed by terminal (P27), CRDT sync (P28) and live logs.
+
+### P05-04 ⬜ Job queue with retries, timeout and cancellation (deps: P04-01)
+- **Do**: enqueue, idempotency key, backoff, timeout, cancel, persisted state.
+- **Verify**: a job survives a restart and resumes or fails with a reason.
+- **Notes**: One scheduler, not twelve; modules declare jobs in their manifest.
+
+### P05-05 ⬜ Persisted scheduler (deps: P05-04)
+- **Do**: interval and cron schedules, per-module ownership, visible next run.
+- **Verify**: a schedule survives restart and does not double-fire.
+- **Notes**: Alerts (P29) and Renovate (P26) depend on it.
+
+### P05-06 ⬜ Job lifecycle events to the UI (deps: P05-02, P05-04)
+- **Do**: queued/running/failed/done events, progress percentage.
+- **Verify**: the drive upload shows progress without polling.
+- **Notes**: Defined once here so no module invents its own progress protocol.

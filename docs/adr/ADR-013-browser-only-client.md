@@ -100,5 +100,5 @@ a Skyloft install.
 ## Follow-ups
 
 - M1b: SPA served by the core, same origin, code-split per tab, installable manifest.
-- M6: `doctor` reports secure-context status and which features are degraded.
-- M7: passkeys require the final hostname to be fixed before enrollment.
+- M3: `doctor` reports secure-context status and which features are degraded.
+- P11: passkeys require the final hostname to be fixed before enrollment.

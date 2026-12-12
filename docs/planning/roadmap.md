@@ -1,27 +1,43 @@
 # Roadmap
 
-Milestones for the distributable line. Each milestone leaves the private v1 instance
-untouched and ends with a verifiable result, not a list of files.
+Two tracks, in this order: **finish the core, then build modules**. A module is only
+started once the core it runs on is frozen at 1.0, so adding a module never requires
+editing the core ([ADR-015](../adr/ADR-015-core-first-and-sdk-freeze.md)).
 
 Rules:
 
 - One branch, `main` stays green.
 - No code from v1 is merged; v2 never imports from the v1 path.
 - A milestone is done only when its *Definition of done* is executed, not reviewed.
+- The operational tracker is [docs/plan/STATUS.md](../plan/STATUS.md): numbered parts,
+  dependencies and status. This roadmap holds the rationale, the tracker holds the work.
 
-## M0 — Specifications
+## Core track
 
-Deliverables: ADR-009, ADR-010, ADR-011, module format, machine configuration,
-examples, this roadmap.
+The core is complete when a module author can build everything in the
+[feature inventory](feature-inventory.md) without touching core code, and the
+[completeness checklist](core-completeness.md) is fully checked.
 
-**Done when** the three ADRs are accepted and the two open defaults (uninstall policy,
-exposure default) are decided.
+| Milestone | Subject | State |
+|---|---|---|
+| M0 | Specifications | ✅ |
+| M1 | Runtime: loader, guard, contracts, shell | 🟡 M1a done, M1b next |
+| M2 | Core services: data, secrets, events, jobs, settings, audit | ⬜ |
+| M3 | Lifecycle, CLI, distribution | ⬜ |
+| M4 | SDK surface, contract suite, template, authoring docs | ⬜ |
+| M5 | Freeze 1.0: upgrade proof, security pass, publish the core | ⬜ |
 
-## M1 — Loader, contracts, `hello` module
+### M0 — Specifications ✅
 
-Split in two because the backend and the web shell have different failure modes.
+ADR-009 → ADR-015, module format, machine configuration, drive spec, accounts spec,
+feature inventory, this roadmap.
 
-### M1a — Backend loader (done)
+**Done when** every architectural question that would force a core rewrite later has a
+written answer. Reached on 2026-12-12.
+
+### M1 — Runtime
+
+#### M1a — Backend loader ✅
 
 `module.toml` validated with pydantic, actionable errors, dynamic import under a
 per-module package, `/api/m/<id>` mounting, per-module guard, contract registry, identity
@@ -38,106 +54,114 @@ seam ([ADR-012](../adr/ADR-012-identity-and-authorization.md)), `skyloft serve` 
 - a guest is refused `hello:write`; a route without a declared permission is
   operator-only; `/api/system/*` is operator-only.
 
-### M1b — Web shell (next)
+#### M1b — Web shell (next)
 
 Runtime tab registry, import map with pinned `react`/`react-dom`/`@skyloft/sdk`, module
-bundle loading, tab rendering from `/api/system/modules`. The shell is served by the core
-on the same origin, code-split per tab, with a PWA manifest
+bundle loading, tab rendering from `/api/system/modules`, error boundary per tab. Served
+by the core on the same origin, code-split per tab, PWA manifest
 ([ADR-013](../adr/ADR-013-browser-only-client.md)).
 
 **Done when** the `hello` tab appears in the browser after adding the module folder, with
-no rebuild of the shell, a single React instance, and no client install of any kind.
+no rebuild of the shell, a single React instance, a broken bundle isolated to its tab, and
+no client install of any kind.
 
-## M2 — `devices` module (pilot)
+### M2 — Core services
 
-Scope: extract address editing, SSH, power/WoL, reachability and facts from the core into
-`skyloft-modules/devices`. Caller-aware resolution implemented and tested. Scoped secret
-for SSH keys. Orphan bindings rendered.
+Everything a module is allowed to rely on, implemented once and tested:
 
-**Done when**
+- core SQLite database with a transactional migration runner;
+- scoped secret store, encrypted at rest, per-module namespace;
+- event bus (SSE) and background jobs with retries and cancellation;
+- settings registry (instance defaults, module schemas) with generated form metadata;
+- audit log (who did what, module, timestamp, outcome);
+- container module runtime (Compose fragment merge, health, logs);
+- public route declaration for modules that must answer without a session (share links);
+- HTTP plumbing: streaming and `Range` proxy, per-module error mapping, request ids.
 
-- the Devices tab is served by the module and no core file imports the old device code;
-- two machines (one `static` only, one `magicdns`) produce correct endpoints;
-- the same service resolves to a LAN URL for `caller=lan` and a tailnet URL for
-  `caller=tailnet`;
-- a probe failure returns the structured error with every candidate tried.
+**Done when** every item has a test and a fake module proves it from the outside; a
+restart preserves jobs, secrets and settings; no module needs a core import outside
+`skyloft.sdk`.
 
-## M3 — CLI and distribution
+### M3 — Lifecycle, CLI and distribution
 
-Scope: `skyloft init/make/doctor`, `module install/uninstall/update/list/info/audit`,
-lockfile, per-module venv, code/state separation, generated Compose, artifact verification
-(sha256 + Ed25519), `--dry-run`, rollback.
-
-**Done when**
-
-- `install devices` → `uninstall devices` → state intact → `install devices` → state and
-  port recovered;
-- `uninstall` of a consumed provider is refused with the exact command to run first;
-- `skyloft make` on a clean host reaches a healthy UI in under 10 minutes;
-- a tampered artifact is rejected before any file lands in `modules/`.
-
-## M4 — Public SDK, template, CI
-
-Scope: `skyloft module new`, template repository, contract tests, `module lint`
-(manifest, api, sdk range, external React, permissions), settings-form generation for the
-four supported field types, signing documentation.
+- `skyloft init / make / doctor`;
+- `module install / uninstall / update / list / info / audit`, `--dry-run`, rollback;
+- `skyloft.lock` as the committed source of truth;
+- signed artifacts (sha256 + Ed25519), trust levels, registry client;
+- one virtualenv and one database per module, code/state separation;
+- generated Compose, restart semantics, healthchecks;
+- `backup` / `restore` / `verify` commands for the core engine.
 
 **Done when**
 
-- someone outside the project writes a working module from the docs alone;
-- `lint` rejects a module that bundles its own React;
-- the template CI builds, lints, packs and verifies a signature on a tag.
+- `install hello` → `uninstall hello` → state intact → `install hello` → state recovered;
+- uninstalling a consumed provider is refused with the exact command to run first;
+- a tampered artifact is rejected before any file lands in `modules/`;
+- `make` on a clean host reaches a healthy UI in under 10 minutes;
+- `backup verify` restores a snapshot and compares hashes.
 
-## M5 — Migrate the remaining modules
+### M4 — SDK surface and contract suite
 
-Every v1 feature has a placement and a contract in the
-[feature inventory](feature-inventory.md). Order, chosen so each step is verifiable by an
-`uninstall` → `install` cycle: `drive` → `ai` + `voice` → `chat` → `backup-restic` →
-`github` + `projects` → `agents` + `ide` → `sync` + `play` → `alerts`.
-
-**Done when**
-
-- the core contains no concrete tab or feature router;
-- each migration is validated by an `uninstall` → `install` cycle;
-- `ai` binds Ollama through `services.registry` on a machine chosen from hardware facts;
-- `drive` passes its acceptance criteria (phone upload resumed, trash restore, revocable
-  share link, backend switch with verified checksums) —
-  [spec](drive.md);
-- `backup-restic` passes `skyloft backup verify` against a remote target
-  ([ADR-014](../adr/ADR-014-storage-and-cloud.md)).
-
-## M6 — Publish
-
-Scope: clean repository (no personal addresses, no inventory, no secrets in history),
-README, LICENSE, CONTRIBUTING, module authoring guide, container images, `v0.1.0` tag,
-`skyloft-registry` with one official module.
-
-**Done when** a third party deploys the core and installs an official and a community
-module, and `skyloft doctor` is clean.
-
-## M7 (post-1.0) — Accounts and shared dashboard
-
-Scope: `accounts` module — login, users, roles, invitations, passkeys, per-user
-dashboards and one shared dashboard for guests. See
-[accounts and permissions](accounts-and-permissions.md) and
-[ADR-012](../adr/ADR-012-identity-and-authorization.md).
-
-The **seam is already in M1** (`principal`, `authz.require`, route permissions, fact
-visibility). M7 only implements the module and the UI.
+- Final public SDK (`skyloft.sdk`, `@skyloft/sdk`), versioned, documented;
+- every contract from the inventory: protocol, DTOs, error model, version;
+- conformance kit: each contract ships a fake provider and a fake consumer, including
+  timeouts, errors and pagination;
+- `skyloft module new`, template repository, `module lint`, settings-form generation;
+- authoring guide: a module from zero to signed release in one document.
 
 **Done when**
 
-- a guest opens the shared dashboard on a phone and sees status only — no address, no
-  SSH user, no action button;
-- a member uses chat and their own GitHub token without seeing another member's;
-- removing a user revokes their sessions and deletes their scoped secrets;
-- switching back to `trusted` mode is possible and documented.
+- the fake modules exercise every contract and every lifecycle transition in CI;
+- an outside author builds a working module from the docs alone;
+- `lint` rejects a module that bundles its own React, declares an unknown contract or
+  targets an unsatisfiable SDK range.
+
+### M5 — Freeze 1.0
+
+- upgrade test: an instance with modules on core 1.0.0 upgrades to 1.1.0 without a manual
+  step, and the reverse (rollback) is documented;
+- security pass: threat model, dependency audit, secret handling, path traversal, upload
+  limits, rate limiting on public routes;
+- compatibility policy in force: additive-only SDK, N and N-1 supported, deprecation
+  window;
+- clean repository, README, LICENSE, CONTRIBUTING, container images, `v1.0.0` tag,
+  `skyloft-registry` seeded.
+
+**Done when** a third party deploys the core, installs `hello`, writes a trivial module
+from the docs, and `doctor` is clean — all without cloning anything but the release.
+
+## Module track
+
+Starts **after** core 1.0. Each module is an independent release with its own version; the
+core is not edited to add one. Order is dependency order, not importance.
+
+| # | Module | Why now |
+|---|---|---|
+| P1 | `devices` | validates the address/resolution/secret contracts against reality |
+| P2 | `drive` | the cloud interface; unblocks everything that touches files |
+| P3 | `storage-s3` | the first remote `files.backend` |
+| P4 | `ai` + `voice` | first real consumers of `devices` and `services.registry` |
+| P5 | `chat` | first module consuming three contracts at once |
+| P6 | `backup-restic` | proves the backup engine against a real remote |
+| P7 | `github` + `projects` | external APIs and user-scoped secrets |
+| P8 | `agents` + `ide` | heaviest processes, first container modules |
+| P9 | `sync` + `play` | small and independent |
+| P10 | `alerts` | last, because a notification bug during a migration is worst possible |
+| P11 | `accounts` | multi-user, shared dashboard, passkeys ([spec](accounts-and-permissions.md)) |
+
+P1–P10 migrate the v1 features listed in the [feature inventory](feature-inventory.md).
+P11 is new work, deliberately last.
+
+**Definition of done for a module** (applies to each): installs and uninstalls without
+losing state; its tab works on a phone with no client install; its permissions are
+enforced; it passes the contract conformance suite; it runs against a frozen core without
+a core patch.
 
 ## Cutover
 
-v1 is frozen for features and keeps running. v2 becomes the reference when M3 is done and
-the M2 pilot is in daily use. Fixes needed by both are copied file by file, never merged.
-Delete v1 only after two weeks of clean operation on v2.
+v1 is frozen for features and keeps running. v2 becomes the reference when core 1.0 is
+published and the P1 pilot is in daily use. Fixes needed by both are copied file by file,
+never merged. Delete v1 only after two weeks of clean operation on v2.
 
 ## Decided defaults
 
@@ -145,19 +169,21 @@ Delete v1 only after two weeks of clean operation on v2.
 |---|---|
 | Python baseline | **3.13 minimum**, tested on 3.13 and 3.14 (`ruff target-version = py313`) |
 | License | **MIT** |
+| Core before modules | **yes** — no feature module before core 1.0 ([ADR-015](../adr/ADR-015-core-first-and-sdk-freeze.md)) |
+| SDK stability after 1.0 | **additive only**; breaking change = major, N and N-1 supported |
 | Uninstall default | **keep** state and scoped secrets; `--purge` removes both |
 | Restart after in-process uninstall | **automatic** via the service manager; manual only in dev mode |
 | Default address order | operator order; `init` seeds `static` first |
 | Default service exposure | **`any`** (sensitive services are tightened per binding) |
 | Two bindings of one service per machine | **refused** in v1 |
-| Identity mode at 1.0 | **`trusted`** (synthetic owner); accounts module in M7 |
+| Identity mode at 1.0 | **`trusted`** (synthetic owner); accounts module is P11 |
 | `skyloft.lock` | committed, for reproducible deployments |
 
 ## Not building
 
 - A dependency resolver, a marketplace UI, or a plugin rating system.
 - Hot reload of in-process modules in production.
-- Multi-host orchestration, clustering, RBAC beyond operator vs device.
+- Multi-host orchestration, clustering, RBAC beyond owner/admin/member/guest.
 - A generic form engine beyond four field types.
 - A second packaging ecosystem for Python or JavaScript dependencies.
 
@@ -165,6 +191,8 @@ Delete v1 only after two weeks of clean operation on v2.
 
 | Risk | Mitigation |
 |---|---|
+| The core is designed against imagined modules | Contract suite with realistic fake providers and consumers, written before any real module (M4) |
+| "Frozen" becomes an excuse to stagnate | Additive-only minor releases; new capability = new contract, never a semantic change |
 | In-process permissions cannot be enforced | Community modules default to containers; `audit` is explicit about limits |
 | Signing key loss blocks updates | Documented key rotation; `--trust` as an emergency escape hatch |
 | Restart required after in-process changes | Only in-process modules; containers are restart-free |

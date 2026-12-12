@@ -116,7 +116,7 @@ browser ── POST /uploads (name, size, checksum, parent) ──▶ upload id 
 - Behind `accounts`: a "Shared with me" view and per-user grants. In `trusted` mode only
   links exist.
 
-Open point for M4: the core guard currently treats every module route as authenticated.
+Open point for M2: the core guard currently treats every module route as authenticated.
 Public share routes need a declared exemption in `module.toml` (for example
 `[public] paths = ["/s/{token}"]`), mounted without the principal guard, with the module
 validating the token and the core applying rate limiting. To be specified with the SDK,
@@ -127,9 +127,9 @@ not improvised in the module.
 | Backend | Module | Status |
 |---|---|---|
 | Local disk | built into `drive` | default, zero configuration |
-| S3-compatible (R2, B2, MinIO, Scaleway) | `storage-s3` | M5 |
-| WebDAV / Nextcloud | `storage-webdav` | M8 |
-| Google Drive | `storage-gdrive` | M8, OAuth per instance |
+| S3-compatible (R2, B2, MinIO, Scaleway) | `storage-s3` | P3 |
+| WebDAV / Nextcloud | `storage-webdav` | later |
+| Google Drive | `storage-gdrive` | later, OAuth per instance |
 
 Switching backend is a background migration: copy blobs, verify every checksum, flip the
 active backend, keep the old one read-only until the operator deletes it. The tree and the
@@ -159,7 +159,7 @@ A file owned by another user is not readable unless shared, once `accounts` exis
 - Full-text content search at 1.0: name and metadata search first.
 - Being a backup: deleting a file is immediate; `backup-restic` protects the instance.
 
-## 10. Acceptance criteria (M5)
+## 10. Acceptance criteria (P2)
 
 1. Upload a 1 GB file from a phone, interrupt the connection at 60 %, reconnect: the upload
    resumes and the checksum matches.

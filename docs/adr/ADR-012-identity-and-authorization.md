@@ -1,6 +1,6 @@
 # ADR-012 — Identity seam and authorization
 
-- **Status**: Accepted (seam in M1); accounts module deferred to M7
+- **Status**: Accepted (seam in M1); accounts module deferred to P11
 - **Date**: 2026-12-12
 - **Depends on**: [ADR-009](ADR-009-core-modules-and-sdk.md)
 
@@ -10,7 +10,7 @@ v1 assumes a single operator on a trusted network: identity arrives as a Tailsca
 header, and every endpoint is open to that operator. That is correct for one person and
 wrong for the stated goal of a *shared* dashboard that other people can look at.
 
-Multi-user support will ship as an installed module (M7), not in 1.0. But the **seam**
+Multi-user support will ship as an installed module (P11), not in 1.0. But the **seam**
 must exist from the first module: if modules reach for "the current user" ad hoc, or
 assume every caller is the owner, adding accounts later means rewriting every handler of
 every module — including third-party ones, which then break.
@@ -25,8 +25,8 @@ ADR.
 | Concern | Owner | When |
 |---|---|---|
 | `Principal`, `Role`, session plumbing, `authz.check` | **core** | M1 |
-| login page, user CRUD, invitations, passkeys, OIDC | **module** (`accounts`) | M7 |
-| tab audience, per-user dashboard layouts, grants UI | **module** (`accounts`) | M7 |
+| login page, user CRUD, invitations, passkeys, OIDC | **module** (`accounts`) | P11 |
+| tab audience, per-user dashboard layouts, grants UI | **module** (`accounts`) | P11 |
 
 A module *never* decides "who is allowed". It asks the core, which is the only place a
 policy can be enforced consistently, and the only place that cannot be bypassed by
@@ -167,7 +167,7 @@ audience = "guest"   # guest | member | admin | owner
 
 | Alternative | Why rejected |
 |---|---|
-| Add identity with the accounts module in M7 | Every module handler must be touched, including third-party ones. |
+| Add identity with the accounts module in P11 | Every module handler must be touched, including third-party ones. |
 | Let modules decide access themselves | One buggy module becomes a privilege escalation for the whole instance. |
 | JWT in `localStorage` | Unusable on shared phones; revocation impossible without a server store anyway. |
 | Per-user isolated tenants | Different product; single instance, several people. |
@@ -180,4 +180,4 @@ audience = "guest"   # guest | member | admin | owner
 - Does `admin` get deinstallation rights, or only installation? (Recommendation: both,
   but every action is audited and `owner` can revoke.)
 - Fine-grained per-tab grants per member, or role sets only? (Recommendation: roles only
-  in M7; grants table in M8 if someone asks.)
+  in P11; grants table in a later module if someone asks.)

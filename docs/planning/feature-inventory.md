@@ -3,7 +3,7 @@
 Every feature of the private v1 instance must exist in v2, and the question for each is
 only: **core or module, and behind which contract?**
 
-Goal: at the end of M5, the core contains no concrete feature — only plumbing and
+Goal: at core 1.0, the core contains no concrete feature — only plumbing and
 contracts. The list below is the scope of that migration; anything not listed is either
 plumbing or out of scope.
 
@@ -30,7 +30,7 @@ plumbing or out of scope.
 | Remote file backends: S3, WebDAV, Drive | modules `storage-s3`, `storage-webdav`, `storage-gdrive` | provides `files.backend` |
 | Sync: CRDT documents | module `sync` | requires `files.storage` |
 | Play: Parsec launch, desktop switch | module `play` | requires `devices.inventory` |
-| Accounts: login, roles, shared dashboard | module `accounts` (M7) | provides `auth.provider` |
+| Accounts: login, roles, shared dashboard | module `accounts` (P11) | provides `auth.provider` |
 
 ## What stays in the core, and why
 
@@ -60,25 +60,30 @@ sign the contract inventory is missing an entry, not that the core should absorb
 | `voice.transcription` / `voice.synthesis` | `voice` | `chat` |
 | `notifications.transport` | core | `alerts`, `accounts`, `agents` |
 | `backup.target` | `backup-restic` | core backup engine |
-| `auth.provider` | `accounts` (M7) | core auth |
+| `auth.provider` | `accounts` (P11) | core auth |
 
 A contract is the only way two modules interact. If module A needs something from module
 B, the answer is a contract name, added to the SDK — never an import.
 
-## Migration order (M5)
+## Build order
 
-Ordered so each step is verifiable by `uninstall` → `install` without losing state:
+The core is finished first ([ADR-015](../adr/ADR-015-core-first-and-sdk-freeze.md), and
+the [completeness checklist](core-completeness.md) is the gate). Modules start at core
+1.0 and are released independently, in this order:
 
-1. `devices` — the pilot, proves addresses, endpoints, SSH secrets, WoL actions.
-2. `drive` — the cloud interface: upload, browse, download, share, trash. Unblocks
-   everything that touches files. Local backend first, `storage-s3` right after.
-3. `ai` + `voice` — inference and speech, first real consumers of `devices` and services.
-4. `chat` — the first feature that consumes three contracts at once.
-5. `backup-restic` — proves the core engine against a real remote.
-6. `github`, `projects` — external APIs and user-scoped secrets.
-7. `agents`, `ide` — the heaviest processes, first container modules.
-8. `sync`, `play` — small and independent.
-9. `alerts` — last, because a notification bug during a migration is worst possible.
+| # | Module | Why now |
+|---|---|---|
+| P1 | `devices` | validates addresses, resolution and scoped secrets against reality |
+| P2 | `drive` | the cloud interface; unblocks everything that touches files |
+| P3 | `storage-s3` | the first remote `files.backend` |
+| P4 | `ai` + `voice` | first real consumers of `devices` and `services.registry` |
+| P5 | `chat` | first module consuming three contracts at once |
+| P6 | `backup-restic` | proves the backup engine against a real remote |
+| P7 | `github`, `projects` | external APIs and user-scoped secrets |
+| P8 | `agents`, `ide` | the heaviest processes, first container modules |
+| P9 | `sync`, `play` | small and independent |
+| P10 | `alerts` | last, because a notification bug during a migration is worst possible |
+| P11 | `accounts` | multi-user, shared dashboard, passkeys |
 
 ## Out of scope
 

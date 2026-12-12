@@ -1,0 +1,29 @@
+# P10 — Freeze 1.0
+
+Goal: prove the interface can be frozen. After this part, a module that works on 1.0 keeps
+working on every 1.x, and a module can be added without editing the core.
+
+### P10-01 ⬜ Upgrade and downgrade proof (deps: P08-05, P09-03)
+- **Do**: instance with fixtures on N boots on N+1 with state intact; documented rollback.
+- **Verify**: both directions run in CI and `doctor` is clean after each.
+- **Notes**: An upgrade that cannot be undone is a one-way door.
+
+### P10-02 ⬜ Security pass and threat model (deps: P07-03, P08-03, P09-02)
+- **Do**: untrusted module, stolen token, malicious upload, traversal, SSRF, exfiltration.
+- **Verify**: every threat has a test or a documented, accepted limit.
+- **Notes**: Dependency audit and pinned lockfile in CI.
+
+### P10-03 ⬜ Compatibility policy enforced by tests (deps: P10-01)
+- **Do**: `api` major check, SDK range check, N and N-1 majors, deprecation warning.
+- **Verify**: a module pinned to `^1.0` loads on 1.x and is refused on 2.0 with a hint.
+- **Notes**: Additive-only minors; breaking change = major.
+
+### P10-04 ⬜ Release artifacts and clean repository (deps: P10-02, P10-03)
+- **Do**: images, `skyloft-registry` seed, CONTRIBUTING, authoring guide published.
+- **Verify**: no personal data or secret in git history; registry serves `hello`.
+- **Notes**: The registry starts with one module, by design.
+
+### P10-05 ⬜ Tag `v1.0.0` and outside-author trial (deps: P10-04)
+- **Do**: tag, release notes, a third party builds and installs a module from the docs.
+- **Verify**: their module works, `doctor` is clean, no core patch was needed.
+- **Notes**: The core is now frozen; modules start at P20.

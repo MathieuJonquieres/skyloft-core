@@ -1,0 +1,34 @@
+# P03 — Web shell
+
+Goal: the browser is the only client. The shell loads module bundles at runtime, with one
+React instance and no rebuild when a module is added.
+
+### P03-01 ⬜ Serve the shell from the core, same origin (deps: P02-06)
+- **Do**: static SPA at `/`, history fallback, cache headers for hashed assets.
+- **Verify**: `GET /` returns the shell; no CORS in the response.
+- **Notes**: No separate front-end host, ever.
+
+### P03-02 ⬜ Import map with pinned singletons (deps: P03-01)
+- **Do**: `react`, `react-dom`, `@skyloft/sdk` pinned; module bundles mark them external.
+- **Verify**: a fixture importing React twice still runs one instance.
+- **Notes**: The import map is generated, not hand-edited.
+
+### P03-03 ⬜ Runtime tabs and per-tab error boundary (deps: P03-02)
+- **Do**: read `/api/system/modules`, group/order/audience, lazy ESM load per tab.
+- **Verify**: adding `hello` shows a tab without rebuilding the shell.
+- **Notes**: A broken bundle blanks its tab only, never the shell.
+
+### P03-04 ⬜ UI SDK: hooks and API client (deps: P03-03, P02-03)
+- **Do**: `usePrincipal`, `usePermission`, `api`, `useSettings`, toast/dialog primitives.
+- **Verify**: `hello` uses the SDK and a non-owner sees the tab disabled correctly.
+- **Notes**: Modules never import shell internals.
+
+### P03-05 ⬜ PWA manifest, offline banner, mobile layout (deps: P03-01)
+- **Do**: installable shell, service worker caching the shell only, safe areas.
+- **Verify**: Lighthouse installability; offline shows a banner, not stale data.
+- **Notes**: HTTPS required; `doctor` reports degraded features in P08.
+
+### P03-06 ⬜ Render the `hello` tab and test it (deps: P03-03, P03-04)
+- **Do**: ship `modules/hello/ui/dist/index.js`, add a browser test.
+- **Verify**: `uv run pytest` plus one Playwright test, tab visible on a phone viewport.
+- **Notes**: Closes M1b; the first visual proof of the module contract.

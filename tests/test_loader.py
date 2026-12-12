@@ -169,7 +169,7 @@ def test_container_module_is_unsupported_for_now(tmp_path):
     module = module_state(client, "boxed")
 
     assert module["state"] == "unsupported"
-    assert "M3" in module["error"]
+    assert "container modules" in module["error"]
 
 
 def test_tab_descriptors_are_namespaced_by_module(tmp_path):

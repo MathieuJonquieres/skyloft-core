@@ -1,0 +1,29 @@
+# P04 — Data and secrets
+
+Goal: one core database, one database per module, and a secret store that a module cannot
+escape. This is the part that makes modules able to persist anything safely.
+
+### P04-01 ⬜ Core database and migration runner (deps: P02-06)
+- **Do**: SQLite with WAL, foreign keys, busy timeout, ordered migrations recorded by version.
+- **Verify**: `uv run pytest tests/test_db.py` — apply twice, one row per version.
+- **Notes**: A shipped migration is never edited; fix forward.
+
+### P04-02 ⬜ Encrypted secret store, scoped by module (deps: P04-01)
+- **Do**: AES-GCM, key from env or `state/secrets.key` (0600), scope bound to ciphertext.
+- **Verify**: tests for round-trip, scope isolation, tamper detection, no plaintext on disk.
+- **Notes**: `ctx.secret(name)` hardcodes the module scope; `instance` is core-only.
+
+### P04-03 ⬜ Per-module database and migration hook (deps: P04-01, P02-02)
+- **Do**: create `state/modules/<id>/data.db` on install, run the module's migrations.
+- **Verify**: install/uninstall/install keeps the file and its rows.
+- **Notes**: A module never opens the core database.
+
+### P04-04 ⬜ Backup engine: snapshot, restore, verify (deps: P04-01, P04-03)
+- **Do**: consistent copy of core DB, module DBs and state dirs, manifest of schema versions.
+- **Verify**: restore into scratch and compare hashes; refuse a future schema.
+- **Notes**: The engine is core; destinations arrive in P25 (`backup.target`).
+
+### P04-05 ⬜ Quota accounting and garbage collection (deps: P04-01)
+- **Do**: bytes per space/module, orphan blobs, expired jobs; CLI to run GC.
+- **Verify**: a deleted node releases its blob only when refcount reaches zero.
+- **Notes**: Hooks only; the drive consumes them in P21.

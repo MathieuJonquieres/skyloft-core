@@ -1,0 +1,54 @@
+# P01 — Specifications
+
+Goal: every decision that would force a core rewrite later is written, reviewed and
+accepted. No runtime code in this part.
+
+### P01-01 ✅ Core / module split, SDK and lifecycle (deps: —)
+- **Do**: ADR-009 — contracts, no enable/disable, hybrid trust model.
+- **Verify**: `docs/adr/ADR-009-core-modules-and-sdk.md` status Accepted.
+- **Notes**: Presence = installed; uninstall replaces enable/disable.
+
+### P01-02 ✅ Device data contract (deps: P01-01)
+- **Do**: ADR-010 — identity, facts, endpoints, caller-aware resolution.
+- **Verify**: address types and resolution rules listed in the ADR.
+- **Notes**: Static IP is a first-class address; Tailscale is optional.
+
+### P01-03 ✅ Distribution and trust (deps: P01-01)
+- **Do**: ADR-011 — CLI, signed artifacts, lockfile, venv and DB per module.
+- **Verify**: trust levels and uninstall transaction described.
+- **Notes**: Ansible stays private infra, never in the product.
+
+### P01-04 ✅ Identity seam and deferred accounts (deps: P01-01)
+- **Do**: ADR-012 — core enforces authorization from M1, accounts module later (P11).
+- **Verify**: role model, fact visibility and `trusted` mode documented.
+- **Notes**: A module never decides access; it calls `authz.require`.
+
+### P01-05 ✅ Browser-only client (deps: P01-03)
+- **Do**: ADR-013 — SPA served by the core, PWA instead of an APK.
+- **Verify**: exceptions and HTTPS requirements listed.
+- **Notes**: No desktop sync folder; uploads stay in the browser.
+
+### P01-06 ✅ Storage and cloud (deps: P01-03)
+- **Do**: ADR-014 — local disk authoritative, drive and backup as modules.
+- **Verify**: `files.storage`, `files.backend`, `backup.target` distinguished.
+- **Notes**: A backup bucket is never the drive bucket.
+
+### P01-07 ✅ Core first, interface frozen at 1.0 (deps: P01-01, P01-03)
+- **Do**: ADR-015 — no feature module before core 1.0; additive-only SDK after.
+- **Verify**: freeze table and compatibility policy accepted.
+- **Notes**: The user directive that started this part.
+
+### P01-08 ✅ Module format, machines, examples (deps: P01-01, P01-02)
+- **Do**: `module-format.md`, `machines-config.md`, TOML examples.
+- **Verify**: examples parse with `tomllib`.
+- **Notes**: `module.toml` is the manifest; `README.md` is for humans.
+
+### P01-09 ✅ Drive, accounts, feature inventory (deps: P01-06, P01-04)
+- **Do**: `drive.md`, `accounts-and-permissions.md`, `feature-inventory.md`.
+- **Verify**: every v1 feature has a module and a contract.
+- **Notes**: Drive spec includes upload, shares, quotas, backend migration.
+
+### P01-10 ✅ Completeness checklist and numbered tracker (deps: P01-07, P01-09)
+- **Do**: `core-completeness.md` plus `docs/plan/` with numbered parts and dependencies.
+- **Verify**: `uv run python scripts/plan_status.py --check` passes.
+- **Notes**: This part. The checklist is the gate for P10.

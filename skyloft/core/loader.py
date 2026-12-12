@@ -147,7 +147,7 @@ class ModuleLoader:
                     manifest=manifest,
                     state=ModuleState.UNSUPPORTED,
                     warnings=warnings,
-                    error="container modules are supported from M3; run it in dev mode for now",
+                    error="container modules are supported from M2; run it in dev mode for now",
                 )
             )
             return

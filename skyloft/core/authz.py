@@ -109,7 +109,7 @@ class DefaultAuthorizer(Authorizer):
         return dict(self._grants)
 
     def check(self, principal: Principal, permission: str, resource: str | None = None) -> bool:
-        del resource  # resource-scoped grants arrive with the accounts module (M7)
+        del resource  # resource-scoped grants arrive with the accounts module (P11)
         if principal.role is Role.OWNER:
             return True
         floor = self._grants.get(permission)

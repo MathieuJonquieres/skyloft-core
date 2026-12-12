@@ -1,0 +1,44 @@
+# P08 — Lifecycle, CLI and distribution
+
+Goal: `skyloft make` on a clean host, `skyloft module install <name>` for anything else,
+and a deployment that is reproducible from `skyloft.lock`.
+
+### P08-01 ⬜ Lockfile read, write and drift detection (deps: P02-02)
+- **Do**: record id, version, artifact hash, SDK range, contracts, source.
+- **Verify**: a modified lockfile is detected before install.
+- **Notes**: The lockfile is committed; it is the source of truth.
+
+### P08-02 ⬜ Signed artifacts, trust levels, registry client (deps: P08-01)
+- **Do**: sha256 + Ed25519, `official`/`community`/`--trust`, registry fetch with cache.
+- **Verify**: a tampered artifact is rejected before any file lands in `modules/`.
+- **Notes**: One official registry, community discovery via a GitHub topic.
+
+### P08-03 ⬜ Install transaction (deps: P08-02, P04-03)
+- **Do**: verify → unpack to temp → validate → venv → migrate → atomic move → register.
+- **Verify**: a failure at each step leaves no partial module and no lockfile entry.
+- **Notes**: One venv and one DB per module.
+
+### P08-04 ⬜ Uninstall transaction and dependent refusal (deps: P08-03)
+- **Do**: refuse if another module requires a provided contract; keep state; `--purge`.
+- **Verify**: uninstall `devices` while a consumer exists prints the exact command to run.
+- **Notes**: Code and state live in different roots by construction.
+
+### P08-05 ⬜ Update and rollback (deps: P08-04)
+- **Do**: range check, migration, rollback on failure, lockfile update, restart policy.
+- **Verify**: update then rollback restores the previous version and state.
+- **Notes**: In-process restart is automatic; containers restart hot.
+
+### P08-06 ⬜ `init`, `make`, `doctor` (deps: P08-05, P07-06, P04-04)
+- **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks.
+- **Verify**: clean host to healthy UI in under 10 minutes; doctor exit code meaningful.
+- **Notes**: `sudo` only for missing Docker/Tailscale, with a plan shown first.
+
+### P08-07 ⬜ Container runtime (deps: P02-02, P04-03)
+- **Do**: merge compose fragment, health gate, logs, stop/start, no host port collision.
+- **Verify**: `container-fake` fixture starts, serves, stops, restarts.
+- **Notes**: Community modules default to containers; official may run in-process.
+
+### P08-08 ⬜ Backup CLI (deps: P04-04)
+- **Do**: `backup now/list/verify`, `restore <snapshot>`.
+- **Verify**: `verify` restores the latest snapshot and compares hashes.
+- **Notes**: Restore is a product feature, not a runbook.

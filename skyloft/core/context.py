@@ -36,11 +36,11 @@ class ModuleContext:
         return self.contracts.resolve(name, required_by=self.module_id)
 
     def secret(self, name: str) -> str:
-        """Read a scoped secret (implemented in M3; the scope check is already enforced)."""
+        """Read a scoped secret (implemented in M2; the scope check is already enforced)."""
         allowed = self.manifest.permissions.secrets
         if not _in_scope(name, allowed):
             raise SecretScopeError(self.module_id, name, allowed)
         raise SecretUnavailable(
-            f"secret '{name}' is in scope but the secret store is not implemented yet (M3).\n"
-            f"  hint: this is expected before M3; do not ship a module that depends on it"
+            f"secret '{name}' is in scope but the secret store is not implemented yet (M2).\n"
+            f"  hint: this is expected before M2; do not ship a module that depends on it"
         )

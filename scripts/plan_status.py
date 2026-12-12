@@ -1,0 +1,247 @@
+"""Generate docs/plan/STATUS.md from the step headings.
+
+The headings are the source of truth; this file is never edited by hand. Run it after
+every status change, and in CI with ``--check`` to reject a stale overview.
+
+Heading format, one line:
+
+    ### P04-02 ⬜ Encrypted secret store (deps: P04-01, P04-03)
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PLAN_DIR = Path(__file__).resolve().parents[1] / "docs" / "plan"
+STATUS_PATH = PLAN_DIR / "STATUS.md"
+
+STEP = re.compile(
+    r"^### (?P<id>P\d{2}-\d{2}) (?P<status>⬜|🔄|✅|⛔|⏭️) (?P<title>.+?) "
+    r"\(deps: (?P<deps>.+)\)$"
+)
+PART = re.compile(r"^# (?P<id>P\d{2}) — (?P<name>.+)$")
+
+DONE = {"✅", "⏭️"}
+
+
+def _cycles(by_id: dict[str, Step]) -> list[str]:
+    state: dict[str, int] = {}
+    problems: list[str] = []
+
+    def visit(step_id: str, trail: list[str]) -> None:
+        if step_id not in by_id:
+            return
+        if state.get(step_id) == 1:
+            problems.append("dependency cycle: " + " -> ".join([*trail, step_id]))
+            return
+        if state.get(step_id) == 2:
+            return
+        state[step_id] = 1
+        for dep in by_id[step_id].deps:
+            visit(dep, [*trail, step_id])
+        state[step_id] = 2
+
+    for step_id in by_id:
+        visit(step_id, [])
+    return problems
+
+
+@dataclass(slots=True)
+class Step:
+    id: str
+    status: str
+    title: str
+    deps: list[str]
+    part: str
+    source: Path
+    line: int
+
+
+@dataclass(slots=True)
+class Part:
+    id: str
+    name: str
+    steps: list[Step] = field(default_factory=list)
+
+    @property
+    def status(self) -> str:
+        states = {step.status for step in self.steps}
+        if not self.steps:
+            return "⬜"
+        if states <= DONE:
+            return "✅"
+        if "⛔" in states:
+            return "⛔"
+        if "🔄" in states or "✅" in states:
+            return "🔄"
+        return "⬜"
+
+    @property
+    def done(self) -> int:
+        return sum(1 for step in self.steps if step.status in DONE)
+
+    @property
+    def dep_parts(self) -> list[str]:
+        parts = {dep.split("-")[0] for step in self.steps for dep in step.deps}
+        parts.discard(self.id)
+        return sorted(parts)
+
+
+def parse() -> tuple[list[Part], list[str]]:
+    parts: list[Part] = []
+    by_id: dict[str, Step] = {}
+    warnings: list[str] = []
+
+    for path in sorted(PLAN_DIR.glob("P*.md")):
+        part: Part | None = None
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            part_match = PART.match(line)
+            if part_match:
+                part = Part(part_match["id"], part_match["name"])
+                parts.append(part)
+                continue
+            step_match = STEP.match(line)
+            if not step_match:
+                continue
+            if part is None:
+                warnings.append(f"{path.name}:{number}: step outside a part heading")
+                continue
+            raw_deps = step_match["deps"].strip()
+            deps = (
+                []
+                if raw_deps in {"", "—", "-"}
+                else [item.strip() for item in raw_deps.split(",") if item.strip()]
+            )
+            step = Step(
+                id=step_match["id"],
+                status=step_match["status"],
+                title=step_match["title"].strip(),
+                deps=deps,
+                part=part.id,
+                source=path,
+                line=number,
+            )
+            if step.id in by_id:
+                warnings.append(f"{step.id}: duplicated in {by_id[step.id].source.name}")
+            by_id[step.id] = step
+            part.steps.append(step)
+
+    for step in by_id.values():
+        for dep in step.deps:
+            if dep not in by_id:
+                warnings.append(f"{step.id} ({step.source.name}:{step.line}): unknown dep {dep}")
+
+    warnings.extend(_cycles(by_id))
+    return parts, warnings
+
+
+def _cycles(by_id: dict[str, Step]) -> list[str]:
+    state: dict[str, int] = {}
+    problems: list[str] = []
+
+    def visit(step_id: str, trail: list[str]) -> None:
+        if state.get(step_id) == 1:
+            problems.append("dependency cycle: " + " -> ".join([*trail, step_id]))
+            return
+        if state.get(step_id) == 2:
+            return
+        state[step_id] = 1
+        for dep in by_id.get(step_id, Step(step_id, "⬜", "", [], "", Path(), 0)).deps:
+            if dep in by_id:
+                visit(dep, [*trail, step_id])
+        state[step_id] = 2
+
+    for step_id in by_id:
+        visit(step_id, [])
+    return problems
+
+
+def build_status() -> str:
+    parts, warnings = parse()
+    steps = [step for part in parts for step in part.steps]
+    by_id = {step.id: step for step in steps}
+
+    lines = [
+        "# Plan status",
+        "",
+        "Generated by `uv run python scripts/plan_status.py`. Do not edit this file: change",
+        "the status in the step heading instead.",
+        "",
+        "Core first: P01-P10 must be ✅ before P20 starts.",
+        "",
+        "| Part | Status | Done | Depends on |",
+        "|---|---|---|---|",
+    ]
+    for part in parts:
+        deps = ", ".join(part.dep_parts) or "—"
+        lines.append(
+            f"| {part.id} — {part.name} | {part.status} | {part.done}/{len(part.steps)} | {deps} |"
+        )
+
+    done = sum(1 for step in steps if step.status in DONE)
+    lines += ["", f"**{done} / {len(steps)} steps done.**", ""]
+
+    actionable = [
+        step
+        for step in steps
+        if step.status in {"⬜", "🔄"} and all(by_id[dep].status in DONE for dep in step.deps)
+    ]
+    lines.append("## Next actionable")
+    lines.append("")
+    if actionable:
+        for step in actionable[:10]:
+            lines.append(f"- {step.id} {step.status} {step.title} — `{step.source.name}`")
+    else:
+        lines.append("- none: every remaining step waits on a dependency or is done")
+    lines.append("")
+
+    blocked = [
+        step
+        for step in steps
+        if step.status in {"⬜", "🔄"} and not all(by_id[dep].status in DONE for dep in step.deps)
+    ]
+    lines.append("## Blocked")
+    lines.append("")
+    if blocked:
+        for step in blocked[:10]:
+            waiting = [dep for dep in step.deps if by_id[dep].status not in DONE]
+            lines.append(f"- {step.id} {step.title} — waiting on {', '.join(waiting)}")
+    else:
+        lines.append("- none")
+    lines.append("")
+
+    if warnings:
+        lines.append("## Warnings")
+        lines.append("")
+        lines.extend(f"- {warning}" for warning in warnings)
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def main(argv: list[str]) -> int:
+    rendered = build_status()
+    if "--check" in argv:
+        if not STATUS_PATH.exists():
+            print(f"{STATUS_PATH} does not exist; run scripts/plan_status.py", file=sys.stderr)
+            return 1
+        current = STATUS_PATH.read_text(encoding="utf-8")
+        if current.rstrip() != rendered.rstrip():
+            print(
+                "docs/plan/STATUS.md is stale; run: uv run python scripts/plan_status.py",
+                file=sys.stderr,
+            )
+            return 1
+        print("plan status is current")
+        return 0
+
+    STATUS_PATH.write_text(rendered, encoding="utf-8", newline="\n")
+    print(f"wrote {STATUS_PATH}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

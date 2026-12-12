@@ -7,6 +7,9 @@ Skyloft is a **core** plus **modules**. The core owns identity, secrets, events,
 module loader, the CLI and the generated deployment. Everything else — chat, AI, GitHub,
 devices, an IDE — is a module. Install the ones you need, uninstall the ones you don't.
 
+The core is finished before the first feature module is written, so adding a module never
+means editing the core ([ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md)).
+
 ```sh
 # target UX (lands with M3)
 skyloft init          # name, domain, machines, paths
@@ -16,10 +19,15 @@ skyloft module install devices
 
 ## Status
 
-**M1a done** — the backend runs: manifest validation, per-module package import, contract
-registry, route mounting, identity seam, `skyloft serve` / `skyloft modules`, 36 tests.
-The web shell is M1b. A separate private instance (v1) keeps running; this repository is
-the distributable line and shares no git history with it.
+**Core track, M1a done** — the backend runs: manifest validation, per-module package
+import, contract registry, route mounting, identity seam, `skyloft serve` /
+`skyloft modules`, 36 tests. Next: M1b (web shell), then M2 (data, secrets, events, jobs,
+audit), M3 (lifecycle and CLI), M4 (SDK and conformance suite), M5 (1.0 freeze). Feature
+modules start after 1.0. The gate is the
+[core completeness checklist](docs/planning/core-completeness.md).
+
+A separate private instance (v1) keeps running; this repository is the distributable line
+and shares no git history with it.
 
 Run it today:
 
@@ -43,12 +51,15 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 | [ADR-012](docs/adr/ADR-012-identity-and-authorization.md) | Identity seam now, accounts module later |
 | [ADR-013](docs/adr/ADR-013-browser-only-client.md) | The browser is the client; no local install |
 | [ADR-014](docs/adr/ADR-014-storage-and-cloud.md) | Local disk is authoritative; cloud is a module (drive, backup) |
+| [ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md) | Finish the core first; freeze the interface at 1.0 |
+| [Core completeness](docs/planning/core-completeness.md) | The normative checklist that defines core 1.0 |
+| [Plan tracker](docs/plan/STATUS.md) | Numbered parts, dependencies, status — the resume point |
 | [Cloud drive](docs/planning/drive.md) | Upload, browse, share, recover: the Google-Drive-like module |
 | [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |
 | [Machine configuration](docs/planning/machines-config.md) | `machines.toml`, address resolution |
-| [Accounts and permissions](docs/planning/accounts-and-permissions.md) | Roles, guests, shared dashboard (M7) |
-| [Roadmap](docs/planning/roadmap.md) | Milestones M0–M7, definition of done |
+| [Accounts and permissions](docs/planning/accounts-and-permissions.md) | Roles, guests, shared dashboard (P11) |
+| [Roadmap](docs/planning/roadmap.md) | Core M0–M5, then modules P1–P11, definition of done |
 
 ## Non-goals
 
@@ -66,8 +77,8 @@ Docker Compose for services, no Ansible in the product, no mandatory Tailscale.
 
 ## Roadmap
 
-M0 specifications → M1 loader and contracts → M2 `devices` pilot → M3 CLI and
-distribution → M4 public SDK → M5 migrate features → M6 publish 1.0 → M7 accounts and
-shared dashboards. Details and acceptance criteria in the
-[roadmap](docs/planning/roadmap.md); the per-feature placement is in the
-[feature inventory](docs/planning/feature-inventory.md).
+M0 specifications → M1 runtime and shell → M2 core services → M3 lifecycle and CLI →
+M4 SDK and contract suite → M5 freeze 1.0 → then modules P1–P11, one release at a time.
+Details in the [roadmap](docs/planning/roadmap.md), the gate in the
+[completeness checklist](docs/planning/core-completeness.md), and the per-feature
+placement in the [feature inventory](docs/planning/feature-inventory.md).
