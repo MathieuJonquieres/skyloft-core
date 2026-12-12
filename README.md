@@ -42,6 +42,8 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 | [ADR-011](docs/adr/ADR-011-distribution-and-security.md) | CLI, artifacts, registry, trust model |
 | [ADR-012](docs/adr/ADR-012-identity-and-authorization.md) | Identity seam now, accounts module later |
 | [ADR-013](docs/adr/ADR-013-browser-only-client.md) | The browser is the client; no local install |
+| [ADR-014](docs/adr/ADR-014-storage-and-cloud.md) | Local disk is authoritative; cloud is a module (backup, documents) |
+| [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |
 | [Machine configuration](docs/planning/machines-config.md) | `machines.toml`, address resolution |
 | [Accounts and permissions](docs/planning/accounts-and-permissions.md) | Roles, guests, shared dashboard (M7) |
@@ -66,4 +68,5 @@ Docker Compose for services, no Ansible in the product, no mandatory Tailscale.
 M0 specifications → M1 loader and contracts → M2 `devices` pilot → M3 CLI and
 distribution → M4 public SDK → M5 migrate features → M6 publish 1.0 → M7 accounts and
 shared dashboards. Details and acceptance criteria in the
-[roadmap](docs/planning/roadmap.md).
+[roadmap](docs/planning/roadmap.md); the per-feature placement is in the
+[feature inventory](docs/planning/feature-inventory.md).
