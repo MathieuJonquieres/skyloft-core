@@ -7,7 +7,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 
 | Part | Status | Done | Depends on |
 |---|---|---|---|
-| P01 — Specifications | ✅ | 10/10 | — |
+| P01 — Specifications | ✅ | 11/11 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | ⬜ | 0/6 | P02 |
 | P04 — Data and secrets | ⬜ | 0/5 | P02 |
@@ -19,7 +19,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**16 / 73 steps done.**
+**17 / 74 steps done.**
 
 ## Next actionable
 

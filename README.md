@@ -27,7 +27,8 @@ modules start after 1.0. The gate is the
 [core completeness checklist](docs/planning/core-completeness.md).
 
 A separate private instance (v1) keeps running; this repository is the distributable line
-and shares no git history with it.
+and shares no git history with it. Development is **local only**: nothing is deployed, and
+no Tailscale, SSH or real device is touched until an explicit request.
 
 Run it today:
 

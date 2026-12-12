@@ -7,6 +7,22 @@ Read this first. It is the contract for any session working in this repository.
 The distributable line: a **core** plus installable **modules**. The private v1 instance
 lives at `C:\<user>\workspace\Skyloft` and **must never be modified** from here.
 
+## No deployment, no devices
+
+Until the user explicitly asks to deploy, this repository is **local code and documents
+only**.
+
+- Never run `skyloft make`, `skyloft init` or `doctor` against a real host; never start
+  Docker, Compose, systemd units or any service.
+- Never run a `tailscale` command (`up`, `down`, `serve`, `funnel`, `set`, ACL changes).
+  The tailnet, its ACLs, DNS names and certificates are out of bounds.
+- Never SSH, run Ansible, send WoL, probe or port-scan a real machine. No LAN or tailnet
+  traffic from this work.
+- Tests use localhost and fixtures only; no request reaches the user's devices.
+- Never write a real hostname, IP, tailnet name or machine inventory into the repo.
+- Work happens in this folder and throwaway temp directories.
+- If a task seems to require any of the above: stop and ask. Do not "try it quickly".
+
 ## Non-negotiables
 
 1. **Core first.** No feature module before core 1.0 (P10-05). See

@@ -52,3 +52,9 @@ accepted. No runtime code in this part.
 - **Do**: `core-completeness.md` plus `docs/plan/` with numbered parts and dependencies.
 - **Verify**: `uv run python scripts/plan_status.py --check` passes.
 - **Notes**: This part. The checklist is the gate for P10.
+
+### P01-11 ✅ No-deploy, no-device policy (deps: P01-07)
+- **Do**: state that development deploys nothing and never touches the tailnet or a real
+  machine until asked.
+- **Verify**: `AGENTS.md` "No deployment, no devices" and the README status line agree.
+- **Notes**: Applies to every session, including modules P20.
