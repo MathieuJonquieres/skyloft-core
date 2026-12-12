@@ -58,3 +58,9 @@ accepted. No runtime code in this part.
   machine until asked.
 - **Verify**: `AGENTS.md` "No deployment, no devices" and the README status line agree.
 - **Notes**: Applies to every session, including modules P20.
+
+### P01-12 ✅ Development sandbox (deps: P01-11)
+- **Do**: loopback-only runner, state inside the checkout, VM guidance, isolation checklist.
+- **Verify**: `uv run pytest tests/test_dev_instance.py`; `dev_instance.py` refuses an
+  outside home and a busy port.
+- **Notes**: The only supported way to run an instance during development.

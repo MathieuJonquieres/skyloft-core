@@ -23,6 +23,17 @@ only**.
 - Work happens in this folder and throwaway temp directories.
 - If a task seems to require any of the above: stop and ask. Do not "try it quickly".
 
+## Running locally
+
+```sh
+uv run python scripts/dev_instance.py     # http://127.0.0.1:8765, state in .dev/
+```
+
+The script is the only supported way to run an instance during development: loopback only,
+state inside the checkout, no Docker, no tailnet. Never bind `0.0.0.0`, never point
+`SKYLOFT_HOME` outside the repository, never reuse the private instance's secrets or
+backups. See [dev-sandbox.md](docs/planning/dev-sandbox.md).
+
 ## Non-negotiables
 
 1. **Core first.** No feature module before core 1.0 (P10-05). See
@@ -77,6 +88,7 @@ uv run python scripts/plan_status.py --check
 | Module manifest and lifecycle | `docs/planning/module-format.md` |
 | Feature → module mapping | `docs/planning/feature-inventory.md` |
 | Drive specification | `docs/planning/drive.md` |
+| Running without touching the private setup | `docs/planning/dev-sandbox.md` |
 
 ## Style
 

@@ -34,13 +34,14 @@ Run it today:
 
 ```sh
 uv sync --extra dev
-uv run skyloft serve                      # http://127.0.0.1:8000/api/docs
+uv run python scripts/dev_instance.py     # sandbox: 127.0.0.1:8765, state in .dev/
 uv run skyloft modules                    # discovered modules and their state
 uv run pytest
 ```
 
-The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` and
-`state/` inside it.
+The dev runner is loopback-only and refuses any state directory outside the checkout; it
+does not use Docker, systemd or the tailnet. Details in
+[the sandbox guide](docs/planning/dev-sandbox.md).
 
 ## Design documents
 
@@ -55,6 +56,7 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 | [ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md) | Finish the core first; freeze the interface at 1.0 |
 | [Core completeness](docs/planning/core-completeness.md) | The normative checklist that defines core 1.0 |
 | [Plan tracker](docs/plan/STATUS.md) | Numbered parts, dependencies, status — the resume point |
+| [Dev sandbox](docs/planning/dev-sandbox.md) | Run and test without touching the private setup |
 | [Cloud drive](docs/planning/drive.md) | Upload, browse, share, recover: the Google-Drive-like module |
 | [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |

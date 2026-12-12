@@ -3,6 +3,7 @@
 .env.*
 *.sqlite
 *.sqlite-journal
+.dev/
 
 # Generated deployment (skyloft.lock IS committed on purpose: reproducible installs)
 compose.generated.yml
