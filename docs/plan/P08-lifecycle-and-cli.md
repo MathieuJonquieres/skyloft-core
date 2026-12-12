@@ -29,14 +29,16 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: In-process restart is automatic; containers restart hot.
 
 ### P08-06 ⬜ `init`, `make`, `doctor` (deps: P08-05, P07-06, P04-04)
-- **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks.
-- **Verify**: clean host to healthy UI in under 10 minutes; doctor exit code meaningful.
-- **Notes**: `sudo` only for missing Docker/Tailscale, with a plan shown first.
+- **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks,
+  exercised on the VM from a pristine snapshot.
+- **Verify**: snapshot → `make` → healthy UI in under 10 minutes; doctor exit code meaningful.
+- **Notes**: `sudo` only for missing Docker, with a plan shown first. Never on the laptop.
 
 ### P08-07 ⬜ Container runtime (deps: P02-02, P04-03)
 - **Do**: merge compose fragment, health gate, logs, stop/start, no host port collision.
 - **Verify**: `container-fake` fixture starts, serves, stops, restarts.
-- **Notes**: Community modules default to containers; official may run in-process.
+- **Notes**: May need nested virtualization; with VBS active on the host this can fail — see
+  the fallbacks in [environments.md](../planning/environments.md).
 
 ### P08-08 ⬜ Backup CLI (deps: P04-04)
 - **Do**: `backup now/list/verify`, `restore <snapshot>`.

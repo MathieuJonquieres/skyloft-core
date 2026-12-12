@@ -7,32 +7,45 @@ Read this first. It is the contract for any session working in this repository.
 The distributable line: a **core** plus installable **modules**. The private v1 instance
 lives at `C:\<user>\workspace\Skyloft` and **must never be modified** from here.
 
-## No deployment, no devices
+## Environment: the VM is the server
 
-Until the user explicitly asks to deploy, this repository is **local code and documents
-only**.
+The public instance runs on a dedicated Linux VM (`skyloft-dev`), **not** on this laptop's
+host OS and **not** on the private server. See
+[environments.md](docs/planning/environments.md).
 
-- Never run `skyloft make`, `skyloft init` or `doctor` against a real host; never start
-  Docker, Compose, systemd units or any service.
-- Never run a `tailscale` command (`up`, `down`, `serve`, `funnel`, `set`, ACL changes).
-  The tailnet, its ACLs, DNS names and certificates are out of bounds.
-- Never SSH, run Ansible, send WoL, probe or port-scan a real machine. No LAN or tailnet
-  traffic from this work.
-- Tests use localhost and fixtures only; no request reaches the user's devices.
-- Never write a real hostname, IP, tailnet name or machine inventory into the repo.
-- Work happens in this folder and throwaway temp directories.
-- If a task seems to require any of the above: stop and ask. Do not "try it quickly".
+| Where | What is allowed |
+|---|---|
+| Host (this checkout) | editing, `pytest`, `ruff`, `git`, `ssh` to the VM, the browser |
+| VM `skyloft-dev` | the only place the core actually runs: venv, SQLite, state, later Docker |
+| Private instance | untouched, unreachable from the VM |
 
-## Running locally
+Rules:
 
-```sh
-uv run python scripts/dev_instance.py     # http://127.0.0.1:8765, state in .dev/
+- The host repository is the source of truth. The VM receives code with `git push vm main`,
+  never through a shared folder — SQLite in WAL mode over a network filesystem risks
+  corruption, and a share loses the executable bit and `inotify`.
+- Never mount the host checkout into the VM as a working directory.
+- On the host, `scripts/dev_instance.py` is a throwaway smoke loop only; its state is never
+  authoritative. Do not "just start the server on the laptop" and call it the server.
+- Inside the VM everything is allowed: `apt`, `uv`, `systemctl`, Docker from P08-07.
+- Outside the VM these stay forbidden: any `tailscale` command, any route to the private
+  instance or its machines, any bridged network adapter, `skyloft make`/`init`/`doctor`
+  against a machine the user did not offer, any credential copied from the private instance.
+- Model endpoint exception: the VM may call the inference API on the host's host-only
+  address (`192.0.2.1`) and nothing else; those tests skip when it is absent.
+- No real hostname, IP, tailnet name or inventory in the repo.
+- If a task seems to need more than this: stop and ask.
+
+## Deploying a change
+
+```powershell
+uv run pytest ; uv run ruff check .
+git commit -am "exec(Pxx-yy): ..."
+.\scripts\vm\deploy.ps1          # push, uv sync, restart, health check
 ```
 
-The script is the only supported way to run an instance during development: loopback only,
-state inside the checkout, no Docker, no tailnet. Never bind `0.0.0.0`, never point
-`SKYLOFT_HOME` outside the repository, never reuse the private instance's secrets or
-backups. See [dev-sandbox.md](docs/planning/dev-sandbox.md).
+One time only: provision the VM (`scripts/vm/bootstrap.sh` inside it), then
+`git remote add vm skyloft-dev:/srv/skyloft.git`.
 
 ## Non-negotiables
 
@@ -50,13 +63,12 @@ backups. See [dev-sandbox.md](docs/planning/dev-sandbox.md).
 
 ## Resume protocol (do this, then stop reading)
 
-1. Read `docs/plan/STATUS.md` only.
+1. Read `docs/plan/STATUS.md` only. It is authoritative; this file never restates it.
 2. Take the first actionable step, `grep -n "### Pxx-yy" docs/plan/`, read that section
    only (about 10 lines).
 3. Read a dependency only if it is not ✅.
 4. Do not re-read the roadmap, ADRs or whole part files unless the step cites them.
 
-Current state: P01 and P02 ✅. Next is `P03-01` (serve the web shell from the core).
 The gate for 1.0 is `docs/planning/core-completeness.md`.
 
 ## After any change
@@ -88,7 +100,8 @@ uv run python scripts/plan_status.py --check
 | Module manifest and lifecycle | `docs/planning/module-format.md` |
 | Feature → module mapping | `docs/planning/feature-inventory.md` |
 | Drive specification | `docs/planning/drive.md` |
-| Running without touching the private setup | `docs/planning/dev-sandbox.md` |
+| Environments: host vs VM, deploy loop | `docs/planning/environments.md` |
+| Provisioning and deploy scripts | `scripts/vm/` |
 
 ## Style
 

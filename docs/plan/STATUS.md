@@ -7,7 +7,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 
 | Part | Status | Done | Depends on |
 |---|---|---|---|
-| P01 — Specifications | ✅ | 12/12 | — |
+| P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | 🔄 | 1/6 | P02 |
 | P04 — Data and secrets | ⬜ | 0/5 | P02 |
@@ -19,10 +19,11 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**19 / 75 steps done.**
+**19 / 77 steps done.**
 
 ## Next actionable
 
+- P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
 - P04-01 ⬜ Core database and migration runner — `P04-data-and-secrets.md`
@@ -32,6 +33,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 
 ## Blocked
 
+- P01-14 Model endpoint exception — waiting on P01-13
 - P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
@@ -41,4 +43,3 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P04-05 Quota accounting and garbage collection — waiting on P04-01
 - P05-01 Event bus with permission filtering — waiting on P04-01
 - P05-02 SSE endpoint with heartbeat and reconnect — waiting on P05-01
-- P05-03 WebSocket support behind the guard — waiting on P05-01

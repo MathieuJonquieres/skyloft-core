@@ -56,11 +56,27 @@ accepted. No runtime code in this part.
 ### P01-11 ✅ No-deploy, no-device policy (deps: P01-07)
 - **Do**: state that development deploys nothing and never touches the tailnet or a real
   machine until asked.
-- **Verify**: `AGENTS.md` "No deployment, no devices" and the README status line agree.
+- **Verify**: `AGENTS.md` "Environment: the VM is the server" and the README status line
+  agree.
 - **Notes**: Applies to every session, including modules P20.
 
 ### P01-12 ✅ Development sandbox (deps: P01-11)
 - **Do**: loopback-only runner, state inside the checkout, VM guidance, isolation checklist.
 - **Verify**: `uv run pytest tests/test_dev_instance.py`; `dev_instance.py` refuses an
   outside home and a busy port.
-- **Notes**: The only supported way to run an instance during development.
+- **Notes**: Smoke loop for the host only; superseded as "the server" by P01-13.
+
+### P01-13 ⬜ VM as the public server (deps: P01-12)
+- **Do**: `docs/planning/environments.md` (topology, adapters, sizing, snapshots),
+  `scripts/vm/bootstrap.sh` (bare repo, checkout, systemd unit, passwordless restart) and
+  `scripts/vm/deploy.ps1` (push, `uv sync`, restart, health).
+- **Verify**: on a provisioned VM, `deploy.ps1` ends on `ok` and
+  `http://<vmnet1>:8000/api/health` answers; the laptop listens on neither 8000 nor 8765.
+- **Notes**: The host never runs the server. Disk space on C: is the tightest resource.
+
+### P01-14 ⬜ Model endpoint exception (deps: P01-13)
+- **Do**: allow the VM to call the host's inference API only, on the host-only address,
+  with fixtures that skip when it is absent.
+- **Verify**: a test reaches the endpoint from the VM; the same test skips cleanly with the
+  endpoint stopped; no other host port is reachable.
+- **Notes**: The user's explicit exception; everything else on the host stays closed.

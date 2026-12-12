@@ -1,7 +1,7 @@
 """Run a throwaway Skyloft instance, loopback only, state inside the repository.
 
 The guard is the point: no flag exposes the port, no path outside the checkout is accepted,
-and nothing touches Docker, systemd or the tailnet. See docs/planning/dev-sandbox.md.
+and nothing touches Docker, systemd or the tailnet. See docs/planning/environments.md.
 """
 
 from __future__ import annotations
