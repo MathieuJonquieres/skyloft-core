@@ -42,7 +42,8 @@ The core reads `SKYLOFT_HOME` (default: the working directory), then `modules/` 
 | [ADR-011](docs/adr/ADR-011-distribution-and-security.md) | CLI, artifacts, registry, trust model |
 | [ADR-012](docs/adr/ADR-012-identity-and-authorization.md) | Identity seam now, accounts module later |
 | [ADR-013](docs/adr/ADR-013-browser-only-client.md) | The browser is the client; no local install |
-| [ADR-014](docs/adr/ADR-014-storage-and-cloud.md) | Local disk is authoritative; cloud is a module (backup, documents) |
+| [ADR-014](docs/adr/ADR-014-storage-and-cloud.md) | Local disk is authoritative; cloud is a module (drive, backup) |
+| [Cloud drive](docs/planning/drive.md) | Upload, browse, share, recover: the Google-Drive-like module |
 | [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |
 | [Machine configuration](docs/planning/machines-config.md) | `machines.toml`, address resolution |

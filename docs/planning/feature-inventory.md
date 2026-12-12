@@ -26,7 +26,8 @@ plumbing or out of scope.
 | Projects: clone, list, per-project state | module `projects` | requires `files.storage`, `github` |
 | Agents: Orca, Claude Code, resume | module `agents` | requires `devices.inventory`, `files.storage` |
 | IDE: code-server, minimal editor | module `ide` | requires `files.storage` |
-| Storage: file browser | module `storage` | provides `files.storage` |
+| Cloud drive: upload, browse, preview, share | module `drive` | provides `files.storage`; optional `files.backend` |
+| Remote file backends: S3, WebDAV, Drive | modules `storage-s3`, `storage-webdav`, `storage-gdrive` | provides `files.backend` |
 | Sync: CRDT documents | module `sync` | requires `files.storage` |
 | Play: Parsec launch, desktop switch | module `play` | requires `devices.inventory` |
 | Accounts: login, roles, shared dashboard | module `accounts` (M7) | provides `auth.provider` |
@@ -53,7 +54,8 @@ sign the contract inventory is missing an entry, not that the core should absorb
 |---|---|---|
 | `devices.inventory` | `devices` | `ai`, `agents`, `play`, `alerts` |
 | `services.registry` | core | `ai`, `chat`, `devices` |
-| `files.storage` | `storage` | `ide`, `projects`, `agents`, `sync`, `chat` |
+| `files.storage` | `drive` | `ide`, `projects`, `agents`, `sync`, `chat` |
+| `files.backend` | `storage-s3`, `storage-webdav`, `storage-gdrive` | `drive` |
 | `ai.inference` | `ai` | `chat`, `agents` |
 | `voice.transcription` / `voice.synthesis` | `voice` | `chat` |
 | `notifications.transport` | core | `alerts`, `accounts`, `agents` |
@@ -68,7 +70,8 @@ B, the answer is a contract name, added to the SDK — never an import.
 Ordered so each step is verifiable by `uninstall` → `install` without losing state:
 
 1. `devices` — the pilot, proves addresses, endpoints, SSH secrets, WoL actions.
-2. `storage` — unblocks everything that touches files.
+2. `drive` — the cloud interface: upload, browse, download, share, trash. Unblocks
+   everything that touches files. Local backend first, `storage-s3` right after.
 3. `ai` + `voice` — inference and speech, first real consumers of `devices` and services.
 4. `chat` — the first feature that consumes three contracts at once.
 5. `backup-restic` — proves the core engine against a real remote.

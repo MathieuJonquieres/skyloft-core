@@ -92,7 +92,7 @@ four supported field types, signing documentation.
 
 Every v1 feature has a placement and a contract in the
 [feature inventory](feature-inventory.md). Order, chosen so each step is verifiable by an
-`uninstall` → `install` cycle: `storage` → `ai` + `voice` → `chat` → `backup-restic` →
+`uninstall` → `install` cycle: `drive` → `ai` + `voice` → `chat` → `backup-restic` →
 `github` + `projects` → `agents` + `ide` → `sync` + `play` → `alerts`.
 
 **Done when**
@@ -100,6 +100,9 @@ Every v1 feature has a placement and a contract in the
 - the core contains no concrete tab or feature router;
 - each migration is validated by an `uninstall` → `install` cycle;
 - `ai` binds Ollama through `services.registry` on a machine chosen from hardware facts;
+- `drive` passes its acceptance criteria (phone upload resumed, trash restore, revocable
+  share link, backend switch with verified checksums) —
+  [spec](drive.md);
 - `backup-restic` passes `skyloft backup verify` against a remote target
   ([ADR-014](../adr/ADR-014-storage-and-cloud.md)).
 
