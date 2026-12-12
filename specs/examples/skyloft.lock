@@ -1,0 +1,20 @@
+# Installed modules. Source of truth for version, provenance and integrity.
+# No "enabled" field: presence means installed.
+
+[modules.devices]
+version  = "0.1.0"
+source   = "registry:skyloft-modules/devices"
+sha256   = "0000000000000000000000000000000000000000000000000000000000000000"
+runtime  = "python"
+provides = ["devices.inventory"]
+requires = ["services.registry"]
+installed_at = "2026-12-12T19:40:00Z"
+
+[modules.ai]
+version  = "0.1.0"
+source   = "registry:skyloft-modules/ai"
+sha256   = "0000000000000000000000000000000000000000000000000000000000000000"
+runtime  = "container"
+provides = []
+requires = ["devices.inventory", "services.registry"]
+installed_at = "2026-12-12T19:41:00Z"

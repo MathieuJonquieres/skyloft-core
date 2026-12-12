@@ -1,0 +1,35 @@
+# Reference machine configuration. Addresses are RFC 1918 examples.
+
+[machines.gpu-host]
+label        = "GPU workstation"
+capabilities = ["ssh", "wol", "power"]
+
+[[machines.gpu-host.addresses]]
+kind  = "static"
+value = "192.168.1.20"
+
+[[machines.gpu-host.addresses]]
+kind  = "magicdns"
+value = "gpu-host"
+
+[machines.gpu-host.ssh]
+user = "operator"
+port = 22
+key  = "gpu-host"
+
+[machines.home-server]
+label = "Home server"
+
+[[machines.home-server.addresses]]
+kind  = "static"
+value = "192.168.1.10"
+
+[machines.home-server.capabilities]
+wol = true
+
+# Written by the ai module, editable in the Devices tab.
+[machines.gpu-host.services.ollama]
+provider = "ai"
+port     = 11434
+scheme   = "http"
+exposure = "any"

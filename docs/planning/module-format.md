@@ -1,0 +1,160 @@
+# Module format
+
+Normative reference for `module.toml` and the module directory. An ADR explains *why*
+([ADR-009](../adr/ADR-009-core-modules-and-sdk.md)); this document explains *what*.
+
+The machine-readable schema is generated from the pydantic model in M1
+(`skyloft module lint --dump-schema`). Until then, this table is the source of truth.
+
+## Directory layout
+
+```text
+modules/<id>/
+├─ module.toml            # manifest (required)
+├─ README.md              # human documentation (required)
+├─ LICENSE                # required for third-party modules
+├─ backend/               # in-process Python package (optional)
+│  ├─ main.py             # entry point exporting register(ctx)
+│  └─ migrations/         # ordered SQL files for the module's own DB
+├─ ui/                    # React sources (optional)
+│  ├─ src/
+│  └─ dist/               # ESM bundle, built and shipped in the release
+├─ scripts/               # shell/CLI helpers invoked by the module
+├─ data/                  # static data only: fixtures, templates, seeds
+├─ compose.yml            # compose fragment (container modules only)
+└─ tests/
+```
+
+`data/` holds **data**, never libraries. Dependencies live in the manifest and are
+installed into the module venv.
+
+## Manifest
+
+```toml
+[module]
+id          = "devices"
+name        = "Devices"
+version     = "0.1.0"
+description = "Machine inventory: addresses, SSH, power, reachability."
+license     = "MIT"
+api         = "1"          # module API major version
+sdk         = "^1.0"       # required SDK range
+homepage    = "https://example.org/devices"
+
+[entry]
+runtime   = "python"                     # python | container
+backend   = "backend.main:register"      # python only: the callable register(ctx)
+health    = "backend.main:health"        # optional: called before mounting
+provider  = "backend.main:provider"      # required when provides.contracts is not empty
+compose   = "compose.yml"                # container only
+
+[provides]
+contracts = ["devices.inventory"]        # implemented contracts
+
+[requires]
+contracts = ["services.registry"]        # consumed contracts
+skyloft   = ">=0.1,<1"
+
+[permissions]
+secrets = ["ssh:*"]                      # scoped secret reads
+net     = ["tcp:22", "udp:9", "tcp:11434"]
+fs      = ["state"]                      # only its own state dir
+exec    = ["ssh", "tailscale", "systemctl"]
+root    = false
+
+[ui]
+entry  = "ui/dist/index.js"
+shared = ["react", "react-dom", "@skyloft/sdk"]
+tabs   = [
+  { id = "devices", label = "Devices", group = "main", icon = "server", order = 10 },
+]
+
+[settings]
+schema = "settings.json"                 # generated form in the UI
+
+[access]                                 # role floor per permission, enforced by the core
+"devices:read"  = "guest"
+"devices:power" = "admin"
+
+[[services]]                             # services this module consumes
+id     = "ollama"
+label  = "Ollama"
+scheme = "http"
+port   = 11434
+health = "/api/tags"
+```
+
+### Field reference
+
+| Key | Required | Meaning |
+|---|---|---|
+| `module.id` | yes | lowercase kebab-case, unique, matches the directory name |
+| `module.version` | yes | semver |
+| `module.api` | yes | module API major; the core refuses an unknown major |
+| `module.sdk` | yes | SDK version range. Caret ranges (`^1.0`) are accepted and translated to PEP 440 |
+| `entry.runtime` | yes | `python` (in-process) or `container` |
+| `entry.backend` | if python | reference to the callable `register(ctx)`, e.g. `backend.main:register` |
+| `entry.health` | no | reference to a no-argument callable; raising marks the module `failed` |
+| `entry.provider` | if `provides` | reference to the object implementing the contracts |
+| `entry.compose` | if container | compose fragment, merged into the generated file |
+| `provides.contracts` | no | contracts implemented |
+| `requires.contracts` | no | contracts consumed; providers are installed first |
+| `requires.skyloft` | no | minimum core version |
+| `permissions.*` | yes | declared capabilities; shown by `info`/`audit` |
+| `access` | no | role floor per permission; undeclared routes are operator-only |
+| `ui.entry` | if UI | ESM bundle, `react`/`react-dom` marked external |
+| `ui.shared` | if UI | must include `react`, `react-dom`, `@skyloft/sdk` |
+| `ui.tabs[]` | if UI | tab descriptors; `id` is prefixed by the module id at runtime |
+| `settings.schema` | no | JSON schema for the generated settings form (4 field types max) |
+| `services[]` | no | service schemas the module can bind to a machine |
+
+## Contracts
+
+| Contract | Direction | Operations |
+|---|---|---|
+| `devices.inventory` | provided by a data provider | `list`, `get`, `probe`, `subscribe`, `action` |
+| `services.registry` | provided by the core | `declare`, `bind`, `resolve`, `health` |
+
+A module depends on a contract name, never on a module id. The core injects an
+implementation when the module is registered.
+
+## Lifecycle
+
+```
+install   verify → validate → venv → migrate → deploy → healthcheck → lock
+boot      validate manifest → check lock → register → mount → healthcheck
+failed    routes unmounted, tab hidden, doctor explains
+uninstall reverse deps checked → stop → unmount → delete code → keep state
+```
+
+There is no `enable`/`disable`. "Turning a module off" is `uninstall`, which keeps state
+and scoped secrets by default (`--purge` removes them).
+
+## Packaging
+
+A release contains only what runs:
+
+```text
+devices-0.1.0.tar.zst
+  module.toml
+  README.md  LICENSE
+  backend/          (sources, no venv)
+  ui/dist/          (built bundle only)
+  scripts/  data/
+  checksums.txt  signature.ed25519
+```
+
+`skyloft module pack` builds it; `skyloft registry publish` updates `registry.json`.
+
+## Dev mode
+
+`skyloft dev` loads modules from a source directory, skips signatures, allows any SDK
+range, and watches for changes. Dev mode is the only place where in-process hot reload is
+expected; production always restarts the core.
+
+## Naming rules
+
+- Module ids: `kebab-case`, no plurals-inconsistency (`devices`, not `device`/`devices`).
+- Services: `(provider, id)` internally, `label` in the UI.
+- Tables: modules use their own database; no table prefix needed.
+- Files and folders in this repository are English, always.

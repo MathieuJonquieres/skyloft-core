@@ -1,0 +1,39 @@
+# Reference manifest. Not a real release: illustrative values only.
+
+[module]
+id          = "devices"
+name        = "Devices"
+version     = "0.1.0"
+description = "Machine inventory: addresses, SSH, power, reachability."
+license     = "MIT"
+api         = "1"
+sdk         = "^1.0"
+homepage    = "https://github.com/example/skyloft-modules/tree/main/devices"
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"
+
+[provides]
+contracts = ["devices.inventory"]
+
+[requires]
+contracts = ["services.registry"]
+skyloft   = ">=0.1,<1"
+
+[permissions]
+secrets = ["ssh:*", "wol:*"]
+net     = ["tcp:22", "udp:9"]
+fs      = ["state"]
+exec    = ["ssh", "tailscale", "systemctl"]
+root    = false
+
+[ui]
+entry  = "ui/dist/index.js"
+shared = ["react", "react-dom", "@skyloft/sdk"]
+tabs   = [
+  { id = "devices", label = "Devices", group = "main", icon = "server", order = 10 },
+]
+
+[settings]
+schema = "settings.json"

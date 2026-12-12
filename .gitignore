@@ -1,0 +1,33 @@
+# Local state and secrets are never committed
+.env
+.env.*
+*.sqlite
+*.sqlite-journal
+
+# Generated deployment (skyloft.lock IS committed on purpose: reproducible installs)
+compose.generated.yml
+modules/
+state/
+.secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+playwright-report/
+test-results/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
