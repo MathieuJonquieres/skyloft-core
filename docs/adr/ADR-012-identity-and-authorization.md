@@ -96,12 +96,42 @@ provides the identity; the core enforces the scope.
 
 | Mode | Behavior |
 |---|---|
-| `trusted` (default, 1.0) | single synthetic owner, no login page; requires a trusted network or reverse proxy; `doctor` warns |
+| `trusted` (default, 1.0) | single synthetic owner, no login page, no user record; requires a trusted network or reverse proxy; `doctor` warns |
 | `accounts` | login required, sessions, roles, invitations |
 
-Installing `accounts` and creating the owner switches modes; removing it returns to
-`trusted` after confirmation. Both directions are supported so the feature is not a
-one-way door.
+Switching is a consequence of installing the module, not a toggle: installing `accounts`
+runs a wizard and moves the instance to `accounts`; uninstalling it moves the instance
+back to `trusted` after an explicit confirmation. There is no "installed but inactive"
+state, for the same reason there is no `enabled` column anywhere (ADR-009).
+
+### 6b. Solo usage is the default and costs nothing
+
+A single operator never sees a login form, never creates a user, never stores a password.
+The core runs with one synthetic `owner` principal resolved by
+:func:`trusted_resolver`, exactly as v1 does today.
+
+Nothing in the core or in a module may *require* an account to exist. Concretely:
+
+- `/api/system/*` and every module route work with the synthetic principal;
+- settings, secrets and dashboards have an instance-level default (no "user 0" row);
+- `skyloft module install accounts` is the only thing that introduces users.
+
+This has one consequence for module authors, stated in the SDK: persistent data must be
+valid with **no user**, and user-scoped data must be optional. A module that assumes a
+user id exists will fail in the default configuration.
+
+### 6c. Lockout is impossible by construction
+
+Removing `accounts` while it is the active mode would leave the instance with no way to
+authenticate. The uninstall path therefore:
+
+1. refuses if the instance is reachable from an untrusted network (no trusted-network
+   guarantee);
+2. requires typing the instance name;
+3. demotes to `trusted` and keeps all user rows, so reinstalling restores them.
+
+The owner role can never be removed or demoted, and `trusted` mode is always available as
+the last resort.
 
 ### 7. Sessions
 

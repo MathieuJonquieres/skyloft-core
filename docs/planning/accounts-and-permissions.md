@@ -18,6 +18,33 @@ One instance, several people. Today the instance serves one operator. The goal:
 Explicit non-goal: multi-tenancy. There is one instance, one set of machines, one
 database. People share it.
 
+## Solo usage: nothing to set up
+
+The default instance has no login page, no user record and no password. One synthetic
+`owner` principal is attached to every request. Installing the `accounts` module is what
+introduces users; that is the only path.
+
+```sh
+skyloft make                        # solo: trusted mode, no account
+skyloft module install accounts     # multi-user: wizard + login
+```
+
+Data models must stay valid with **no user**: instance-scoped settings, instance-scoped
+secrets, and dashboards that work without an owner row. This is a constraint on module
+authors from M3 onward, not a M7 detail.
+
+## Switching modes
+
+There is no enable/disable toggle (ADR-009). Mode follows installation:
+
+| Action | Result |
+|---|---|
+| `module install accounts` | wizard creates the owner, mode becomes `accounts` |
+| `module uninstall accounts` | confirmation + demotion to `trusted`, user rows kept |
+
+The demotion refuses when the instance is reachable from an untrusted network, because
+`trusted` mode assumes the network is the authentication.
+
 ## What is in the core and what is a module
 
 ```text
@@ -89,11 +116,11 @@ visibility map is passed at contract registration and applied centrally.
 | `trusted` (default) | none, synthetic owner | one person, home network, Tailscale |
 | `accounts` | required | several people, shared display, remote access |
 
-Switching is explicit and reversible:
+Switching is explicit and reversible, by installing or uninstalling the module:
 
 ```sh
-skyloft accounts enable      # wizard: create owner, choose providers
-skyloft accounts disable     # requires confirmation, returns to trusted mode
+skyloft module install accounts     # wizard: create owner, choose providers
+skyloft module uninstall accounts   # confirmation, returns to trusted mode
 ```
 
 `doctor` warns while `trusted` is active on a publicly reachable instance.
