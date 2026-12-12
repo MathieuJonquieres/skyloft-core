@@ -1,0 +1,37 @@
+"""Runtime configuration.
+
+Every path is derived from ``SKYLOFT_HOME`` so a deployment is relocatable and tests can
+build a throwaway instance.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="SKYLOFT_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    home: Path = Field(default_factory=Path.cwd)
+    modules_dir: Path | None = None
+    state_dir: Path | None = None
+    host: str = "127.0.0.1"
+    port: int = 8000
+    log_level: str = "info"
+    dev: bool = False
+
+    @property
+    def modules_root(self) -> Path:
+        return self.modules_dir or self.home / "modules"
+
+    @property
+    def state_root(self) -> Path:
+        return self.state_dir or self.home / "state"

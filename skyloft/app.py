@@ -1,0 +1,88 @@
+"""Application factory: wires the core, then loads modules.
+
+The factory is the only place that knows about both the core and the module loader, and
+the only place a module gets mounted.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+from fastapi import Depends, FastAPI
+
+from skyloft import __version__
+from skyloft.api.health import router as health_router
+from skyloft.api.system import router as system_router
+from skyloft.config import Settings
+from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
+from skyloft.core.contracts import ContractRegistry
+from skyloft.core.guard import make_guard
+from skyloft.core.loader import ModuleLoader
+from skyloft.core.registry import ModuleRegistry
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class Runtime:
+    settings: Settings
+    contracts: ContractRegistry
+    authz: Authorizer
+    registry: ModuleRegistry
+    loader: ModuleLoader
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    principal_resolver: PrincipalResolver | None = None,
+    authz: Authorizer | None = None,
+) -> FastAPI:
+    settings = settings or Settings()
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+
+    contracts = ContractRegistry()
+    authorizer = authz or DefaultAuthorizer()
+    resolver = principal_resolver or trusted_resolver
+    registry = ModuleRegistry()
+    loader = ModuleLoader(
+        modules_root=settings.modules_root,
+        state_root=settings.state_root,
+        contracts=contracts,
+        authz=authorizer,
+        resolver=resolver,
+        registry=registry,
+    )
+
+    app = FastAPI(
+        title="Skyloft",
+        version=__version__,
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
+    app.state.skyloft = Runtime(
+        settings=settings,
+        contracts=contracts,
+        authz=authorizer,
+        registry=registry,
+        loader=loader,
+    )
+
+    app.include_router(health_router)
+    core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver)
+    app.include_router(
+        system_router,
+        prefix="/api/system",
+        dependencies=[Depends(core_guard)],
+    )
+
+    loader.load_all(app)
+
+    loaded = len(registry.ok())
+    failed = len(registry.all()) - loaded
+    log.info("core ready: %d module(s) loaded, %d not loaded", loaded, failed)
+    return app

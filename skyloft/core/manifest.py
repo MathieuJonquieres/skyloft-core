@@ -1,0 +1,310 @@
+"""``module.toml`` parsing and validation.
+
+The manifest is the only contract between the core and a module at install time. It is
+validated with pydantic and errors are rewritten into :class:`ManifestError` so a module
+author sees a field and a hint instead of a stack trace.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from pathlib import Path
+from typing import Literal
+
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import InvalidVersion, Version
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from skyloft import MODULE_API, SDK_VERSION
+from skyloft.core.errors import ManifestError
+
+SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+KEBAB = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+CARET = re.compile(r"^\^(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
+
+
+def normalize_sdk(value: str) -> str:
+    """Accept ``^1.2`` (semver caret) and translate it to a PEP 440 range.
+
+    Module versions are semver, so authors expect caret ranges. The core evaluates them
+    with ``packaging``, hence the translation. PEP 440 ranges are accepted unchanged.
+    """
+    value = value.strip()
+    if not value.startswith("^"):
+        return value
+
+    match = CARET.match(value)
+    if not match:
+        raise ValueError(f"invalid caret range {value!r}: expected ^MAJOR[.MINOR[.PATCH]]")
+
+    major, minor, patch = match.groups()
+    lower = ".".join(part for part in (major, minor, patch) if part is not None)
+    if major != "0":
+        upper = f"{int(major) + 1}.0.0"
+    elif minor and minor != "0":
+        upper = f"0.{int(minor) + 1}.0"
+    elif patch:
+        upper = f"0.0.{int(patch) + 1}"
+    else:
+        upper = "1.0.0"
+    return f">={lower},<{upper}"
+
+
+KNOWN_CONTRACTS = frozenset(
+    {
+        "devices.inventory",
+        "services.registry",
+        "auth.provider",
+    }
+)
+
+SHARED_REQUIRED = ("react", "react-dom", "@skyloft/sdk")
+
+Role = Literal["guest", "member", "admin", "owner"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ModuleInfo(_Strict):
+    id: str
+    name: str
+    version: str
+    api: str | int = MODULE_API
+    sdk: str = "^1.0"
+    description: str = ""
+    license: str | None = None
+    homepage: str | None = None
+
+    @field_validator("id")
+    @classmethod
+    def _kebab(cls, value: str) -> str:
+        if not KEBAB.match(value):
+            raise ValueError("must be kebab-case, e.g. 'devices' or 'home-dashboard'")
+        return value
+
+    @field_validator("version")
+    @classmethod
+    def _semver(cls, value: str) -> str:
+        if not SEMVER.match(value):
+            raise ValueError("must be semver, e.g. '0.1.0'")
+        try:
+            Version(value)
+        except InvalidVersion as exc:  # pragma: no cover - regex already guards this
+            raise ValueError(str(exc)) from exc
+        return value
+
+    @field_validator("api", mode="before")
+    @classmethod
+    def _api(cls, value: str | int) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("must be an integer module API version, e.g. 1") from exc
+
+    @field_validator("sdk")
+    @classmethod
+    def _sdk(cls, value: str) -> str:
+        try:
+            SpecifierSet(normalize_sdk(value))
+        except (InvalidSpecifier, ValueError) as exc:
+            raise ValueError(str(exc)) from exc
+        return value
+
+
+class EntryInfo(_Strict):
+    runtime: Literal["python", "container"] = "python"
+    backend: str | None = None
+    health: str | None = None
+    provider: str | None = None
+    compose: str | None = None
+
+
+class Provides(_Strict):
+    contracts: list[str] = Field(default_factory=list)
+
+
+class Requires(_Strict):
+    contracts: list[str] = Field(default_factory=list)
+    skyloft: str | None = None
+
+
+class Permissions(_Strict):
+    secrets: list[str] = Field(default_factory=list)
+    net: list[str] = Field(default_factory=list)
+    fs: list[str] = Field(default_factory=list)
+    exec: list[str] = Field(default_factory=list)
+    root: bool = False
+
+
+class TabInfo(_Strict):
+    id: str
+    label: str
+    group: str = "main"
+    icon: str | None = None
+    order: int = 100
+    audience: Role = "member"
+
+    @field_validator("id")
+    @classmethod
+    def _kebab(cls, value: str) -> str:
+        if not KEBAB.match(value):
+            raise ValueError("must be kebab-case")
+        return value
+
+
+class UiInfo(_Strict):
+    entry: str | None = None
+    shared: list[str] = Field(default_factory=list)
+    tabs: list[TabInfo] = Field(default_factory=list)
+
+
+class SettingsInfo(_Strict):
+    model_config = ConfigDict(populate_by_name=True)
+
+    file: str = Field(alias="schema")
+
+
+class ServiceField(_Strict):
+    id: str
+    label: str
+    type: Literal["port", "text", "enum", "bool"] = "text"
+    default: str | int | bool | None = None
+    required: bool = False
+
+
+class ServiceSchema(_Strict):
+    id: str
+    label: str
+    scheme: Literal["http", "https", "tcp", "udp"] = "http"
+    port: int
+    health: str | None = None
+    fields: list[ServiceField] = Field(default_factory=list)
+
+    @field_validator("port")
+    @classmethod
+    def _port(cls, value: int) -> int:
+        if not 1 <= value <= 65535:
+            raise ValueError("must be a port between 1 and 65535")
+        return value
+
+
+class ModuleManifest(_Strict):
+    module: ModuleInfo
+    entry: EntryInfo = Field(default_factory=EntryInfo)
+    provides: Provides = Field(default_factory=Provides)
+    requires: Requires = Field(default_factory=Requires)
+    permissions: Permissions = Field(default_factory=Permissions)
+    ui: UiInfo = Field(default_factory=UiInfo)
+    settings: SettingsInfo | None = None
+    services: list[ServiceSchema] = Field(default_factory=list)
+    access: dict[str, Role] = Field(default_factory=dict)
+
+    # -- derived helpers -------------------------------------------------
+
+    @property
+    def id(self) -> str:
+        return self.module.id
+
+    @property
+    def version(self) -> str:
+        return self.module.version
+
+    @property
+    def is_python(self) -> bool:
+        return self.entry.runtime == "python"
+
+    @property
+    def is_container(self) -> bool:
+        return self.entry.runtime == "container"
+
+    # -- cross-field rules -----------------------------------------------
+
+    @model_validator(mode="after")
+    def _entry_rules(self) -> ModuleManifest:
+        if self.entry.runtime == "python" and not self.entry.backend:
+            raise ValueError("[entry].backend is required when runtime = 'python'")
+        if self.entry.runtime == "container" and not self.entry.compose:
+            raise ValueError("[entry].compose is required when runtime = 'container'")
+        return self
+
+    @model_validator(mode="after")
+    def _ui_rules(self) -> ModuleManifest:
+        if self.ui.tabs and not self.ui.entry:
+            raise ValueError("[ui].entry is required when [ui].tabs is not empty")
+        if self.ui.entry:
+            missing = [name for name in SHARED_REQUIRED if name not in self.ui.shared]
+            if missing:
+                raise ValueError(
+                    f"[ui].shared must list {missing}: a module bundle may never ship its own "
+                    "copy of React or the SDK"
+                )
+        ids = [tab.id for tab in self.ui.tabs]
+        if len(ids) != len(set(ids)):
+            raise ValueError("[ui].tabs contains duplicate tab ids")
+        return self
+
+    @model_validator(mode="after")
+    def _duplicates(self) -> ModuleManifest:
+        ids = [service.id for service in self.services]
+        if len(ids) != len(set(ids)):
+            raise ValueError("services contains duplicate service ids")
+        return self
+
+    @model_validator(mode="after")
+    def _api_supported(self) -> ModuleManifest:
+        if self.module.api not in {MODULE_API}:
+            raise ValueError(
+                f"module API v{self.module.api} is not supported by this core "
+                f"(supported: {MODULE_API})"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _sdk_satisfied(self) -> ModuleManifest:
+        if not SpecifierSet(normalize_sdk(self.module.sdk)).contains(SDK_VERSION, prereleases=True):
+            raise ValueError(f"requires SDK {self.module.sdk} but this core provides {SDK_VERSION}")
+        return self
+
+
+def _format_pydantic(error: ValidationError, path: Path) -> ManifestError:
+    first = error.errors()[0]
+    field = ".".join(str(part) for part in first["loc"]) or "<root>"
+    message = first["msg"].removeprefix("Value error, ")
+    hints = {
+        "extra_forbidden": "remove the unknown key, or check the spelling",
+        "missing": "add the required key",
+    }
+    return ManifestError(str(path), field, message, hints.get(first["type"]))
+
+
+def load_manifest(path: Path) -> tuple[ModuleManifest, list[str]]:
+    """Parse and validate a ``module.toml``. Returns the manifest and warnings."""
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ManifestError(str(path), "<file>", "module.toml not found") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise ManifestError(
+            str(path), "<toml>", str(exc), "check quotes and table headers"
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise ManifestError(str(path), "<file>", "not valid UTF-8") from exc
+
+    try:
+        manifest = ModuleManifest.model_validate(raw)
+    except ValidationError as exc:
+        raise _format_pydantic(exc, path) from exc
+
+    warnings: list[str] = []
+    for contract in [*manifest.provides.contracts, *manifest.requires.contracts]:
+        if contract not in KNOWN_CONTRACTS:
+            warnings.append(
+                f"unknown contract '{contract}' (known: {', '.join(sorted(KNOWN_CONTRACTS))})"
+            )
+    for service in manifest.services:
+        if service.id in manifest.access:
+            warnings.append(f"service id '{service.id}' collides with an [access] permission name")
+    return manifest, warnings

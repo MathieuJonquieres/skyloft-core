@@ -1,0 +1,28 @@
+[module]
+id          = "hello"
+name        = "Hello"
+version     = "0.1.0"
+description = "Reference module: one tab, two endpoints, two permissions."
+license     = "MIT"
+api         = "1"
+sdk         = "^1.0"
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"
+health  = "backend.main:health"
+
+[permissions]
+fs = ["state"]
+
+[ui]
+entry  = "ui/dist/index.js" # shipped with the web shell in M1b
+shared = ["react", "react-dom", "@skyloft/sdk"]
+tabs   = [
+  { id = "hello", label = "Hello", group = "main", icon = "sparkles", order = 90, audience = "guest" },
+]
+
+# Permission floors declared by the module; the core enforces them.
+[access]
+"hello:read"  = "guest"
+"hello:write" = "member"

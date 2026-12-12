@@ -1,0 +1,302 @@
+"""Module discovery, manifest validation, dynamic import and mounting.
+
+Two rules drive this file:
+
+* a broken module never prevents the core from booting;
+* every failure carries a message an author can act on.
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import logging
+import sys
+from pathlib import Path
+from types import ModuleType
+
+from fastapi import Depends, FastAPI
+
+from skyloft.core.authz import Authorizer, PrincipalResolver
+from skyloft.core.context import ModuleContext
+from skyloft.core.contracts import ContractRegistry
+from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
+from skyloft.core.guard import make_guard
+from skyloft.core.manifest import ModuleManifest, load_manifest
+from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
+
+log = logging.getLogger(__name__)
+
+
+class ModuleLoader:
+    def __init__(
+        self,
+        *,
+        modules_root: Path,
+        state_root: Path,
+        contracts: ContractRegistry,
+        authz: Authorizer,
+        resolver: PrincipalResolver,
+        registry: ModuleRegistry | None = None,
+    ) -> None:
+        self.modules_root = modules_root
+        self.state_root = state_root
+        self.contracts = contracts
+        self.authz = authz
+        self.resolver = resolver
+        self.registry = registry or ModuleRegistry()
+
+    # -- discovery -------------------------------------------------------
+
+    def discover(self) -> list[Path]:
+        if not self.modules_root.is_dir():
+            return []
+        return sorted(
+            path
+            for path in self.modules_root.iterdir()
+            if path.is_dir() and (path / "module.toml").is_file()
+        )
+
+    def load_all(self, app: FastAPI) -> ModuleRegistry:
+        pending: list[tuple[Path, ModuleManifest, list[str]]] = []
+
+        for path in self.discover():
+            module = path.name
+            try:
+                manifest, warnings = load_manifest(path / "module.toml")
+            except ManifestError as exc:
+                self.registry.add(
+                    LoadedModule(
+                        module_id=module,
+                        path=path,
+                        state=ModuleState.FAILED,
+                        error=str(exc),
+                    )
+                )
+                log.error("module '%s' rejected:\n%s", module, exc)
+                continue
+
+            if manifest.id != module:
+                self.registry.add(
+                    LoadedModule(
+                        module_id=module,
+                        path=path,
+                        manifest=manifest,
+                        state=ModuleState.FAILED,
+                        error=(
+                            f"{path / 'module.toml'}: module.id: '{manifest.id}' does not match "
+                            f"the directory name '{module}'"
+                        ),
+                    )
+                )
+                continue
+
+            pending.append((path, manifest, warnings))
+
+        # Providers must register before consumers: load in rounds, then let the rest fail
+        # with an error naming the contract that is missing.
+        provided = set(self.contracts.available())
+        remaining = pending
+        while remaining:
+            ready = [item for item in remaining if set(item[1].requires.contracts) <= provided]
+            if not ready:
+                break
+            ready_paths = {item[0] for item in ready}
+            for path, manifest, warnings in ready:
+                provided.update(manifest.provides.contracts)
+                self._load_one(app, path, manifest, warnings)
+            remaining = [item for item in remaining if item[0] not in ready_paths]
+
+        for path, manifest, warnings in remaining:
+            missing = sorted(set(manifest.requires.contracts) - provided)
+            self.registry.add(
+                LoadedModule(
+                    module_id=manifest.id,
+                    path=path,
+                    manifest=manifest,
+                    state=ModuleState.FAILED,
+                    warnings=warnings,
+                    error="\n".join(
+                        str(ContractUnavailable(contract, manifest.id)) for contract in missing
+                    ),
+                )
+            )
+            log.error("module '%s' not loaded: missing %s", manifest.id, missing)
+
+        for module in self.registry.all():
+            for warning in module.warnings:
+                log.warning("module '%s': %s", module.module_id, warning)
+        return self.registry
+
+    # -- one module ------------------------------------------------------
+
+    def _load_one(
+        self,
+        app: FastAPI,
+        path: Path,
+        manifest: ModuleManifest,
+        warnings: list[str],
+    ) -> None:
+        module_id = manifest.id
+
+        if manifest.is_container:
+            self.registry.add(
+                LoadedModule(
+                    module_id=module_id,
+                    path=path,
+                    manifest=manifest,
+                    state=ModuleState.UNSUPPORTED,
+                    warnings=warnings,
+                    error="container modules are supported from M3; run it in dev mode for now",
+                )
+            )
+            return
+
+        try:
+            for contract in manifest.requires.contracts:
+                self.contracts.resolve(contract, required_by=module_id)
+
+            target = self._import_target(module_id, path, manifest.entry.backend)
+            self._run_health(module_id, path, manifest)
+
+            ctx = ModuleContext(
+                module_id=module_id,
+                manifest=manifest,
+                contracts=self.contracts,
+                authz=self.authz,
+                state_dir=self.state_root / module_id,
+                logger=logging.getLogger(f"skyloft.modules.{module_id}"),
+            )
+            ctx.state_dir.mkdir(parents=True, exist_ok=True)
+
+            router = self._call_register(target, ctx)
+            if router is not None:
+                guard = make_guard(module_id=module_id, authz=self.authz, resolver=self.resolver)
+                app.include_router(
+                    router,
+                    prefix=f"/api/m/{module_id}",
+                    dependencies=[Depends(guard)],
+                    tags=[f"module:{module_id}"],
+                )
+
+            for contract in manifest.provides.contracts:
+                self.contracts.provide(
+                    contract,
+                    self._provider_object(module_id, path, manifest),
+                    source=module_id,
+                )
+
+            if manifest.access:
+                self.authz.grant(manifest.access)
+
+            self.registry.add(
+                LoadedModule(
+                    module_id=module_id,
+                    path=path,
+                    manifest=manifest,
+                    state=ModuleState.OK,
+                    warnings=warnings,
+                )
+            )
+            log.info("module '%s' v%s loaded", module_id, manifest.version)
+
+        except SkyloftError as exc:
+            self.registry.add(
+                LoadedModule(
+                    module_id=module_id,
+                    path=path,
+                    manifest=manifest,
+                    state=ModuleState.FAILED,
+                    warnings=warnings,
+                    error=str(exc),
+                )
+            )
+            log.error("module '%s' failed:\n%s", module_id, exc)
+
+        except Exception as exc:
+            self.registry.add(
+                LoadedModule(
+                    module_id=module_id,
+                    path=path,
+                    manifest=manifest,
+                    state=ModuleState.FAILED,
+                    warnings=warnings,
+                    error=f"{type(exc).__name__}: {exc}",
+                )
+            )
+            log.exception("module '%s' crashed during load", module_id)
+
+    def _provider_object(self, module_id: str, path: Path, manifest: ModuleManifest) -> object:
+        if not manifest.entry.provider:
+            raise SkyloftError(
+                f"{path / 'module.toml'}: entry.provider: required when [provides].contracts "
+                f"is not empty\n"
+                f'  hint: entry.provider = "backend.main:provider"'
+            )
+        return self._import_target(module_id, path, manifest.entry.provider)
+
+    def _run_health(self, module_id: str, path: Path, manifest: ModuleManifest) -> None:
+        if not manifest.entry.health:
+            return
+        health = self._import_target(module_id, path, manifest.entry.health)
+        if not callable(health):
+            raise SkyloftError(
+                f"entry.health '{manifest.entry.health}' does not reference a callable"
+            )
+        health()
+
+    def _call_register(self, target: object, ctx: ModuleContext) -> object | None:
+        if not callable(target):
+            raise SkyloftError(
+                "entry.backend must reference the callable register(ctx); "
+                f"got {type(target)!r}\n"
+                '  hint: entry.backend = "backend.main:register"'
+            )
+        return target(ctx)
+
+    # -- dynamic import --------------------------------------------------
+
+    def _import_target(self, module_id: str, path: Path, dotted: str | None) -> object:
+        if not dotted or ":" not in dotted:
+            raise SkyloftError(f"invalid entry reference {dotted!r}: expected 'backend.main:name'")
+        relative, _, attrs = dotted.partition(":")
+        backend_dir = path / "backend"
+        if not (backend_dir / "__init__.py").is_file():
+            raise SkyloftError(
+                f"{backend_dir}: backend/__init__.py is required\n"
+                f"  hint: the module backend must be a package so relative imports work"
+            )
+
+        package = _import_module_package(module_id, path)
+        obj: object = package
+        full = package.__name__
+        for part in relative.split("."):
+            full = f"{full}.{part}"
+            obj = importlib.import_module(full)
+
+        for attr in attrs.split("."):
+            if not hasattr(obj, attr):
+                raise SkyloftError(
+                    f"{path / 'module.toml'}: entry reference '{dotted}' does not resolve "
+                    f"(missing attribute '{attr}')"
+                )
+            obj = getattr(obj, attr)
+        return obj
+
+
+def _import_module_package(module_id: str, module_dir: Path) -> ModuleType:
+    """Expose the module directory as a package so ``backend.main`` resolves normally.
+
+    The package name is derived from the module id, so two modules can never collide in
+    ``sys.modules`` even when both have a ``backend`` package.
+    """
+    name = f"skyloft_mod_{module_id.replace('-', '_')}"
+    cached = sys.modules.get(name)
+    if cached is not None:
+        return cached
+
+    package = ModuleType(name)
+    package.__path__ = [str(module_dir)]
+    package.__package__ = name
+    sys.modules[name] = package
+    return package
