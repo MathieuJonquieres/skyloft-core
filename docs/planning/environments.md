@@ -12,7 +12,7 @@ Docker). Windows can host the source and the tests, not the server.
 ## Topology
 
 ```text
-laptop (Windows)                                  VM (Ubuntu Server 24.04)
+laptop (Windows)                                  VM (Debian 13)
 ┌──────────────────────────────────┐              ┌──────────────────────────────┐
 │ C:\...\Skyloft-Public            │  git push    │ /srv/skyloft.git  (bare)     │
 │   source of truth, tests, git    │ ───────────► │ /srv/skyloft      (checkout) │
@@ -56,7 +56,7 @@ throwaway and is never the source of truth for state.
 
 | Setting | Value | Note |
 |---|---|---|
-| Guest | Ubuntu Server 24.04 LTS | no desktop |
+| Guest | Debian 13 (trixie), no desktop | ships Python 3.13; Debian 12 works too, `uv` fetches 3.13 |
 | vCPU | 4 | |
 | RAM | 4 GB (6 GB if a model runs inside) | host has 15.6 GB |
 | Disk | 24 GB, thin | free space on C: is the tightest resource |
@@ -64,8 +64,8 @@ throwaway and is never the source of truth for state.
 | Hostname | `skyloft-dev` | |
 | User | `skyloft` | password login off, SSH key only |
 
-Disk is the constraint: a full Ubuntu Server plus `uv`, Python 3.13 and the venv is roughly
-6–9 GB. One snapshot adds a few GB, not a copy. If another physical disk exists, put the VM
+Disk is the constraint: a desktop-free Debian plus `uv`, Python 3.13 and the venv is roughly
+4–7 GB. One snapshot adds a few GB, not a copy. If another physical disk exists, put the VM
 there; 33.5 GB is workable but leaves little margin.
 
 Known risk, to settle at **P08-07**: with VBS/Hyper-V active, VMware runs in the Windows
@@ -76,13 +76,25 @@ recorded now so it is not discovered mid-milestone.
 
 ## One-time setup (host, about ten minutes)
 
-1. Download `ubuntu-24.04.3-live-server-amd64.iso` (~2.6 GB).
+1. Download `debian-13.2.0-amd64-netinst.iso` (or the current 13.x point release, ~700 MB).
 2. New VM → ISO → 4 vCPU / 4096 MB / 24 GB thin → name `skyloft-dev`.
 3. Network: add **VMnet1 (host-only)**, then **VMnet8 (NAT)**. Remove any bridged adapter.
-4. Install: user `skyloft`, hostname `skyloft-dev`, **Install OpenSSH server**, no snaps
-   beyond the defaults, no LVM needed.
+4. Install: hostname `skyloft-dev`, user `skyloft`, and in **Software selection** keep
+   **SSH server** and **standard system utilities**, drop every desktop task.
+   Two Debian traps, both handled by the bootstrap but better avoided:
+   - if you **set a root password**, the installer does not add `skyloft` to `sudo` and
+     does not install `sudo` at all — leave the root password empty, or plan to reach the
+     machine with `su -` for this one step;
+   - Debian never copies an SSH key, so the first `ssh` will ask for the account password.
 5. Note the VMnet1 address after boot: `ip -4 addr show` → `192.0.2.x`.
-6. On the host, put the key and a name in `~/.ssh/config`:
+6. Accept the host key and install the key once, so later `ssh` calls are key-only:
+
+   ```powershell
+   ssh-copy-id skyloft@192.0.2.x        # asks the password one last time
+   ssh skyloft@192.0.2.x 'hostname'     # must answer without a password
+   ```
+
+   Then add the alias on the host:
 
    ```text
    Host skyloft-dev
@@ -92,13 +104,16 @@ recorded now so it is not discovered mid-milestone.
    ```
 
 7. Snapshot in VMware: **"pristine-install"**.
-8. Inside the VM, run the bootstrap:
+8. Copy the bootstrap and run it as root:
 
-   ```sh
-   curl -fsSL https://raw.githubusercontent.com/.../scripts/vm/bootstrap.sh -o bootstrap.sh
-   # or copy it over: scp scripts/vm/bootstrap.sh skyloft-dev:/tmp/
-   sudo bash /tmp/bootstrap.sh
+   ```powershell
+   scp scripts/vm/bootstrap.sh skyloft-dev:/tmp/
+   ssh skyloft-dev 'sudo bash /tmp/bootstrap.sh'    # or: su -c 'bash /tmp/bootstrap.sh'
    ```
+
+   It installs `sudo` and adds `skyloft` to the `sudo` group if the installer did not, so
+   either path works. Debian 13 already ships Python 3.13, which is the project's floor; on
+   Debian 12 `uv` downloads a managed 3.13 on the first `uv sync`.
 
 Then, from the host, the first deploy:
 
@@ -143,7 +158,7 @@ The user runs a model; the public instance may call it for tests.
 
 | When | Action |
 |---|---|
-| Before installing Docker or a new Ubuntu package set | snapshot |
+| Before installing Docker or a new Debian package set | snapshot |
 | Before `P08-03` install/uninstall work | snapshot |
 | Before any migration test | snapshot |
 | Something looks wrong | roll back, do not debug a dirty VM |

@@ -34,6 +34,10 @@ Long details live here, never in the step headings. One section per step, same i
   the deploy works over a non-interactive SSH without a password.
 - `tests/test_links.py` added after the rename: a broken relative link sends a memoryless
   session to an empty page.
+- The guest is **Debian 13**, not Ubuntu. Two Debian traps handled: the installer only adds
+  the user to `sudo` (and installs it) when the root password is left empty, so the
+  bootstrap installs `sudo` and fixes the group; and Debian never copies an SSH key, so
+  `ssh-copy-id` is an explicit setup step. Debian 13 ships Python 3.13, the project floor.
 
 ## P01-14
 

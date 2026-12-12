@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Provision the Skyloft dev VM. Run once, as root, inside the VM:
 #
-#     sudo bash bootstrap.sh
+#     sudo bash bootstrap.sh          # Debian with sudo
+#     su -c 'bash bootstrap.sh'       # Debian with a root password and no sudo
 #
 # Creates a bare repository the host pushes to (/srv/skyloft.git), a working checkout the
 # core runs from (/srv/skyloft), and a systemd unit. Idempotent: running it twice is safe.
+#
+# Debian specifics: the installer only adds the user to `sudo` when the root password is
+# left empty, so this installs sudo and fixes the group membership itself.
 #
 # It does NOT touch the network configuration: isolation comes from the VM adapters
 # (host-only + NAT, never bridged), not from a firewall that could lock you out.
@@ -24,11 +28,15 @@ say() { printf '\n== %s\n' "$*"; }
 say "packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq git curl ca-certificates build-essential sqlite3 >/dev/null
+apt-get install -y -qq git curl ca-certificates sudo build-essential sqlite3 >/dev/null
 
 say "user ${SKYLOFT_USER}"
 if ! id "${SKYLOFT_USER}" >/dev/null 2>&1; then
     adduser --disabled-password --gecos "" "${SKYLOFT_USER}"
+fi
+# Debian skips this when a root password was set during install.
+if ! groups "${SKYLOFT_USER}" | grep -qw sudo; then
+    usermod -aG sudo "${SKYLOFT_USER}"
 fi
 
 say "uv"
