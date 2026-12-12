@@ -3,10 +3,10 @@
 Goal: the browser is the only client. The shell loads module bundles at runtime, with one
 React instance and no rebuild when a module is added.
 
-### P03-01 ⬜ Serve the shell from the core, same origin (deps: P02-06)
+### P03-01 ✅ Serve the shell from the core, same origin (deps: P02-06)
 - **Do**: static SPA at `/`, history fallback, cache headers for hashed assets.
 - **Verify**: `GET /` returns the shell; no CORS in the response.
-- **Notes**: No separate front-end host, ever.
+- **Notes**: No separate front-end host, ever. Shell lives in `skyloft/web`; hashed assets are immutable, `index.html` revalidates.
 
 ### P03-02 ⬜ Import map with pinned singletons (deps: P03-01)
 - **Do**: `react`, `react-dom`, `@skyloft/sdk` pinned; module bundles mark them external.

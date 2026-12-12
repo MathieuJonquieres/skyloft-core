@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     home: Path = Field(default_factory=Path.cwd)
     modules_dir: Path | None = None
     state_dir: Path | None = None
+    web_dir: Path | None = None
     host: str = "127.0.0.1"
     port: int = 8000
     log_level: str = "info"
@@ -35,3 +36,11 @@ class Settings(BaseSettings):
     @property
     def state_root(self) -> Path:
         return self.state_dir or self.home / "state"
+
+    @property
+    def web_root(self) -> Path:
+        if self.web_dir:
+            return self.web_dir
+        from skyloft.shell import SHELL_DIR
+
+        return SHELL_DIR

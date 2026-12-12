@@ -20,6 +20,7 @@ from skyloft.core.contracts import ContractRegistry
 from skyloft.core.guard import make_guard
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
+from skyloft.shell import mount_shell
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +82,9 @@ def create_app(
     )
 
     loader.load_all(app)
+
+    # Last, so its history fallback never shadows an API or module route.
+    mount_shell(app, settings.web_root)
 
     loaded = len(registry.ok())
     failed = len(registry.all()) - loaded
