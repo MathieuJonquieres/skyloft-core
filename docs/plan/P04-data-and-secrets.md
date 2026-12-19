@@ -9,7 +9,8 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: A shipped migration is never edited; fix forward.
 
 ### P04-02 ⬜ Encrypted secret store, scoped by module (deps: P04-01)
-- **Do**: AES-GCM, key from env or `state/secrets.key` (0600), scope bound to ciphertext.
+- **Do**: AES-GCM, key from env or `state/secrets.key` (0600), scope bound to ciphertext;
+  optional `expires_at` per secret, listed with the metadata and warned before expiry.
 - **Verify**: tests for round-trip, scope isolation, tamper detection, no plaintext on disk.
 - **Notes**: `ctx.secret(name)` hardcodes the module scope; `instance` is core-only.
 
@@ -19,7 +20,8 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: A module never opens the core database.
 
 ### P04-04 ⬜ Backup engine: snapshot, restore, verify (deps: P04-01, P04-03)
-- **Do**: consistent copy of core DB, module DBs and state dirs, manifest of schema versions.
+- **Do**: consistent copy of core DB, module DBs and state dirs, manifest of schema versions;
+  last successful restore test recorded, a reminder when it is older than a set period.
 - **Verify**: restore into scratch and compare hashes; refuse a future schema.
 - **Notes**: The engine is core; destinations arrive in P25 (`backup.target`).
 

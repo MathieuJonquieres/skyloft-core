@@ -24,7 +24,8 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: Code and state live in different roots by construction.
 
 ### P08-05 ⬜ Update and rollback (deps: P08-04)
-- **Do**: range check, migration, rollback on failure, lockfile update, restart policy.
+- **Do**: range check, migration, rollback on failure, lockfile update, restart policy;
+  the same path is reachable from the shell (admin only, health gate, no browser shell).
 - **Verify**: update then rollback restores the previous version and state.
 - **Notes**: In-process restart is automatic; containers restart hot.
 

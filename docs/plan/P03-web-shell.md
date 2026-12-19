@@ -24,7 +24,8 @@ React instance and no rebuild when a module is added.
 - **Notes**: Modules never import shell internals.
 
 ### P03-05 ⬜ PWA manifest, offline banner, mobile layout (deps: P03-01)
-- **Do**: installable shell, service worker caching the shell only, safe areas.
+- **Do**: installable shell, service worker caching the shell only, safe areas; a new
+  shell build is detected and the user is offered a reload, never swapped silently.
 - **Verify**: Lighthouse installability; offline shows a banner, not stale data.
 - **Notes**: HTTPS required; `doctor` reports degraded features in P08.
 
