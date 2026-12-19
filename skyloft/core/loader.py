@@ -24,6 +24,7 @@ from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.guard import make_guard
 from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
+from skyloft.core.secrets import SecretStore
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class ModuleLoader:
         authz: Authorizer,
         resolver: PrincipalResolver,
         registry: ModuleRegistry | None = None,
+        secrets: SecretStore | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -45,6 +47,7 @@ class ModuleLoader:
         self.authz = authz
         self.resolver = resolver
         self.registry = registry or ModuleRegistry()
+        self.secrets = secrets
 
     # -- discovery -------------------------------------------------------
 
@@ -166,6 +169,7 @@ class ModuleLoader:
                 authz=self.authz,
                 state_dir=self.state_root / module_id,
                 logger=logging.getLogger(f"skyloft.modules.{module_id}"),
+                secrets=self.secrets,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
 

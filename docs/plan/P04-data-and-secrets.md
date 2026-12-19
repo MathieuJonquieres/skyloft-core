@@ -9,11 +9,12 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: A shipped migration is never edited; fix forward (checksum enforced). Done in
   `skyloft/core/db.py`; the core migrates `state/core.db` before loading modules.
 
-### P04-02 ⬜ Encrypted secret store, scoped by module (deps: P04-01)
+### P04-02 ✅ Encrypted secret store, scoped by module (deps: P04-01)
 - **Do**: AES-GCM, key from env or `state/secrets.key` (0600), scope bound to ciphertext;
   optional `expires_at` per secret, listed with the metadata and warned before expiry.
 - **Verify**: tests for round-trip, scope isolation, tamper detection, no plaintext on disk.
-- **Notes**: `ctx.secret(name)` hardcodes the module scope; `instance` is core-only.
+- **Notes**: `ctx.secret(name)` hardcodes the module scope; `instance` is core-only. Expiry
+  warns in the log only; UI/notification/`doctor` and audit come with P06-03, P08-06.
 
 ### P04-03 ⬜ Per-module database and migration hook (deps: P04-01, P02-02)
 - **Do**: create `state/modules/<id>/data.db` on install, run the module's migrations.
