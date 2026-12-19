@@ -24,7 +24,8 @@ building its own queue, websocket or scheduler.
 - **Notes**: One scheduler, not twelve; modules declare jobs in their manifest.
 
 ### P05-05 ⬜ Persisted scheduler (deps: P05-04)
-- **Do**: interval and cron schedules, per-module ownership, visible next run.
+- **Do**: interval, cron and one-shot `run_at` schedules, per-module ownership, visible
+  next run.
 - **Verify**: a schedule survives restart and does not double-fire.
 - **Notes**: Alerts (P29) and Renovate (P26) depend on it.
 

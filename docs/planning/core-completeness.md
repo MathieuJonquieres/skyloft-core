@@ -80,8 +80,11 @@ pagination where relevant).
 - [ ] Secret store: encrypted at rest, master key from env or `state/secrets.key` (0600),
       per-module namespace, scope patterns enforced, rotation documented.
 - [ ] Secret access is audited; listing returns names and metadata, never values.
+- [ ] Secrets may carry an expiry date; the core warns ahead of it (UI, notification,
+      `doctor`) and documents the rotation path.
 - [ ] Backups: consistent snapshot of core DB + module DBs + state dirs, with a manifest of
       schema versions; restore refuses a future schema it cannot migrate.
+- [ ] The last successful restore test is recorded; a reminder fires when it is too old.
 - [ ] Quota accounting hooks (bytes per space, per module) available to modules.
 - [ ] Garbage collection for orphan blobs and expired jobs, runnable from the CLI.
 
@@ -91,7 +94,10 @@ pagination where relevant).
 - [ ] SSE endpoint with heartbeat, reconnect (`Last-Event-ID`), and role-filtered events.
 - [ ] WebSocket support for interactive streams (terminal, CRDT), with the same guard.
 - [ ] Jobs: enqueue, retry with backoff, timeout, cancellation, idempotency key.
-- [ ] Scheduler: cron and interval, persisted across restarts, visible in the UI.
+- [ ] Scheduler: cron, interval and one-shot `run_at`, persisted across restarts, visible
+      in the UI.
+- [ ] Notifications: a message carries a deep link (tab + object) and optional actions
+      such as reply; quiet hours are enforced by the core, not by each module.
 - [ ] Job events reach the UI (queued, running, failed, done) without polling.
 - [ ] A job survives a core restart and resumes or fails with a reason, never disappears.
 
@@ -126,6 +132,7 @@ pagination where relevant).
       shell's internals.
 - [ ] Mobile-first: navigation, touch targets, safe areas, upload from camera roll.
 - [ ] PWA manifest + service worker caching the shell only; offline banner.
+- [ ] A new shell build is detected and a reload is offered, never swapped silently.
 - [ ] Audience filtering: a guest never receives the bundle of a tab they cannot open.
 - [ ] Theme (light/dark) and accessibility baseline (focus, labels, contrast).
 
@@ -143,6 +150,8 @@ pagination where relevant).
 - [ ] `skyloft backup now/list/verify`, `skyloft restore <snapshot>`.
 - [ ] Shell completion and `--json` on every read command.
 - [ ] Exit codes documented and stable.
+- [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
+      health gate and rollback; the browser never gets a shell on the host.
 
 ## I. Lifecycle and distribution
 

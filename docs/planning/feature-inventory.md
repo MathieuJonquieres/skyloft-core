@@ -11,26 +11,51 @@ plumbing or out of scope.
 
 | v1 feature | v2 placement | Provides / requires |
 |---|---|---|
-| Hub shell: groups, tabs, layouts | **core** | tabs declared by modules; layouts are shell state |
+| Hub shell: groups, tabs, layouts, reload offer after an update | **core** | tabs declared by modules; layouts are shell state |
 | Settings (app, machines editor, preferences) | **core** | forms generated from module `settings.schema` |
 | Health (`/api/health`, doctor) | **core** | — |
-| Notifications (ntfy, web push) | **core** | provides `notifications.transport` |
-| Backup engine (snapshot, retention, verify) | **core** | provides `backup.engine` |
-| Devices: status, SSH, WoL, power | module `devices` | provides `devices.inventory` |
-| Chat: conversations, voice input, trash | module `chat` | requires `ai.inference`, `voice.transcription`, `files.storage` |
-| AI routing: Ollama, assistant, Claude | module `ai` | provides `ai.inference`; requires `devices.inventory`, `services.registry` |
-| Voice: STT, TTS, model selection | module `voice` | provides `voice.transcription`, `voice.synthesis` |
-| Alerts: rules, history, phone call | module `alerts` | requires `notifications.transport` |
+| Notifications (ntfy, web push, quiet hours, deep link + reply) | **core** | provides `notifications.transport` |
+| Backup engine (snapshot, retention, verify, restore-test reminder) | **core** | provides `backup.engine` |
+| Secret rotation (expiry date, reminder) | **core** | part of the secret store |
+| Update the instance from the hub (v1 "Deploy" button) | **core** | same transaction as the CLI update |
+| Devices: status, SSH, WoL, shutdown and OS switch per system | module `devices` | provides `devices.inventory` |
+| Chat: conversations, voice input, images, draft, bulk delete, trash | module `chat` | requires `ai.inference`, `voice.transcription`, `files.storage` |
+| AI routing: Ollama, assistant (named in settings), Claude | module `ai` | provides `ai.inference`; requires `devices.inventory`, `services.registry` |
+| Voice: STT, TTS, model selection, optional external STT | module `voice` | provides `voice.transcription`, `voice.synthesis` |
+| Alerts: rules, history, phone call, reply to a waiting agent | module `alerts` | requires `notifications.transport` |
 | Backup destinations (USB, restic remote) | module `backup-restic` | provides `backup.target` |
-| GitHub: repos, kanban, Renovate | module `github` | requires `secrets` (user-scoped PAT) |
-| Projects: clone, list, per-project state | module `projects` | requires `files.storage`, `github` |
-| Agents: Orca, Claude Code, resume | module `agents` | requires `devices.inventory`, `files.storage` |
+| GitHub: repos, kanban, issue/PR reader, PR create/merge/close, branch merge, Renovate | module `github` | provides `vcs.remote`; requires `secrets` (user-scoped PAT) |
+| Projects: clone, list, new repository, status against the remote, pull | module `projects` | provides `projects.workspace`; requires `files.storage`, `vcs.remote` |
+| Agents: project chat (Claude Code in the project folder), Orca, usage credits, resume | module `agents` | requires `projects.workspace`, `vcs.remote`, `notifications.transport`, `devices.inventory`; optional `voice.transcription` |
 | IDE: code-server, minimal editor | module `ide` | requires `files.storage` |
 | Cloud drive: upload, browse, preview, share | module `drive` | provides `files.storage`; optional `files.backend` |
 | Remote file backends: S3, WebDAV, Drive | modules `storage-s3`, `storage-webdav`, `storage-gdrive` | provides `files.backend` |
 | Sync: CRDT documents | module `sync` | requires `files.storage` |
 | Play: Parsec launch, desktop switch | module `play` | requires `devices.inventory` |
 | Accounts: login, roles, shared dashboard | module `accounts` (P11) | provides `auth.provider` |
+
+## v1 delta up to 2026-12-18
+
+v1 kept moving after this inventory was written. What it changes here:
+
+- **Project chat** (Claude Code run in the project folder on the server, permission and
+  question cards, status bar with stop, per-conversation rights, branch choice, images,
+  dictation, automatic resume after a restart or a usage limit) is the core of `agents`.
+  It needs a one-shot `run_at` schedule (resume at the limit reset) and notifications with
+  a deep link to the waiting conversation: both are now core items in the gate.
+- `projects` and `agents` no longer name `github`: they use the new `vcs.remote` and
+  `projects.workspace` contracts, so another forge can replace GitHub.
+- Secret expiry, restore-test reminder, update from the hub and the reload offer after an
+  update are core: they are listed in [core-completeness](core-completeness.md).
+- Sleep was dropped from the devices actions; shutdown and OS switch replace it.
+- Abandoned in v1, not carried over: semantic cache, in-app call screen.
+
+## Decided: the Sky phone app stays outside
+
+v1 now ships a native Android app ("Sky": offline wake word, window over the lock screen,
+voice exchange with the hub, voice tasks for Claude Code). Decision (2026-12-19): it is a
+companion outside the product, and [ADR-013](../adr/ADR-013-browser-only-client.md) stands.
+Its server side (voice task endpoint, transcription) belongs to `agents` and `voice`.
 
 ## What stays in the core, and why
 
@@ -54,11 +79,13 @@ sign the contract inventory is missing an entry, not that the core should absorb
 |---|---|---|
 | `devices.inventory` | `devices` | `ai`, `agents`, `play`, `alerts` |
 | `services.registry` | core | `ai`, `chat`, `devices` |
-| `files.storage` | `drive` | `ide`, `projects`, `agents`, `sync`, `chat` |
+| `files.storage` | `drive` | `ide`, `projects`, `sync`, `chat` |
+| `projects.workspace` | `projects` | `agents`, `ide` |
+| `vcs.remote` | `github` | `projects`, `agents` |
 | `files.backend` | `storage-s3`, `storage-webdav`, `storage-gdrive` | `drive` |
 | `ai.inference` | `ai` | `chat`, `agents` |
 | `voice.transcription` / `voice.synthesis` | `voice` | `chat` |
-| `notifications.transport` | core | `alerts`, `accounts`, `agents` |
+| `notifications.transport` | core | `alerts`, `accounts`, `agents`, core reminders |
 | `backup.target` | `backup-restic` | core backup engine |
 | `auth.provider` | `accounts` (P11) | core auth |
 

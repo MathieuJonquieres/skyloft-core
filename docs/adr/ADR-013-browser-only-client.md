@@ -80,6 +80,7 @@ Honest list, so nobody is surprised later:
 |---|---|---|
 | Reaching a server that is not publicly exposed | the network path itself | Tailscale or WireGuard client on that device, or a tunnel |
 | Game streaming (Parsec, Moonlight) | GPU encode/decode requires a native client | out of scope for Skyloft; a separate product |
+| Always-listening voice assistant (wake word, over the lock screen) | needs a background native process | companion app outside Skyloft (decided 2026-12-19); its server side lives in `agents` and `voice` |
 | Controlling an Android phone over ADB | needs a daemon or wireless debugging on the device | device setting, not a Skyloft client |
 | Kernel-level, USB or serial work | browsers cannot | server-side agent |
 
