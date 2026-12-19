@@ -10,7 +10,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | 🔄 | 1/6 | P02 |
-| P04 — Data and secrets | 🔄 | 1/5 | P02 |
+| P04 — Data and secrets | 🔄 | 2/5 | P02 |
 | P05 — Events, jobs and scheduling | ⬜ | 0/6 | P02, P04 |
 | P06 — Settings and audit | ⬜ | 0/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
@@ -19,20 +19,20 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**20 / 77 steps done.**
+**21 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P04-02 ⬜ Encrypted secret store, scoped by module — `P04-data-and-secrets.md`
 - P04-03 ⬜ Per-module database and migration hook — `P04-data-and-secrets.md`
 - P04-05 ⬜ Quota accounting and garbage collection — `P04-data-and-secrets.md`
 - P05-01 ⬜ Event bus with permission filtering — `P05-events-and-jobs.md`
 - P05-04 ⬜ Job queue with retries, timeout and cancellation — `P05-events-and-jobs.md`
 - P06-01 ⬜ Settings registry and schemas — `P06-settings-and-audit.md`
 - P06-03 ⬜ Audit log with query and export — `P06-settings-and-audit.md`
+- P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
 
 ## Blocked
 

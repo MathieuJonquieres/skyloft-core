@@ -65,3 +65,17 @@ Long details live here, never in the step headings. One section per step, same i
 - `create_app` migrates `state/core.db` first; `skyloft serve` and `skyloft modules` run
   the same step up front and print the error instead of a traceback (exit 1).
 - First core migration: `instance_meta` only. Per-module databases are P04-03.
+
+## P04-02
+
+- `skyloft/core/secrets.py`: AES-256-GCM (`cryptography`), random 96-bit nonce per write,
+  associated data `scope\0name` so a row moved to another scope or renamed fails to
+  decrypt. Table `secrets` (migration 0002): metadata in clear, value never.
+- Master key: `SKYLOFT_SECRET_KEY` (base64, 32 bytes) or `state/secrets.key`, created
+  0600 with `O_EXCL`; a group/world-readable key file is refused with a `chmod` hint.
+  Losing the key loses every secret: it must be backed up apart (P04-04 decides how).
+- Scopes: `instance` (core only) and `module:<id>`; `ModuleContext.secret()` fixes the
+  module scope and checks `[permissions].secrets` patterns first. User scope is P11.
+- `skyloft secret set/list/rm` (value prompted hidden or `--stdin`, never argv;
+  `--expires`); `create_app` logs secrets expired or expiring within 14 days.
+- `purge(scope)` is ready for `uninstall --purge` (P08-04).

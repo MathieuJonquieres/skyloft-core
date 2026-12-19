@@ -11,6 +11,7 @@ from skyloft.core.authz import Authorizer
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.errors import SecretScopeError, SecretUnavailable
 from skyloft.core.manifest import ModuleManifest
+from skyloft.core.secrets import SecretStore, module_scope
 
 
 def _in_scope(name: str, patterns: list[str]) -> bool:
@@ -31,16 +32,23 @@ class ModuleContext:
     authz: Authorizer
     state_dir: Path
     logger: logging.Logger
+    secrets: SecretStore | None = None
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)
 
     def secret(self, name: str) -> str:
-        """Read a scoped secret (implemented in M2; the scope check is already enforced)."""
+        """Read one of this module's secrets.
+
+        The scope is fixed to this module: a module cannot name another scope, and the name
+        must match a pattern declared in ``[permissions].secrets``.
+        """
         allowed = self.manifest.permissions.secrets
         if not _in_scope(name, allowed):
             raise SecretScopeError(self.module_id, name, allowed)
-        raise SecretUnavailable(
-            f"secret '{name}' is in scope but the secret store is not implemented yet (M2).\n"
-            f"  hint: this is expected before M2; do not ship a module that depends on it"
-        )
+        if self.secrets is None:
+            raise SecretUnavailable(
+                f"secret '{name}' is in scope but no secret store is configured.\n"
+                f"  hint: start the module through the core (create_app), not by hand"
+            )
+        return self.secrets.get(module_scope(self.module_id), name)

@@ -22,6 +22,7 @@ from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.guard import make_guard
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
+from skyloft.core.secrets import SecretStore
 from skyloft.shell import mount_shell
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ log = logging.getLogger(__name__)
 class Runtime:
     settings: Settings
     db_path: Path
+    secrets: SecretStore
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
@@ -53,6 +55,10 @@ def create_app(
     applied = migrate_core(settings.state_root)
     if applied:
         log.info("core database migrated to version %04d", applied[-1])
+    secrets = SecretStore.open(settings.state_root)
+    for info in secrets.expiring():
+        state = "expired" if info.expired() else "expires"
+        log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
 
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
@@ -65,6 +71,7 @@ def create_app(
         authz=authorizer,
         resolver=resolver,
         registry=registry,
+        secrets=secrets,
     )
 
     app = FastAPI(
@@ -76,6 +83,7 @@ def create_app(
     app.state.skyloft = Runtime(
         settings=settings,
         db_path=core_db_path(settings.state_root),
+        secrets=secrets,
         contracts=contracts,
         authz=authorizer,
         registry=registry,

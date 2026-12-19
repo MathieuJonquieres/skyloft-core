@@ -9,6 +9,7 @@ from __future__ import annotations
 import typer
 
 from skyloft import __version__
+from skyloft.core.errors import SkyloftError
 
 app = typer.Typer(
     add_completion=False,
@@ -20,7 +21,6 @@ app = typer.Typer(
 def _migrate_or_exit(settings) -> None:
     """Run core migrations up front so a failure prints a diagnostic, not a traceback."""
     from skyloft.core.db import migrate_core
-    from skyloft.core.errors import SkyloftError
 
     try:
         migrate_core(settings.state_root)
@@ -82,6 +82,95 @@ def modules_command(
         )
         for warning in module.warnings:
             typer.echo(f"{'':<12} {'':<16} {'':<8} warning: {warning}")
+
+
+secret_app = typer.Typer(
+    no_args_is_help=True, help="Manage encrypted secrets (values never shown)."
+)
+app.add_typer(secret_app, name="secret")
+
+
+def _secret_store():
+    from skyloft.config import Settings
+    from skyloft.core.secrets import SecretStore
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    try:
+        return SecretStore.open(settings.state_root)
+    except SkyloftError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
+
+
+def _scope(module: str | None) -> str:
+    from skyloft.core.secrets import INSTANCE, module_scope
+
+    return module_scope(module) if module else INSTANCE
+
+
+ModuleOption = typer.Option(None, "--module", "-m", help="Module scope (default: instance)")
+
+
+@secret_app.command("set")
+def secret_set(
+    name: str,
+    module: str | None = ModuleOption,
+    expires: str | None = typer.Option(None, help="Expiry date, ISO 8601 (e.g. 2027-12-15)"),
+    stdin: bool = typer.Option(False, "--stdin", help="Read the value from standard input"),
+) -> None:
+    """Store a secret. The value is prompted (hidden) or read from stdin, never an argument."""
+    import sys
+    from datetime import UTC, datetime
+
+    expires_at = None
+    if expires:
+        try:
+            expires_at = datetime.fromisoformat(expires)
+        except ValueError:
+            typer.echo(f"--expires: '{expires}' is not ISO 8601\n  hint: use YYYY-MM-DD", err=True)
+            raise typer.Exit(2) from None
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+    if stdin:
+        value = sys.stdin.read().rstrip("\n")
+    else:
+        value = typer.prompt("value", hide_input=True, confirmation_prompt=True)
+    if not value:
+        typer.echo("value: empty\n  hint: a secret cannot be empty", err=True)
+        raise typer.Exit(2)
+    _secret_store().set(_scope(module), name, value, expires_at=expires_at)
+    typer.echo(f"secret '{name}' stored in scope '{_scope(module)}'")
+
+
+@secret_app.command("list")
+def secret_list(
+    module: str | None = ModuleOption,
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    """List secret names and dates. Values are never shown."""
+    import json
+    from dataclasses import asdict
+
+    infos = _secret_store().list(_scope(module) if module else None)
+    if as_json:
+        typer.echo(json.dumps([asdict(info) for info in infos], indent=2))
+        return
+    if not infos:
+        typer.echo("no secrets")
+        return
+    for info in infos:
+        mark = " (expired)" if info.expired() else ""
+        typer.echo(f"{info.scope:<20} {info.name:<28} expires {info.expires_at or '-'}{mark}")
+
+
+@secret_app.command("rm")
+def secret_rm(name: str, module: str | None = ModuleOption) -> None:
+    """Delete a secret."""
+    if not _secret_store().delete(_scope(module), name):
+        typer.echo(f"secret '{name}' is not set in scope '{_scope(module)}'", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"secret '{name}' deleted")
 
 
 @app.command()
