@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
 
@@ -17,6 +18,7 @@ from skyloft.api.system import router as system_router
 from skyloft.config import Settings
 from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
 from skyloft.core.contracts import ContractRegistry
+from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.guard import make_guard
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
@@ -28,6 +30,7 @@ log = logging.getLogger(__name__)
 @dataclass(slots=True)
 class Runtime:
     settings: Settings
+    db_path: Path
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
@@ -45,6 +48,11 @@ def create_app(
         level=settings.log_level.upper(),
         format="%(levelname)s %(name)s: %(message)s",
     )
+
+    # Before anything else: a core that cannot migrate its database must not start.
+    applied = migrate_core(settings.state_root)
+    if applied:
+        log.info("core database migrated to version %04d", applied[-1])
 
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
@@ -67,6 +75,7 @@ def create_app(
     )
     app.state.skyloft = Runtime(
         settings=settings,
+        db_path=core_db_path(settings.state_root),
         contracts=contracts,
         authz=authorizer,
         registry=registry,

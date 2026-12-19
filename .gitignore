@@ -3,6 +3,9 @@
 .env.*
 *.sqlite
 *.sqlite-journal
+*.db
+*.db-wal
+*.db-shm
 .dev/
 
 # Generated deployment (skyloft.lock IS committed on purpose: reproducible installs)

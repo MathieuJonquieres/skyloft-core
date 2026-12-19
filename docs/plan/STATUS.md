@@ -10,7 +10,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | 🔄 | 1/6 | P02 |
-| P04 — Data and secrets | ⬜ | 0/5 | P02 |
+| P04 — Data and secrets | 🔄 | 1/5 | P02 |
 | P05 — Events, jobs and scheduling | ⬜ | 0/6 | P02, P04 |
 | P06 — Settings and audit | ⬜ | 0/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
@@ -19,17 +19,20 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**19 / 77 steps done.**
+**20 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P04-01 ⬜ Core database and migration runner — `P04-data-and-secrets.md`
-- P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
-- P07-03 ⬜ Public routes and rate limiting — `P07-http-surface.md`
-- P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
+- P04-02 ⬜ Encrypted secret store, scoped by module — `P04-data-and-secrets.md`
+- P04-03 ⬜ Per-module database and migration hook — `P04-data-and-secrets.md`
+- P04-05 ⬜ Quota accounting and garbage collection — `P04-data-and-secrets.md`
+- P05-01 ⬜ Event bus with permission filtering — `P05-events-and-jobs.md`
+- P05-04 ⬜ Job queue with retries, timeout and cancellation — `P05-events-and-jobs.md`
+- P06-01 ⬜ Settings registry and schemas — `P06-settings-and-audit.md`
+- P06-03 ⬜ Audit log with query and export — `P06-settings-and-audit.md`
 
 ## Blocked
 
@@ -37,9 +40,9 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
-- P04-02 Encrypted secret store, scoped by module — waiting on P04-01
-- P04-03 Per-module database and migration hook — waiting on P04-01
-- P04-04 Backup engine: snapshot, restore, verify — waiting on P04-01, P04-03
-- P04-05 Quota accounting and garbage collection — waiting on P04-01
-- P05-01 Event bus with permission filtering — waiting on P04-01
+- P04-04 Backup engine: snapshot, restore, verify — waiting on P04-03
 - P05-02 SSE endpoint with heartbeat and reconnect — waiting on P05-01
+- P05-03 WebSocket support behind the guard — waiting on P05-01
+- P05-05 Persisted scheduler — waiting on P05-04
+- P05-06 Job lifecycle events to the UI — waiting on P05-02, P05-04
+- P06-02 Form metadata for the four field types — waiting on P06-01

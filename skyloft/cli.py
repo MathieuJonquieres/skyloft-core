@@ -17,6 +17,18 @@ app = typer.Typer(
 )
 
 
+def _migrate_or_exit(settings) -> None:
+    """Run core migrations up front so a failure prints a diagnostic, not a traceback."""
+    from skyloft.core.db import migrate_core
+    from skyloft.core.errors import SkyloftError
+
+    try:
+        migrate_core(settings.state_root)
+    except SkyloftError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
+
+
 @app.command()
 def serve(
     host: str | None = typer.Option(None, help="Bind address (default: from settings)"),
@@ -29,6 +41,7 @@ def serve(
     from skyloft.config import Settings
 
     settings = Settings()
+    _migrate_or_exit(settings)
     uvicorn.run(
         "skyloft.app:create_app",
         factory=True,
@@ -47,8 +60,11 @@ def modules_command(
     import json
 
     from skyloft.app import create_app
+    from skyloft.config import Settings
 
-    runtime = create_app().state.skyloft
+    settings = Settings()
+    _migrate_or_exit(settings)
+    runtime = create_app(settings).state.skyloft
     modules = runtime.registry.all()
 
     if as_json:
