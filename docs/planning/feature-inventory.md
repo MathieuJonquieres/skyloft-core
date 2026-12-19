@@ -50,13 +50,12 @@ v1 kept moving after this inventory was written. What it changes here:
 - Sleep was dropped from the devices actions; shutdown and OS switch replace it.
 - Abandoned in v1, not carried over: semantic cache, in-app call screen.
 
-## Open question: the Sky phone app
+## Decided: the Sky phone app stays outside
 
 v1 now ships a native Android app ("Sky": offline wake word, window over the lock screen,
-voice exchange with the hub, voice tasks for Claude Code). [ADR-013](../adr/ADR-013-browser-only-client.md)
-rejects native clients, and a background wake word cannot run in a browser. Until the user
-decides, Sky stays out of the core and the module track; its server side (voice task
-endpoint) belongs to `agents` and `voice`.
+voice exchange with the hub, voice tasks for Claude Code). Decision (2026-12-19): it is a
+companion outside the product, and [ADR-013](../adr/ADR-013-browser-only-client.md) stands.
+Its server side (voice task endpoint, transcription) belongs to `agents` and `voice`.
 
 ## What stays in the core, and why
 
