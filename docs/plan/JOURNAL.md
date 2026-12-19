@@ -52,3 +52,16 @@ Long details live here, never in the step headings. One section per step, same i
   content hash in its name is `immutable`, anything else revalidates.
 - Unknown `/api/*` paths and missing assets stay JSON 404 instead of returning the shell;
   asset paths are resolved and must stay inside `assets/`.
+
+## P04-01
+
+- `skyloft/core/db.py`: `connect()` (WAL, foreign keys, 5 s busy timeout, autocommit so
+  the runner owns transactions), `load_migrations()` (`NNNN_name.sql`, no gap, no
+  statement-level BEGIN/COMMIT; trigger bodies allowed), `migrate()` (one `BEGIN IMMEDIATE`
+  per migration, recorded in `schema_migrations` with a sha256).
+- Fails closed: an edited applied migration, a database newer than the code, or a failing
+  statement raise `MigrationError` (`path: message` + `hint:`); the failing migration
+  leaves no table and no ledger row.
+- `create_app` migrates `state/core.db` first; `skyloft serve` and `skyloft modules` run
+  the same step up front and print the error instead of a traceback (exit 1).
+- First core migration: `instance_meta` only. Per-module databases are P04-03.

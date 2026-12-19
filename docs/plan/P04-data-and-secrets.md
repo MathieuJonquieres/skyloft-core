@@ -3,10 +3,11 @@
 Goal: one core database, one database per module, and a secret store that a module cannot
 escape. This is the part that makes modules able to persist anything safely.
 
-### P04-01 ⬜ Core database and migration runner (deps: P02-06)
+### P04-01 ✅ Core database and migration runner (deps: P02-06)
 - **Do**: SQLite with WAL, foreign keys, busy timeout, ordered migrations recorded by version.
 - **Verify**: `uv run pytest tests/test_db.py` — apply twice, one row per version.
-- **Notes**: A shipped migration is never edited; fix forward.
+- **Notes**: A shipped migration is never edited; fix forward (checksum enforced). Done in
+  `skyloft/core/db.py`; the core migrates `state/core.db` before loading modules.
 
 ### P04-02 ⬜ Encrypted secret store, scoped by module (deps: P04-01)
 - **Do**: AES-GCM, key from env or `state/secrets.key` (0600), scope bound to ciphertext.
