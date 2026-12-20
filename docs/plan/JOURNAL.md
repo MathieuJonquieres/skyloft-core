@@ -271,3 +271,16 @@ Long details live here, never in the step headings. One section per step, same i
   chunk passes the declared size), `HEAD` for the resume offset. Private to the principal.
 - `ctx.uploads.claim(id, relative)` moves a complete upload into the module's state;
   `Uploads.purge_expired()` removes unfinished ones after 24 h.
+
+## P07-03
+
+- `[public] paths` in `module.toml`: the loader splits the module router; listed routes
+  are mounted under the same `/api/m/<id>` prefix without principal resolution, with a
+  public guard that sets a guest `anonymous` principal (for the audit) and throttles per
+  module and token (first path parameter, else client address). A declared path with no
+  matching route fails the module with a hint.
+- `skyloft/core/ratelimit.py`: in-memory token buckets, 429 + `Retry-After`. Defaults
+  `SKYLOFT_PUBLIC_RATE_PER_MINUTE=30`, `SKYLOFT_PRINCIPAL_RATE_PER_MINUTE=600` (the latter
+  applied by the guard to every guarded HTTP route, core and modules).
+- Body size limits from P07-02 apply to public routes too; replay protection for webhooks
+  is P07-04.

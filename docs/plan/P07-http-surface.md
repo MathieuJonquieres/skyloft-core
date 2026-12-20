@@ -15,11 +15,12 @@ public share link without owning any of the plumbing.
 - **Notes**: The drive (P20-02) consumes this; no module parses multipart by hand.
   `BodyLimitMiddleware` + `/api/uploads` (`skyloft/core/uploads.py`), `ctx.uploads.claim()`.
 
-### P07-03 ⬜ Public routes and rate limiting (deps: P02-03)
+### P07-03 ✅ Public routes and rate limiting (deps: P02-03)
 - **Do**: `[public] paths` in `module.toml`, mounted without the guard, token validated by
   the module, per-token rate limit in the core.
 - **Verify**: a public share link works with no cookie; the same token is throttled.
-- **Notes**: Needed for share links, login, OAuth callbacks and webhooks.
+- **Notes**: Needed for share links, login, OAuth callbacks and webhooks. Defaults: 30/min
+  per public token, 600/min per principal (`skyloft/core/ratelimit.py`).
 
 ### P07-04 ⬜ Webhook signature helper (deps: P07-03)
 - **Do**: HMAC + timestamp + replay window, constant-time compare.

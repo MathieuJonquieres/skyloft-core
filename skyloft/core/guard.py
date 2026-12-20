@@ -20,8 +20,9 @@ from fastapi import HTTPException, WebSocketException
 from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocket, WebSocketState
 
-from skyloft.core.authz import Authorizer, PrincipalResolver, Role, declared_permission
+from skyloft.core.authz import Authorizer, Principal, PrincipalResolver, Role, declared_permission
 from skyloft.core.logs import module_var
+from skyloft.core.ratelimit import RateLimiter
 
 WS_FORBIDDEN = 1008  # policy violation: no principal or missing permission
 WS_REVOKED = 4401  # the principal's session was revoked while the socket was open
@@ -59,12 +60,37 @@ class SocketRegistry:
         return len(sockets)
 
 
+PUBLIC_PRINCIPAL = Principal(id="anonymous", name="Public", role=Role.GUEST, auth="public")
+
+
+def make_public_guard(
+    *, module_id: str, limiter: RateLimiter
+) -> Callable[[HTTPConnection], AsyncIterator[None]]:
+    """For ``[public] paths``: no principal resolution, the module validates its token;
+    the core still throttles per token (first path parameter) or client address."""
+
+    async def public_guard(connection: HTTPConnection) -> AsyncIterator[None]:
+        route = connection.scope.get("route")
+        connection.state.route_template = f"/api/m/{module_id}" + getattr(route, "path_format", "")
+        connection.state.principal = PUBLIC_PRINCIPAL
+        module_var.set(module_id)
+        params = connection.path_params
+        key = next(iter(params.values()), None) if params else None
+        if key is None:
+            key = connection.client.host if connection.client else "unknown"
+        limiter.enforce(f"{module_id}:{key}")
+        yield
+
+    return public_guard
+
+
 def make_guard(
     *,
     module_id: str,
     authz: Authorizer,
     resolver: PrincipalResolver,
     sockets: SocketRegistry | None = None,
+    limiter: RateLimiter | None = None,
 ) -> Callable[[HTTPConnection], AsyncIterator[None]]:
     async def guard(connection: HTTPConnection) -> AsyncIterator[None]:
         is_socket = connection.scope["type"] == "websocket"
@@ -87,6 +113,8 @@ def make_guard(
                 raise WebSocketException(code=WS_FORBIDDEN, reason="no principal") from None
             raise exc
         connection.state.principal = principal
+        if limiter is not None and not is_socket:
+            limiter.enforce(f"principal:{principal.id}")
 
         endpoint = getattr(route, "endpoint", None) or connection.scope.get("endpoint")
         required = declared_permission(endpoint)

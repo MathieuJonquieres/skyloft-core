@@ -250,6 +250,20 @@ class ScheduleInfo(_Strict):
         return self
 
 
+class PublicInfo(_Strict):
+    paths: list[str] = Field(default_factory=list)
+
+    @field_validator("paths")
+    @classmethod
+    def _paths(cls, value: list[str]) -> list[str]:
+        for path in value:
+            if not path.startswith("/"):
+                raise ValueError(
+                    f"public path '{path}' must start with '/' (relative to /api/m/<id>)"
+                )
+        return value
+
+
 class ModuleManifest(_Strict):
     module: ModuleInfo
     entry: EntryInfo = Field(default_factory=EntryInfo)
@@ -261,6 +275,7 @@ class ModuleManifest(_Strict):
     services: list[ServiceSchema] = Field(default_factory=list)
     jobs: list[JobInfo] = Field(default_factory=list)
     schedules: list[ScheduleInfo] = Field(default_factory=list)
+    public: PublicInfo = Field(default_factory=PublicInfo)
     access: dict[str, Role] = Field(default_factory=dict)
 
     # -- derived helpers -------------------------------------------------

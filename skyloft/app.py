@@ -31,6 +31,7 @@ from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.logs import configure_logging, request_id_middleware
+from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
@@ -103,6 +104,7 @@ def create_app(
         ttl=timedelta(hours=settings.upload_ttl_hours),
         quota_check=storage.check,
     )
+    principal_limiter = RateLimiter(settings.principal_rate_per_minute)
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
@@ -120,6 +122,8 @@ def create_app(
         storage=storage,
         settings=settings_registry,
         uploads=uploads,
+        public_limiter=RateLimiter(settings.public_rate_per_minute),
+        principal_limiter=principal_limiter,
     )
 
     @asynccontextmanager
@@ -171,7 +175,13 @@ def create_app(
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
     app.include_router(uploads_router)  # per-module permission checked in the handler
-    core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver, sockets=sockets)
+    core_guard = make_guard(
+        module_id="core",
+        authz=authorizer,
+        resolver=resolver,
+        sockets=sockets,
+        limiter=principal_limiter,
+    )
     app.include_router(
         system_router,
         prefix="/api/system",

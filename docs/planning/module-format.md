@@ -113,6 +113,7 @@ health = "/api/tags"
 | `settings.schema` | no | JSON schema for the generated settings form (4 field types max) |
 | `services[]` | no | service schemas the module can bind to a machine |
 | `jobs[]` | no | background job kinds: `id` (kebab-case), `timeout` (s, default 300), `attempts` (default 3); handler registered with `@ctx.job(id)`, queued with `ctx.enqueue(id, payload)`; progress with `job.progress(pct, message)`, streamed as `core.job.*` events to principals holding `<id>:jobs` |
+| `public.paths` | no | route patterns of the module (e.g. `/share/{token}`) mounted without the guard; the module validates its token, the core throttles per token (first path parameter) or client address |
 | `schedules[]` | no | `id`, `job` (from `jobs[]`), exactly one of `cron` (5 fields) or `every` (s), optional `tz` (IANA, default UTC) and `payload`; one-shot and dynamic schedules come from code (`ctx.schedule_once/every/cron`) |
 
 ## Contracts
