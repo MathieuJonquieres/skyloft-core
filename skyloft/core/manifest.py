@@ -191,6 +191,33 @@ class ServiceSchema(_Strict):
         return value
 
 
+class JobInfo(_Strict):
+    id: str
+    timeout: float = 300.0
+    attempts: int = 3
+
+    @field_validator("id")
+    @classmethod
+    def _kebab(cls, value: str) -> str:
+        if not KEBAB.match(value):
+            raise ValueError("must be kebab-case")
+        return value
+
+    @field_validator("timeout")
+    @classmethod
+    def _timeout(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError("must be a positive number of seconds")
+        return value
+
+    @field_validator("attempts")
+    @classmethod
+    def _attempts(cls, value: int) -> int:
+        if not 1 <= value <= 100:
+            raise ValueError("must be between 1 and 100")
+        return value
+
+
 class ModuleManifest(_Strict):
     module: ModuleInfo
     entry: EntryInfo = Field(default_factory=EntryInfo)
@@ -200,6 +227,7 @@ class ModuleManifest(_Strict):
     ui: UiInfo = Field(default_factory=UiInfo)
     settings: SettingsInfo | None = None
     services: list[ServiceSchema] = Field(default_factory=list)
+    jobs: list[JobInfo] = Field(default_factory=list)
     access: dict[str, Role] = Field(default_factory=dict)
 
     # -- derived helpers -------------------------------------------------
