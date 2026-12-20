@@ -27,6 +27,7 @@ from skyloft.core.settings import SettingsRegistry
 from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import ModuleStorage, Storage
 from skyloft.core.uploads import ModuleUploads, Uploads
+from skyloft.core.webhooks import ModuleWebhooks, ReplayCache
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -56,6 +57,7 @@ class ModuleContext:
     store: Storage | None = None
     settings_registry: SettingsRegistry | None = None
     upload_store: Uploads | None = None
+    replay: ReplayCache | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -190,6 +192,15 @@ class ModuleContext:
         return file_response(
             self.state_dir, relative, filename=filename, inline=inline, media_type=media_type
         )
+
+    @property
+    def webhooks(self) -> ModuleWebhooks:
+        """Signature checks for webhooks received on this module's ``[public]`` routes."""
+        if self.replay is None:
+            raise SkyloftError(
+                "no replay cache is configured\n  hint: start the module through the core"
+            )
+        return ModuleWebhooks(self.module_id, self.replay)
 
     @property
     def uploads(self) -> ModuleUploads:

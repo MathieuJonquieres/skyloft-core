@@ -13,20 +13,19 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
-| P07 — HTTP surface | 🔄 | 3/6 | P02, P06 |
+| P07 — HTTP surface | 🔄 | 4/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | ⬜ | 0/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**37 / 77 steps done.**
+**38 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P07-04 ⬜ Webhook signature helper — `P07-http-surface.md`
 - P07-05 ⬜ Error envelope and request id — `P07-http-surface.md`
 - P07-06 ⬜ Proxy awareness, static assets, security headers — `P07-http-surface.md`
 - P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`

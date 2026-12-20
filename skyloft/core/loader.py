@@ -35,6 +35,7 @@ from skyloft.core.settings import SettingsError, SettingsRegistry
 from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import Storage
 from skyloft.core.uploads import Uploads
+from skyloft.core.webhooks import ReplayCache
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ class ModuleLoader:
         uploads: Uploads | None = None,
         public_limiter: RateLimiter | None = None,
         principal_limiter: RateLimiter | None = None,
+        replay: ReplayCache | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -76,6 +78,7 @@ class ModuleLoader:
         self.uploads = uploads
         self.public_limiter = public_limiter or RateLimiter(30)
         self.principal_limiter = principal_limiter
+        self.replay = replay
 
     # -- discovery -------------------------------------------------------
 
@@ -204,6 +207,7 @@ class ModuleLoader:
                 store=self.storage,
                 settings_registry=self.settings,
                 upload_store=self.uploads,
+                replay=self.replay,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.

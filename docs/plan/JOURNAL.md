@@ -284,3 +284,15 @@ Long details live here, never in the step headings. One section per step, same i
   applied by the guard to every guarded HTTP route, core and modules).
 - Body size limits from P07-02 apply to public routes too; replay protection for webhooks
   is P07-04.
+
+## P07-04
+
+- `skyloft/core/webhooks.py`: `ctx.webhooks.verify(secret, body, header)` for the Skyloft
+  scheme `t=<unix>,v1=<hmac-sha256 of "t.body">` (±5 min, replay of the same signature
+  refused for twice the window) and `verify_github(secret, body, signature, delivery)`
+  (`sha256=` + `X-GitHub-Delivery`, replay by delivery id for 24 h). `sign()` builds a
+  header for tests and outgoing webhooks.
+- `hmac.compare_digest` everywhere; every refusal is the same 401 body, the reason is
+  kept on the exception for logs and tests only.
+- Replays persisted per module in `webhook_seen` (migration 0010), expired rows purged on
+  each check, so a restart does not reopen the window.
