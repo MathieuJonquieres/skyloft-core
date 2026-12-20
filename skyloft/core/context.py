@@ -20,6 +20,8 @@ from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore, module_scope
+from skyloft.core.settings import SettingsRegistry
+from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import ModuleStorage, Storage
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -48,6 +50,7 @@ class ModuleContext:
     scheduler: Scheduler | None = None
     events: EventBus | None = None
     store: Storage | None = None
+    settings_registry: SettingsRegistry | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -169,6 +172,13 @@ class ModuleContext:
                 "no event bus is configured\n  hint: start the module through the core"
             )
         return self.events.publish(self.module_id, topic, data, permission=permission, to=to).id
+
+    @property
+    def settings(self) -> dict[str, Any]:
+        """This module's effective settings (stored value, else default). Read fresh each time."""
+        if self.settings_registry is None or self.manifest.settings is None:
+            return {}
+        return self.settings_registry.get(settings_scope(self.module_id))
 
     @property
     def storage(self) -> ModuleStorage:
