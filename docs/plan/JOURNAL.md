@@ -143,3 +143,15 @@ Long details live here, never in the step headings. One section per step, same i
   buffer cannot cover what it missed (eviction, core restart, bounded queue overflow).
 - The subscription is closed in a `finally`: client disconnect or generator close never
   leaks one (tested with `subscriber_count`).
+
+## P05-06
+
+- The job queue publishes on the bus at every state change: `core.job.queued`,
+  `running`, `done`, `failed`, `cancelled` (a retry shows as `queued` again with
+  `last_error` and `run_after`), plus `core.job.progress` from `job.progress(pct, msg)`.
+- Progress stored in `jobs.progress` / `progress_message` (migration 0005), so a client
+  that reconnects after a gap reads it from `GET /api/system/jobs`.
+- Receivers need `<module>:jobs` (owner only unless granted in `[access]`). The event
+  never carries the job's payload or result, only ids, state, attempts, progress, error.
+- A publish failure is logged and never breaks the queue. The "drive upload" check of the
+  step is proven with a test module streaming progress over SSE; the real drive is P20-02.

@@ -28,6 +28,7 @@ from typing import Any
 
 from skyloft.core.db import connect
 from skyloft.core.errors import SkyloftError
+from skyloft.core.events import EventBus
 
 log = logging.getLogger(__name__)
 
@@ -81,10 +82,23 @@ class JobRun:
     def cancel_requested(self) -> bool:
         return self._queue.get(self.id)["cancel_requested"]
 
+    def progress(self, percent: float, message: str | None = None) -> None:
+        """Report progress (0-100). Stored, and pushed to the UI as ``core.job.progress``."""
+        value = min(max(float(percent), 0.0), 100.0)
+        self._queue._update(self.id, progress=value, progress_message=message)
+
 
 class JobQueue:
-    def __init__(self, db_path: Path, *, concurrency: int = 4, poll_interval: float = 0.5) -> None:
+    def __init__(
+        self,
+        db_path: Path,
+        *,
+        concurrency: int = 4,
+        poll_interval: float = 0.5,
+        events: EventBus | None = None,
+    ) -> None:
         self.db_path = db_path
+        self.events = events
         self.concurrency = concurrency
         self.poll_interval = poll_interval
         self._specs: dict[tuple[str, str], JobSpec] = {}
@@ -151,6 +165,7 @@ class JobQueue:
             )
         finally:
             conn.close()
+        self._emit(job_id)
         if self._wake is not None:
             self._wake.set()
         return job_id
@@ -253,6 +268,8 @@ class JobQueue:
             raise
         finally:
             conn.close()
+        for job in claimed:
+            self._emit(job["id"])
         return claimed
 
     def _spawn_due(self) -> list[asyncio.Task[Any]]:
@@ -343,6 +360,42 @@ class JobQueue:
             conn.execute(f"UPDATE jobs SET {columns} WHERE id = ?", (*fields.values(), job_id))
         finally:
             conn.close()
+        if "state" in fields or "progress" in fields:
+            self._emit(job_id)
+
+    def _emit(self, job_id: str) -> None:
+        """Publish the job's current state: ``core.job.<state>`` or ``core.job.progress``.
+
+        Receivers need ``<module>:jobs`` (owner only unless the module grants it in
+        ``[access]``). The payload never contains the job's input or result.
+        """
+        if self.events is None:
+            return
+        job = self.get(job_id)
+        topic = (
+            "progress" if job["state"] == RUNNING and job["progress"] is not None else job["state"]
+        )
+        data = {
+            key: job[key]
+            for key in (
+                "id",
+                "module",
+                "kind",
+                "state",
+                "attempts",
+                "max_attempts",
+                "progress",
+                "progress_message",
+                "last_error",
+                "run_after",
+            )
+        }
+        try:
+            self.events.publish(
+                "core", f"core.job.{topic}", data, permission=f"{job['module']}:jobs"
+            )
+        except Exception:  # an event problem must never break the queue
+            log.exception("jobs: could not publish the state of %s", job_id)
 
     # -- lifecycle -------------------------------------------------------
 
