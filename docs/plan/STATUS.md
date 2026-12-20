@@ -13,22 +13,23 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
-| P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
+| P07 — HTTP surface | 🔄 | 1/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | ⬜ | 0/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**34 / 77 steps done.**
+**35 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
+- P07-02 ⬜ Central upload limits and chunk handling — `P07-http-surface.md`
 - P07-03 ⬜ Public routes and rate limiting — `P07-http-surface.md`
 - P07-05 ⬜ Error envelope and request id — `P07-http-surface.md`
+- P07-06 ⬜ Proxy awareness, static assets, security headers — `P07-http-surface.md`
 - P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P08-08 ⬜ Backup CLI — `P08-lifecycle-and-cli.md`
@@ -39,9 +40,9 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
-- P07-02 Central upload limits and chunk handling — waiting on P07-01
 - P07-04 Webhook signature helper — waiting on P07-03
-- P07-06 Proxy awareness, static assets, security headers — waiting on P07-01
 - P08-02 Signed artifacts, trust levels, registry client — waiting on P08-01
 - P08-03 Install transaction — waiting on P08-02
 - P08-04 Uninstall transaction and dependent refusal — waiting on P08-03
+- P08-05 Update and rollback — waiting on P08-04
+- P08-06 `init`, `make`, `doctor` — waiting on P08-05, P07-06
