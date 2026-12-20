@@ -4,14 +4,20 @@ from __future__ import annotations
 
 import fnmatch
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
+from typing import Any, TypeVar
 
 from skyloft.core.authz import Authorizer
 from skyloft.core.contracts import ContractRegistry
-from skyloft.core.errors import SecretScopeError, SecretUnavailable
+from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
+from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.secrets import SecretStore, module_scope
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 
 def _in_scope(name: str, patterns: list[str]) -> bool:
@@ -33,6 +39,51 @@ class ModuleContext:
     state_dir: Path
     logger: logging.Logger
     secrets: SecretStore | None = None
+    jobs: JobQueue | None = None
+
+    def job(self, kind: str) -> Callable[[F], F]:
+        """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
+        declared = {job.id: job for job in self.manifest.jobs}
+        info = declared.get(kind)
+        if info is None:
+            raise ManifestError(
+                f"modules/{self.module_id}/module.toml",
+                "jobs",
+                f"job '{kind}' is registered in code but not declared",
+                f'add [[jobs]] with id = "{kind}" (optional: timeout, attempts)',
+            )
+
+        def decorator(handler: F) -> F:
+            if self.jobs is not None:
+                self.jobs.register(
+                    JobSpec(
+                        module=self.module_id,
+                        kind=kind,
+                        handler=handler,
+                        timeout_s=info.timeout,
+                        max_attempts=info.attempts,
+                    )
+                )
+            return handler
+
+        return decorator
+
+    def enqueue(
+        self,
+        kind: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        idempotency_key: str | None = None,
+        delay: timedelta | None = None,
+    ) -> str:
+        """Queue one of this module's jobs; returns the job id."""
+        if self.jobs is None:
+            raise SkyloftError(
+                "no job queue is configured\n  hint: start the module through the core"
+            )
+        return self.jobs.enqueue(
+            self.module_id, kind, payload, idempotency_key=idempotency_key, delay=delay
+        )
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)

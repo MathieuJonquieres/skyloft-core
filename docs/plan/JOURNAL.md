@@ -79,3 +79,18 @@ Long details live here, never in the step headings. One section per step, same i
 - `skyloft secret set/list/rm` (value prompted hidden or `--stdin`, never argv;
   `--expires`); `create_app` logs secrets expired or expiring within 14 days.
 - `purge(scope)` is ready for `uninstall --purge` (P08-04).
+
+## P05-04
+
+- `skyloft/core/jobs.py`, table `jobs` (migration 0003). States: queued → running →
+  done | failed | cancelled; a row is never deleted by the queue (GC is P04-05).
+- Modules declare kinds in `[[jobs]]` (`id`, `timeout`, `attempts`), register with
+  `@ctx.job(id)` (undeclared → module `failed` with a hint) and call `ctx.enqueue()`.
+- Idempotency key unique per module; exponential backoff 5 s → 30 min cap; timeout via
+  `asyncio.wait_for`. Sync handlers run in a thread and cannot be interrupted: on
+  timeout/cancel their result is discarded; they can poll `run.cancel_requested`.
+- Restart: `recover()` requeues running jobs with "interrupted by a core restart", or
+  fails them when no attempt is left. Shutdown leaves running jobs as `running` on
+  purpose so the next start recovers them. Jobs of a module not loaded stay queued.
+- Worker started by the FastAPI lifespan (concurrency 4, 0.5 s poll, woken on enqueue).
+  `GET /api/system/jobs`, `POST /api/system/jobs/{id}/cancel` (operator-only for now).

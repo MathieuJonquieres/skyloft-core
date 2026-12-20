@@ -107,6 +107,7 @@ health = "/api/tags"
 | `ui.tabs[]` | if UI | tab descriptors; `id` is prefixed by the module id at runtime |
 | `settings.schema` | no | JSON schema for the generated settings form (4 field types max) |
 | `services[]` | no | service schemas the module can bind to a machine |
+| `jobs[]` | no | background job kinds: `id` (kebab-case), `timeout` (s, default 300), `attempts` (default 3); handler registered with `@ctx.job(id)`, queued with `ctx.enqueue(id, payload)` |
 
 ## Contracts
 

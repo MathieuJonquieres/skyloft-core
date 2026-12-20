@@ -18,10 +18,11 @@ building its own queue, websocket or scheduler.
 - **Verify**: anonymous upgrade refused; revoked session closes the socket.
 - **Notes**: Needed by terminal (P27), CRDT sync (P28) and live logs.
 
-### P05-04 ⬜ Job queue with retries, timeout and cancellation (deps: P04-01)
+### P05-04 ✅ Job queue with retries, timeout and cancellation (deps: P04-01)
 - **Do**: enqueue, idempotency key, backoff, timeout, cancel, persisted state.
 - **Verify**: a job survives a restart and resumes or fails with a reason.
-- **Notes**: One scheduler, not twelve; modules declare jobs in their manifest.
+- **Notes**: One scheduler, not twelve; modules declare jobs in `[[jobs]]`. Done in
+  `skyloft/core/jobs.py`; list/cancel at `/api/system/jobs`, UI events in P05-06.
 
 ### P05-05 ⬜ Persisted scheduler (deps: P05-04)
 - **Do**: interval, cron and one-shot `run_at` schedules, per-module ownership, visible

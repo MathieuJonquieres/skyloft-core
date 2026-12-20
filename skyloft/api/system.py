@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
 
@@ -31,3 +31,21 @@ def info(request: Request) -> dict[str, object]:
         "state_root": str(settings.state_root),
         "dev": settings.dev,
     }
+
+
+@router.get("/jobs")
+def list_jobs(
+    request: Request, module: str | None = None, state: str | None = None, limit: int = 100
+) -> dict[str, object]:
+    queue = request.app.state.skyloft.jobs
+    return {"jobs": queue.list(module=module, state=state, limit=min(max(limit, 1), 500))}
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(request: Request, job_id: str) -> dict[str, object]:
+    from skyloft.core.jobs import JobError
+
+    try:
+        return request.app.state.skyloft.jobs.cancel(job_id)
+    except JobError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None

@@ -7,6 +7,8 @@ the only place a module gets mounted.
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver,
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.guard import make_guard
+from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.secrets import SecretStore
@@ -33,6 +36,7 @@ class Runtime:
     settings: Settings
     db_path: Path
     secrets: SecretStore
+    jobs: JobQueue
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
@@ -60,6 +64,8 @@ def create_app(
         state = "expired" if info.expired() else "expires"
         log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
 
+    jobs = JobQueue(core_db_path(settings.state_root))
+
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
     resolver = principal_resolver or trusted_resolver
@@ -72,18 +78,29 @@ def create_app(
         resolver=resolver,
         registry=registry,
         secrets=secrets,
+        jobs=jobs,
     )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        jobs.start()
+        try:
+            yield
+        finally:
+            await jobs.stop()
 
     app = FastAPI(
         title="Skyloft",
         version=__version__,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
     app.state.skyloft = Runtime(
         settings=settings,
         db_path=core_db_path(settings.state_root),
         secrets=secrets,
+        jobs=jobs,
         contracts=contracts,
         authz=authorizer,
         registry=registry,
