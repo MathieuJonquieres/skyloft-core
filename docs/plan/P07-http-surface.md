@@ -34,7 +34,8 @@ public share link without owning any of the plumbing.
 - **Notes**: Modules raise typed errors (`ApiError`), the core renders them. `core/envelope.py`; 413 and
   404 shell paths use the same shape.
 
-### P07-06 ⬜ Proxy awareness, static assets, security headers (deps: P07-01)
+### P07-06 ✅ Proxy awareness, static assets, security headers (deps: P07-01)
 - **Do**: forwarded proto/host, HTTPS detection, immutable hashed assets, CORS off.
 - **Verify**: `doctor` detects plain HTTP and warns about degraded features.
-- **Notes**: One origin, one Caddy, one auth middleware.
+- **Notes**: One origin, one Caddy, one auth middleware. `core/edge.py` (trusted proxies, security
+  headers, shell CSP); module bundles at `/api/m/<id>/ui/`; `skyloft doctor --url` transport check.

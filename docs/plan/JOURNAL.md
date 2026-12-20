@@ -304,3 +304,17 @@ Long details live here, never in the step headings. One section per step, same i
 - Unhandled exceptions log the traceback with the request id restored (the handler runs in
   `ServerErrorMiddleware`, after the request middleware reset the contextvar).
 - The body-limit middleware builds the same envelope itself and sets `X-Request-ID`.
+
+## P07-06
+
+- `ProxyHeadersMiddleware` honours `X-Forwarded-Proto/Host/For` only from
+  `SKYLOFT_TRUSTED_PROXIES` (default loopback); `serve` turns uvicorn's own proxy handling off
+  so the client address is rewritten once, by the core.
+- `SecurityHeadersMiddleware`: nosniff, same-origin referrer and COOP/CORP, SAMEORIGIN frames,
+  HSTS over HTTPS only. The CSP is set on the shell document only, so Swagger keeps working;
+  P03-02 must add the import map's hash to `SHELL_CSP`.
+- CORS: no middleware, no `Access-Control-Allow-Origin`, tested.
+- Module bundles: `ui/dist` (or the entry's directory) served at `/api/m/<id>/ui/<file>` to any
+  resolved principal; hashed names immutable, others `no-cache`; path escapes are 404.
+- `/api/health` reports `scheme` and `secure_context`; `skyloft doctor --url` warns on plain
+  HTTP (lists degraded features) and when HTTPS is not forwarded. Exit 0/1/2.

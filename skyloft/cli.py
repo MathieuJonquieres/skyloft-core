@@ -49,7 +49,27 @@ def serve(
         port=port or settings.port,
         reload=reload,
         log_level=settings.log_level,
+        proxy_headers=False,  # the core's own middleware reads them, from trusted proxies
     )
+
+
+@app.command("doctor")
+def doctor(
+    url: str | None = typer.Option(
+        None, "--url", help="Address the browser uses (default: http://host:port)"
+    ),
+) -> None:
+    """Check the instance as a browser sees it. Exit 0 clean, 1 warnings, 2 errors."""
+    from skyloft.config import Settings
+    from skyloft.core.doctor import run
+
+    if url is None:
+        settings = Settings()
+        url = f"http://{settings.host}:{settings.port}"
+    checks, code = run(url)
+    for check in checks:
+        typer.echo(check.render())
+    raise typer.Exit(code)
 
 
 @app.command("modules")

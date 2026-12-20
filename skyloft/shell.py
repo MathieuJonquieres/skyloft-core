@@ -13,6 +13,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
+from skyloft.core.edge import SHELL_CSP
+
 SHELL_DIR = Path(__file__).resolve().parent / "web"
 ASSETS_DIRNAME = "assets"
 
@@ -39,11 +41,7 @@ def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
 
     @app.get(f"/{ASSETS_DIRNAME}/{{path:path}}", include_in_schema=False)
     def shell_asset(path: str) -> Response:
-        target = _safe_join(assets, path)
-        if target is None or not target.is_file():
-            return _not_found()
-        cache = _IMMUTABLE if _HASHED.search(target.name) else _REVALIDATE
-        return FileResponse(target, headers={"Cache-Control": cache})
+        return serve_asset(assets, path)
 
     @app.get("/{path:path}", include_in_schema=False)
     def shell_fallback(path: str) -> Response:
@@ -55,11 +53,25 @@ def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
         return _index(index)
 
 
+def asset_response(target: Path) -> Response:
+    """A static file: cached forever when its name carries a content hash."""
+    cache = _IMMUTABLE if _HASHED.search(target.name) else _REVALIDATE
+    return FileResponse(target, headers={"Cache-Control": cache})
+
+
+def serve_asset(root: Path, relative: str) -> Response:
+    """``root/relative`` or the 404 envelope; never a path outside ``root``."""
+    target = _safe_join(root.resolve(), relative)
+    if target is None or not target.is_file():
+        return _not_found()
+    return asset_response(target)
+
+
 def _index(path: Path) -> Response:
     return FileResponse(
         path,
         media_type="text/html",
-        headers={"Cache-Control": _REVALIDATE},
+        headers={"Cache-Control": _REVALIDATE, "Content-Security-Policy": SHELL_CSP},
     )
 
 
