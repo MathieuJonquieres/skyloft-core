@@ -9,10 +9,11 @@ is attributable.
 - **Notes**: Instance-scoped values must be valid with no user (ADR-012). Done in
   `skyloft/core/settings.py`; `ctx.settings`, `GET/PUT /api/system/settings/{scope}`.
 
-### P06-02 ⬜ Form metadata for the four field types (deps: P06-01)
+### P06-02 ✅ Form metadata for the four field types (deps: P06-01)
 - **Do**: string, number, boolean, enum — label, help, default, required.
 - **Verify**: `hello` generates a form with no front-end code.
-- **Notes**: No generic form engine beyond these four.
+- **Notes**: No generic form engine beyond these four. Shell renders `#/settings` from
+  `describe()`; asset names = content hash (`scripts/hash_assets.py`, checked by a test).
 
 ### P06-03 ⬜ Audit log with query and export (deps: P04-01, P02-03)
 - **Do**: principal, module, action, target, outcome, timestamp; JSON export.

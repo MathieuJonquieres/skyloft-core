@@ -207,3 +207,15 @@ Long details live here, never in the step headings. One section per step, same i
   Effective value = stored, else default. `describe()` returns form metadata (P06-02).
 - API (operator only for now): `GET /api/system/settings`, `GET|PUT
   /api/system/settings/{scope}`; invalid value → 422 `{code, field, message, hint}`.
+
+## P06-02
+
+- Form metadata per field from `SettingsRegistry.describe()`: key, kind (string, number,
+  boolean, enum), type, label, help, default, required, options, min/max, secret, value.
+- The shell renders every scope at `#/settings` with a framework-free renderer
+  (`assets/settings.<hash>.js`), PUTs changes and shows `field: message` on refusal.
+  P03 will host it in the tab shell; the protocol does not change.
+- `hello` declares four settings (one per kind) and its greeting reads them: no front-end
+  code in the module.
+- No JS runtime on this machine: the renderer is checked structurally by a test; asset
+  names are now real content hashes, enforced by `scripts/hash_assets.py --check`.

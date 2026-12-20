@@ -12,21 +12,20 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P03 — Web shell | 🔄 | 1/6 | P02 |
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
-| P06 — Settings and audit | 🔄 | 1/4 | P02, P04 |
+| P06 — Settings and audit | 🔄 | 2/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | ⬜ | 0/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**31 / 77 steps done.**
+**32 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P06-02 ⬜ Form metadata for the four field types — `P06-settings-and-audit.md`
 - P06-03 ⬜ Audit log with query and export — `P06-settings-and-audit.md`
 - P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
 - P07-03 ⬜ Public routes and rate limiting — `P07-http-surface.md`

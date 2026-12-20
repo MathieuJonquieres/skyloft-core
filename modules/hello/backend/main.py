@@ -11,13 +11,18 @@ from typing import Any
 from skyloft.sdk import APIRouter, ModuleContext, permission
 
 router = APIRouter()
+_ctx: ModuleContext | None = None
 
 
 @router.get("/greeting")
 @permission("hello:read")
 def greeting() -> dict[str, str]:
-    """Read access: a guest may call this."""
-    return {"message": "hello from a module"}
+    """Read access: a guest may call this. Shaped by the module's settings."""
+    settings = _ctx.settings if _ctx else {}
+    text = settings.get("greeting") or "hello from a module"
+    if settings.get("shout"):
+        text = text.upper()
+    return {"message": " ".join([text] * int(settings.get("repeat") or 1))}
 
 
 @router.post("/echo")
@@ -33,5 +38,7 @@ def health() -> None:
 
 def register(ctx: ModuleContext) -> APIRouter:
     """Called once at boot. Returns the router the core mounts under /api/m/<id>."""
+    global _ctx
+    _ctx = ctx
     ctx.logger.info("hello module registered (state dir: %s)", ctx.state_dir)
     return router

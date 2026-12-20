@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "greeting": {
+      "type": "string",
+      "title": "Greeting",
+      "description": "Text returned by GET /api/m/hello/greeting.",
+      "default": "hello from a module",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "repeat": {
+      "type": "integer",
+      "title": "Repeat",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 5
+    },
+    "shout": {
+      "type": "boolean",
+      "title": "Shout",
+      "default": false
+    },
+    "tone": {
+      "type": "string",
+      "title": "Tone",
+      "enum": ["plain", "friendly", "formal"],
+      "default": "plain"
+    }
+  },
+  "required": ["greeting"]
+}
