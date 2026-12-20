@@ -174,6 +174,31 @@ def secret_rm(name: str, module: str | None = ModuleOption) -> None:
 
 
 @app.command()
+def gc(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Report without deleting"),
+    jobs_days: int = typer.Option(30, help="Delete finished jobs older than this many days"),
+    grace_hours: float = typer.Option(1.0, help="Keep orphaned blobs at least this long"),
+) -> None:
+    """Collect orphaned blobs (through their module) and expired jobs."""
+    from datetime import timedelta
+
+    from skyloft.app import create_app
+    from skyloft.config import Settings
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    runtime = create_app(settings).state.skyloft  # loads modules: their deleters register
+    report = runtime.storage.gc(
+        grace=timedelta(hours=grace_hours), job_retention=timedelta(days=jobs_days), dry_run=dry_run
+    )
+    verb = "would delete" if dry_run else "deleted"
+    typer.echo(f"{verb} {report.blobs_deleted} blob(s), {report.bytes_released} bytes")
+    typer.echo(f"{verb} {report.jobs_deleted} finished job(s) older than {jobs_days} days")
+    for kept in report.blobs_kept:
+        typer.echo(f"kept {kept}")
+
+
+@app.command()
 def version() -> None:
     """Print the core version."""
     typer.echo(__version__)

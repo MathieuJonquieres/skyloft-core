@@ -30,6 +30,7 @@ from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
+from skyloft.core.storage import Storage
 from skyloft.shell import mount_shell
 
 log = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ class Runtime:
     scheduler: Scheduler
     events: EventBus
     sockets: SocketRegistry
+    storage: Storage
     resolver: PrincipalResolver
     contracts: ContractRegistry
     authz: Authorizer
@@ -84,6 +86,7 @@ def create_app(
     registry = ModuleRegistry()
     events = EventBus(authorizer)
     sockets = SocketRegistry()
+    storage = Storage(core_db_path(settings.state_root))
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
@@ -98,6 +101,7 @@ def create_app(
         scheduler=scheduler,
         events=events,
         sockets=sockets,
+        storage=storage,
     )
 
     @asynccontextmanager
@@ -125,6 +129,7 @@ def create_app(
         scheduler=scheduler,
         events=events,
         sockets=sockets,
+        storage=storage,
         resolver=resolver,
         contracts=contracts,
         authz=authorizer,

@@ -20,6 +20,7 @@ from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore, module_scope
+from skyloft.core.storage import ModuleStorage, Storage
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -46,6 +47,7 @@ class ModuleContext:
     jobs: JobQueue | None = None
     scheduler: Scheduler | None = None
     events: EventBus | None = None
+    store: Storage | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -167,6 +169,15 @@ class ModuleContext:
                 "no event bus is configured\n  hint: start the module through the core"
             )
         return self.events.publish(self.module_id, topic, data, permission=permission, to=to).id
+
+    @property
+    def storage(self) -> ModuleStorage:
+        """Quota accounting and blob references for this module (see ``core.storage``)."""
+        if self.store is None:
+            raise SkyloftError(
+                "no storage accounting is configured\n  hint: start the module through the core"
+            )
+        return ModuleStorage(self.module_id, self.store)
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)

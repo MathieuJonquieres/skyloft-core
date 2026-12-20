@@ -181,3 +181,15 @@ Long details live here, never in the step headings. One section per step, same i
 - `restore_test()` = drill into a scratch dir, recorded in `instance_meta`;
   `restore_test_due()` (30 days) logged at startup once a snapshot exists. Retention:
   `prune(keep=N)`. Destination inside `state/` refused.
+
+## P04-05
+
+- `skyloft/core/storage.py`, migration 0006 (`quota_usage`, `blobs`). Bytes per
+  (module, space), optional limit, `check()` raises `QuotaExceeded` with a hint,
+  `near_limit` at 90 % (the drive warning).
+- Blob refcounts: first `ref` accounts the size once; `unref` to zero marks the blob
+  orphaned with a timestamp; a new `ref` before collection resurrects it. Only `gc()`
+  deletes, after a 1 h grace, through the deleter the module registered
+  (`@ctx.storage.on_release`); missing or failing deleter keeps the row for next run.
+- `gc()` also deletes finished jobs older than 30 days. `skyloft gc [--dry-run]
+  [--jobs-days] [--grace-hours]` loads modules first so their deleters exist.
