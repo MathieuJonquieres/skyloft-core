@@ -155,3 +155,14 @@ Long details live here, never in the step headings. One section per step, same i
   never carries the job's payload or result, only ids, state, attempts, progress, error.
 - A publish failure is logged and never breaks the queue. The "drive upload" check of the
   step is proven with a test module streaming progress over SSE; the real drive is P20-02.
+
+## P05-03
+
+- `make_guard` now takes an `HTTPConnection`: the same dependency guards HTTP routes and
+  `@router.websocket` routes of modules and of the core. Permission checked once, at the
+  upgrade; refusal (no principal, missing permission, undeclared = operator only) closes
+  the handshake with 1008 before it is accepted.
+- `SocketRegistry` (`runtime.sockets`) tracks accepted sockets per principal id;
+  `revoke(principal_id)` closes them with 4401. The accounts module (P20-11) calls it when
+  a session is revoked. Registration is a yield dependency, so a closed socket is removed.
+- SDK exports `WebSocket`, `WebSocketDisconnect`, `WS_FORBIDDEN`, `WS_REVOKED`.
