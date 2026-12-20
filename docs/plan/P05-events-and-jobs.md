@@ -3,10 +3,11 @@
 Goal: a module can push an event to the browser and run work in the background without
 building its own queue, websocket or scheduler.
 
-### P05-01 ⬜ Event bus with permission filtering (deps: P02-03, P04-01)
+### P05-01 ✅ Event bus with permission filtering (deps: P02-03, P04-01)
 - **Do**: publish from a module or the core; subscribers filtered by principal and role.
 - **Verify**: a guest subscriber never receives an admin event.
-- **Notes**: No module-to-module subscription; contracts only.
+- **Notes**: No module-to-module subscription; contracts only. Done in `skyloft/core/events.py`
+  (`ctx.publish`, owner-only by default); SSE consumes `subscribe`/`since` in P05-02.
 
 ### P05-02 ⬜ SSE endpoint with heartbeat and reconnect (deps: P05-01)
 - **Do**: `/api/events`, `Last-Event-ID`, heartbeat, clean disconnect.
@@ -24,11 +25,12 @@ building its own queue, websocket or scheduler.
 - **Notes**: One scheduler, not twelve; modules declare jobs in `[[jobs]]`. Done in
   `skyloft/core/jobs.py`; list/cancel at `/api/system/jobs`, UI events in P05-06.
 
-### P05-05 ⬜ Persisted scheduler (deps: P05-04)
+### P05-05 ✅ Persisted scheduler (deps: P05-04)
 - **Do**: interval, cron and one-shot `run_at` schedules, per-module ownership, visible
   next run.
 - **Verify**: a schedule survives restart and does not double-fire.
-- **Notes**: Alerts (P29) and Renovate (P26) depend on it.
+- **Notes**: Alerts (P29) and Renovate (P26) depend on it. Done in `skyloft/core/scheduler.py`
+  and `cron.py` (no dependency); visible at `/api/system/schedules`.
 
 ### P05-06 ⬜ Job lifecycle events to the UI (deps: P05-02, P05-04)
 - **Do**: queued/running/failed/done events, progress percentage.

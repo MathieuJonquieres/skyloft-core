@@ -105,3 +105,29 @@ Long details live here, never in the step headings. One section per step, same i
   context points at the core database.
 - No install transaction yet: load stands in for install. Uninstall = removing the code
   directory, which keeps `data.db` and its rows (tested).
+
+## P05-05
+
+- `skyloft/core/cron.py`: five-field cron, ranges, steps, lists, dom OR dow when both are
+  restricted, IANA time zone per schedule; a wall time skipped by DST does not fire.
+- `skyloft/core/scheduler.py`, table `schedules` (migration 0004). Kinds: `interval`,
+  `cron`, `once`. Origins: `manifest` (`[[schedules]]`, synced at each load, dropped ones
+  deleted) and `code` (`ctx.schedule_once/every/cron`, `ctx.unschedule`).
+- No double fire: enqueue first with idempotency key `schedule:<id>:<next_run>`, then
+  advance `next_run` with a conditional update. Missed runs fire once, then resume from
+  now. A schedule of a module not loaded stays due.
+- An unchanged definition keeps its `next_run` across restarts; a changed one is
+  recomputed. Poll every second from the app lifespan, next to the job worker.
+
+## P05-01
+
+- `skyloft/core/events.py`: in-process bus. Modules only publish (`ctx.publish`), under
+  their own namespace `<module>.<name>`; only the core subscribes, per principal.
+- Each event names the permission needed to receive it, checked by the same authorizer as
+  routes; default `<module>:events` = owner only until granted in `[access]`. Optional
+  `to` addresses one principal id.
+- Ring buffer (1000) for replay with `since(last_id, principal)`, filtered again, with a
+  `gap` flag when evicted or after a restart. Ids start from the clock: monotonic across
+  restarts. Not persisted: events are notifications, state lives in the databases.
+- Thread-safe publish (sync job handlers run in threads); slow subscriber: bounded queue,
+  oldest dropped, `lost` flag so the client can resync.

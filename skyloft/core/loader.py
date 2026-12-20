@@ -22,10 +22,12 @@ from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
 from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
+from skyloft.core.events import EventBus
 from skyloft.core.guard import make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
+from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore
 
 log = logging.getLogger(__name__)
@@ -43,6 +45,8 @@ class ModuleLoader:
         registry: ModuleRegistry | None = None,
         secrets: SecretStore | None = None,
         jobs: JobQueue | None = None,
+        scheduler: Scheduler | None = None,
+        events: EventBus | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -52,6 +56,8 @@ class ModuleLoader:
         self.registry = registry or ModuleRegistry()
         self.secrets = secrets
         self.jobs = jobs
+        self.scheduler = scheduler
+        self.events = events
 
     # -- discovery -------------------------------------------------------
 
@@ -175,6 +181,8 @@ class ModuleLoader:
                 logger=logging.getLogger(f"skyloft.modules.{module_id}"),
                 secrets=self.secrets,
                 jobs=self.jobs,
+                scheduler=self.scheduler,
+                events=self.events,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.
@@ -197,6 +205,23 @@ class ModuleLoader:
                     contract,
                     self._provider_object(module_id, path, manifest),
                     source=module_id,
+                )
+
+            if self.scheduler is not None:
+                self.scheduler.sync_manifest(
+                    module_id,
+                    [
+                        ScheduleDef(
+                            module_id,
+                            s.id,
+                            s.job,
+                            "cron" if s.cron else "interval",
+                            s.cron or str(s.every),
+                            s.tz,
+                            s.payload,
+                        )
+                        for s in manifest.schedules
+                    ],
                 )
 
             if manifest.access:
