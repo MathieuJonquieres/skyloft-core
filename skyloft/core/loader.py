@@ -29,6 +29,7 @@ from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore
+from skyloft.core.storage import Storage
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class ModuleLoader:
         scheduler: Scheduler | None = None,
         events: EventBus | None = None,
         sockets: SocketRegistry | None = None,
+        storage: Storage | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -60,6 +62,7 @@ class ModuleLoader:
         self.scheduler = scheduler
         self.events = events
         self.sockets = sockets
+        self.storage = storage
 
     # -- discovery -------------------------------------------------------
 
@@ -185,6 +188,7 @@ class ModuleLoader:
                 jobs=self.jobs,
                 scheduler=self.scheduler,
                 events=self.events,
+                store=self.storage,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.

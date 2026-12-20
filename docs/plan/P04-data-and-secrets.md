@@ -29,7 +29,8 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: The engine is core; destinations arrive in P20-06 (`backup.target`). Key excluded
   by default; CLI in P08-08. Done in `skyloft/core/backup.py`.
 
-### P04-05 ⬜ Quota accounting and garbage collection (deps: P04-01)
+### P04-05 ✅ Quota accounting and garbage collection (deps: P04-01)
 - **Do**: bytes per space/module, orphan blobs, expired jobs; CLI to run GC.
 - **Verify**: a deleted node releases its blob only when refcount reaches zero.
-- **Notes**: Hooks only; the drive consumes them in P21.
+- **Notes**: Hooks only; the drive consumes them in P20-02. `ctx.storage` (quota, ref/unref,
+  `on_release`), `skyloft gc [--dry-run]`.
