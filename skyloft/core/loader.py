@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-from fastapi import Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from skyloft.core.authz import Authorizer, PrincipalResolver
 from skyloft.core.context import ModuleContext
@@ -24,9 +24,10 @@ from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
 from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.events import EventBus
-from skyloft.core.guard import SocketRegistry, make_guard
+from skyloft.core.guard import SocketRegistry, make_guard, make_public_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.manifest import ModuleManifest, load_manifest
+from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore
@@ -56,6 +57,8 @@ class ModuleLoader:
         storage: Storage | None = None,
         settings: SettingsRegistry | None = None,
         uploads: Uploads | None = None,
+        public_limiter: RateLimiter | None = None,
+        principal_limiter: RateLimiter | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -71,6 +74,8 @@ class ModuleLoader:
         self.storage = storage
         self.settings = settings
         self.uploads = uploads
+        self.public_limiter = public_limiter or RateLimiter(30)
+        self.principal_limiter = principal_limiter
 
     # -- discovery -------------------------------------------------------
 
@@ -210,11 +215,13 @@ class ModuleLoader:
 
             router = self._call_register(target, ctx)
             if router is not None:
+                router = self._mount_public(app, module_id, router, manifest)
                 guard = make_guard(
                     module_id=module_id,
                     authz=self.authz,
                     resolver=self.resolver,
                     sockets=self.sockets,
+                    limiter=self.principal_limiter,
                 )
                 app.include_router(
                     router,
@@ -305,6 +312,36 @@ class ModuleLoader:
                 f"entry.health '{manifest.entry.health}' does not reference a callable"
             )
         health()
+
+    def _mount_public(
+        self, app: FastAPI, module_id: str, router: APIRouter, manifest: ModuleManifest
+    ) -> APIRouter:
+        """Split out the routes listed in ``[public] paths``; return the guarded rest."""
+        declared = set(manifest.public.paths)
+        if not declared:
+            return router
+        public, guarded = APIRouter(), APIRouter()
+        for route in router.routes:
+            (public if getattr(route, "path", None) in declared else guarded).routes.append(route)
+        found = {route.path for route in public.routes}
+        missing = sorted(declared - found)
+        if missing:
+            raise ManifestError(
+                f"modules/{module_id}/module.toml",
+                "public.paths",
+                f"{missing} declared public but no route has that path",
+                "use the exact route pattern, e.g. /share/{token}",
+            )
+        app.include_router(
+            public,
+            prefix=f"/api/m/{module_id}",
+            dependencies=[
+                Depends(make_public_guard(module_id=module_id, limiter=self.public_limiter))
+            ],
+            tags=[f"module:{module_id}", "public"],
+        )
+        log.info("module '%s': %d public route(s)", module_id, len(found))
+        return guarded
 
     def _register_settings(self, module_id: str, path: Path, manifest: ModuleManifest) -> None:
         assert manifest.settings is not None and self.settings is not None

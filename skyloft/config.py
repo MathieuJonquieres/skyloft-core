@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     upload_max_bytes: int = 10 * 1024**3  # one resumable upload
     upload_chunk_max_bytes: int = 64 * 1024**2  # one PATCH of an upload
     upload_ttl_hours: float = 24.0  # an unfinished upload expires after this
+    public_rate_per_minute: int = 30  # per module and token on [public] routes
+    principal_rate_per_minute: int = 600  # per principal on guarded routes
     dev: bool = False
 
     @property
