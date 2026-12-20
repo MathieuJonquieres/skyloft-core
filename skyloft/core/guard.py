@@ -21,6 +21,7 @@ from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocket, WebSocketState
 
 from skyloft.core.authz import Authorizer, PrincipalResolver, Role, declared_permission
+from skyloft.core.logs import module_var
 
 WS_FORBIDDEN = 1008  # policy violation: no principal or missing permission
 WS_REVOKED = 4401  # the principal's session was revoked while the socket was open
@@ -70,6 +71,7 @@ def make_guard(
         route = connection.scope.get("route")
         prefix = "/api/system" if module_id == "core" else f"/api/m/{module_id}"
         connection.state.route_template = prefix + getattr(route, "path_format", "")
+        module_var.set(module_id)  # every log line of this request names the module
 
         def deny(detail: dict[str, object]) -> Exception:
             if is_socket:

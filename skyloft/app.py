@@ -28,6 +28,7 @@ from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
+from skyloft.core.logs import configure_logging, request_id_middleware
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
@@ -65,10 +66,7 @@ def create_app(
     authz: Authorizer | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
-    logging.basicConfig(
-        level=settings.log_level.upper(),
-        format="%(levelname)s %(name)s: %(message)s",
-    )
+    configure_logging(settings.log_level, settings.log_format)
 
     # Before anything else: a core that cannot migrate its database must not start.
     applied = migrate_core(settings.state_root)
@@ -148,6 +146,8 @@ def create_app(
     )
 
     app.middleware("http")(audit_middleware(audit))
+    # Added last = outermost: the id exists before the audit row and every log line.
+    app.middleware("http")(request_id_middleware())
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)

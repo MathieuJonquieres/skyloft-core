@@ -21,7 +21,8 @@ is attributable.
 - **Notes**: Values are never logged, only names and metadata. Done in `skyloft/core/audit.py`;
   `GET /api/system/audit` (filters) and `/audit/export` (JSON).
 
-### P06-04 ⬜ Structured logs and request ids (deps: P06-03)
+### P06-04 ✅ Structured logs and request ids (deps: P06-03)
 - **Do**: request id in response, logs and audit; module id and duration on every line.
 - **Verify**: one request produces one correlatable id across the three.
-- **Notes**: The UI shows the id in the error toast.
+- **Notes**: The UI shows the id in the error toast (P07-05 envelope). Done in
+  `skyloft/core/logs.py`; `SKYLOFT_LOG_FORMAT=json` for collectors.
