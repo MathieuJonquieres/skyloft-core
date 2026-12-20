@@ -53,7 +53,7 @@ def test_reference_module_serves_its_routes(tmp_path):
 def test_reference_module_gets_its_own_state_directory(tmp_path):
     app_for(tmp_path, REPO / "modules")
 
-    assert (tmp_path / "state" / "hello").is_dir()
+    assert (tmp_path / "state" / "modules" / "hello").is_dir()
 
 
 def test_boots_without_any_module(tmp_path):

@@ -181,3 +181,29 @@ def migrate_core(state_root: Path) -> list[int]:
         return migrate(conn, load_migrations(CORE_MIGRATIONS), label=str(path))
     finally:
         conn.close()
+
+
+MODULE_DB = "data.db"
+MODULE_MIGRATIONS = Path("backend", "migrations")
+
+
+def module_state_dir(state_root: Path, module_id: str) -> Path:
+    """``state/modules/<id>/``: survives uninstall, removed only by ``--purge``."""
+    return state_root / "modules" / module_id
+
+
+def migrate_module(module_id: str, module_dir: Path, db_path: Path) -> list[int]:
+    """Create the module's own database and apply ``<module>/backend/migrations/*.sql``.
+
+    A module without a migrations directory still gets an empty database, so the
+    file exists from the first install and is covered by backups.
+    """
+    conn = connect(db_path)
+    try:
+        return migrate(
+            conn,
+            load_migrations(module_dir / MODULE_MIGRATIONS),
+            label=f"module '{module_id}' ({db_path})",
+        )
+    finally:
+        conn.close()

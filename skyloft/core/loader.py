@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI
 from skyloft.core.authz import Authorizer, PrincipalResolver
 from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
+from skyloft.core.db import migrate_module, module_state_dir
 from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.guard import make_guard
 from skyloft.core.jobs import JobQueue
@@ -170,12 +171,16 @@ class ModuleLoader:
                 manifest=manifest,
                 contracts=self.contracts,
                 authz=self.authz,
-                state_dir=self.state_root / module_id,
+                state_dir=module_state_dir(self.state_root, module_id),
                 logger=logging.getLogger(f"skyloft.modules.{module_id}"),
                 secrets=self.secrets,
                 jobs=self.jobs,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
+            # Schema before code: register() may query its own tables.
+            applied = migrate_module(module_id, path, ctx.db_path)
+            if applied:
+                log.info("module '%s' database migrated to %04d", module_id, applied[-1])
 
             router = self._call_register(target, ctx)
             if router is not None:
