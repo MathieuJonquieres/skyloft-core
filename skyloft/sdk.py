@@ -23,6 +23,7 @@ from skyloft.core.errors import (
     SecretUnavailable,
 )
 from skyloft.core.guard import WS_FORBIDDEN, WS_REVOKED
+from skyloft.core.http import stream_response
 
 __all__ = [
     "WS_FORBIDDEN",
@@ -45,4 +46,5 @@ __all__ = [
     "WebSocket",
     "WebSocketDisconnect",
     "permission",
+    "stream_response",
 ]

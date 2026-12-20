@@ -3,10 +3,11 @@
 Goal: a module can stream a video, receive an upload, expose a signed webhook and answer a
 public share link without owning any of the plumbing.
 
-### P07-01 ⬜ Streaming and `Range` pass-through (deps: P02-02)
+### P07-01 ✅ Streaming and `Range` pass-through (deps: P02-02)
 - **Do**: streamed responses, `Range`, `Content-Disposition`, backpressure, timeouts.
 - **Verify**: seeking in a 1 GB video does not read the whole file.
-- **Notes**: Everything stays same-origin and guarded.
+- **Notes**: Everything stays same-origin and guarded. `ctx.file_response()` and
+  `stream_response()` in `skyloft/core/http.py`.
 
 ### P07-02 ⬜ Central upload limits and chunk handling (deps: P07-01)
 - **Do**: max body size, chunked uploads, resumable offsets, timeout, temp storage.

@@ -11,11 +11,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
+from starlette.responses import FileResponse
+
 from skyloft.core.authz import Authorizer
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import MODULE_DB, connect
 from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
 from skyloft.core.events import EventBus
+from skyloft.core.http import file_response
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.scheduler import ScheduleDef, Scheduler
@@ -172,6 +175,19 @@ class ModuleContext:
                 "no event bus is configured\n  hint: start the module through the core"
             )
         return self.events.publish(self.module_id, topic, data, permission=permission, to=to).id
+
+    def file_response(
+        self,
+        relative: str | Path,
+        *,
+        filename: str | None = None,
+        inline: bool = True,
+        media_type: str | None = None,
+    ) -> FileResponse:
+        """Serve a file of this module's state directory, with Range (video seek, resume)."""
+        return file_response(
+            self.state_dir, relative, filename=filename, inline=inline, media_type=media_type
+        )
 
     @property
     def settings(self) -> dict[str, Any]:
