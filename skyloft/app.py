@@ -38,6 +38,7 @@ from skyloft.core.secrets import SecretStore
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.storage import Storage
 from skyloft.core.uploads import BodyLimitMiddleware, Uploads
+from skyloft.core.webhooks import ReplayCache
 from skyloft.shell import mount_shell
 
 log = logging.getLogger(__name__)
@@ -124,6 +125,7 @@ def create_app(
         uploads=uploads,
         public_limiter=RateLimiter(settings.public_rate_per_minute),
         principal_limiter=principal_limiter,
+        replay=ReplayCache(core_db_path(settings.state_root)),
     )
 
     @asynccontextmanager

@@ -22,10 +22,11 @@ public share link without owning any of the plumbing.
 - **Notes**: Needed for share links, login, OAuth callbacks and webhooks. Defaults: 30/min
   per public token, 600/min per principal (`skyloft/core/ratelimit.py`).
 
-### P07-04 ⬜ Webhook signature helper (deps: P07-03)
+### P07-04 ✅ Webhook signature helper (deps: P07-03)
 - **Do**: HMAC + timestamp + replay window, constant-time compare.
 - **Verify**: a replayed or altered payload is refused.
-- **Notes**: GitHub and alert providers use it.
+- **Notes**: GitHub and alert providers use it. `ctx.webhooks.verify()` /
+  `verify_github()`; replays remembered in the core DB (`skyloft/core/webhooks.py`).
 
 ### P07-05 ⬜ Error envelope and request id (deps: P06-04)
 - **Do**: `{code, message, hint?, request_id}` for every 4xx/5xx, no stack traces.
