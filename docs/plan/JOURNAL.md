@@ -296,3 +296,11 @@ Long details live here, never in the step headings. One section per step, same i
   kept on the exception for logs and tests only.
 - Replays persisted per module in `webhook_seen` (migration 0010), expired rows purged on
   each check, so a restart does not reopen the window.
+
+## P07-05
+
+- `skyloft/core/envelope.py` installs handlers for HTTPException, validation errors, `ApiError`,
+  `SkyloftError` and any `Exception`; every body is `{code, message, hint?, request_id, ...}`.
+- Unhandled exceptions log the traceback with the request id restored (the handler runs in
+  `ServerErrorMiddleware`, after the request middleware reset the contextvar).
+- The body-limit middleware builds the same envelope itself and sets `X-Request-ID`.

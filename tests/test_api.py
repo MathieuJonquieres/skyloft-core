@@ -48,7 +48,7 @@ def test_guest_is_denied_a_member_permission(tmp_path):
     response = client_for(tmp_path, Role.GUEST).post("/api/m/hello/echo", json={"x": 1})
 
     assert response.status_code == 403
-    assert response.json()["detail"]["permission"] == "hello:write"
+    assert response.json()["permission"] == "hello:write"
 
 
 def test_member_may_call_a_member_permission(tmp_path):
@@ -71,7 +71,7 @@ def test_a_route_without_permission_is_denied_to_non_owners(tmp_path):
     owner = client_for(tmp_path, Role.OWNER, root).get("/api/m/open/ping")
 
     assert member.status_code == 403
-    assert "operator only" in member.json()["detail"]["reason"]
+    assert "operator only" in member.json()["message"]
     assert owner.status_code == 200
 
 

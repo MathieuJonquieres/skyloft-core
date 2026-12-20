@@ -149,4 +149,4 @@ def test_http_routes_still_return_403_json(app) -> None:
     client = TestClient(app)
     response = client.get("/api/system/modules", headers={"x-test-user": "max"})
     assert response.status_code == 403
-    assert response.json()["detail"]["code"] == "forbidden"
+    assert response.json()["code"] == "forbidden"

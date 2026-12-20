@@ -82,7 +82,7 @@ def test_same_token_is_throttled(tmp_path: Path) -> None:
     assert statuses == [200, 200, 200, 429]
     refused = client.get("/api/m/share/s/good-token")
     assert int(refused.headers["retry-after"]) >= 1
-    assert refused.json()["detail"]["code"] == "rate_limited"
+    assert refused.json()["code"] == "rate_limited"
     # Another token has its own bucket.
     assert client.get("/api/m/share/s/other").status_code == 404
 
