@@ -49,3 +49,8 @@ def cancel_job(request: Request, job_id: str) -> dict[str, object]:
         return request.app.state.skyloft.jobs.cancel(job_id)
     except JobError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.get("/schedules")
+def list_schedules(request: Request, module: str | None = None) -> dict[str, object]:
+    return {"schedules": request.app.state.skyloft.scheduler.list(module)}

@@ -11,7 +11,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | 🔄 | 1/6 | P02 |
 | P04 — Data and secrets | 🔄 | 3/5 | P02 |
-| P05 — Events, jobs and scheduling | 🔄 | 1/6 | P02, P04 |
+| P05 — Events, jobs and scheduling | 🔄 | 2/6 | P02, P04 |
 | P06 — Settings and audit | ⬜ | 0/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | ⬜ | 0/8 | P02, P04, P07 |
@@ -19,7 +19,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**23 / 77 steps done.**
+**24 / 77 steps done.**
 
 ## Next actionable
 
@@ -29,10 +29,10 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P04-04 ⬜ Backup engine: snapshot, restore, verify — `P04-data-and-secrets.md`
 - P04-05 ⬜ Quota accounting and garbage collection — `P04-data-and-secrets.md`
 - P05-01 ⬜ Event bus with permission filtering — `P05-events-and-jobs.md`
-- P05-05 ⬜ Persisted scheduler — `P05-events-and-jobs.md`
 - P06-01 ⬜ Settings registry and schemas — `P06-settings-and-audit.md`
 - P06-03 ⬜ Audit log with query and export — `P06-settings-and-audit.md`
 - P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
+- P07-03 ⬜ Public routes and rate limiting — `P07-http-surface.md`
 
 ## Blocked
 

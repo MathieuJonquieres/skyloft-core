@@ -7,7 +7,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -17,6 +17,7 @@ from skyloft.core.db import MODULE_DB, connect
 from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
+from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore, module_scope
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -42,6 +43,7 @@ class ModuleContext:
     logger: logging.Logger
     secrets: SecretStore | None = None
     jobs: JobQueue | None = None
+    scheduler: Scheduler | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -98,6 +100,52 @@ class ModuleContext:
         The caller closes it; open one per request or job, never share it across threads.
         """
         return connect(self.db_path)
+
+    def _schedule(self, schedule_id: str, job: str, kind: str, spec: str, tz: str, payload) -> None:
+        if self.scheduler is None:
+            raise SkyloftError(
+                "no scheduler is configured\n  hint: start the module through the core"
+            )
+        if job not in {j.id for j in self.manifest.jobs}:
+            raise ManifestError(
+                f"modules/{self.module_id}/module.toml",
+                "jobs",
+                f"schedule '{schedule_id}' runs job '{job}', which is not declared",
+                f'add [[jobs]] with id = "{job}"',
+            )
+        self.scheduler.upsert(
+            ScheduleDef(self.module_id, schedule_id, job, kind, spec, tz, payload), origin="code"
+        )
+
+    def schedule_once(
+        self, schedule_id: str, job: str, run_at: datetime, payload: dict[str, Any] | None = None
+    ) -> None:
+        """Run ``job`` once at ``run_at`` (aware). Same id again replaces it."""
+        if run_at.tzinfo is None:
+            raise SkyloftError(
+                f"schedule '{schedule_id}': run_at has no time zone\n  hint: pass an aware datetime"
+            )
+        self._schedule(schedule_id, job, "once", run_at.isoformat(), "UTC", payload)
+
+    def schedule_every(
+        self, schedule_id: str, job: str, every: timedelta, payload: dict[str, Any] | None = None
+    ) -> None:
+        self._schedule(
+            schedule_id, job, "interval", str(int(every.total_seconds())), "UTC", payload
+        )
+
+    def schedule_cron(
+        self,
+        schedule_id: str,
+        job: str,
+        expression: str,
+        tz: str = "UTC",
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        self._schedule(schedule_id, job, "cron", expression, tz, payload)
+
+    def unschedule(self, schedule_id: str) -> bool:
+        return self.scheduler.remove(self.module_id, schedule_id) if self.scheduler else False
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)

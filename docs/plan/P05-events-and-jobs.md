@@ -24,11 +24,12 @@ building its own queue, websocket or scheduler.
 - **Notes**: One scheduler, not twelve; modules declare jobs in `[[jobs]]`. Done in
   `skyloft/core/jobs.py`; list/cancel at `/api/system/jobs`, UI events in P05-06.
 
-### P05-05 ⬜ Persisted scheduler (deps: P05-04)
+### P05-05 ✅ Persisted scheduler (deps: P05-04)
 - **Do**: interval, cron and one-shot `run_at` schedules, per-module ownership, visible
   next run.
 - **Verify**: a schedule survives restart and does not double-fire.
-- **Notes**: Alerts (P29) and Renovate (P26) depend on it.
+- **Notes**: Alerts (P29) and Renovate (P26) depend on it. Done in `skyloft/core/scheduler.py`
+  and `cron.py` (no dependency); visible at `/api/system/schedules`.
 
 ### P05-06 ⬜ Job lifecycle events to the UI (deps: P05-02, P05-04)
 - **Do**: queued/running/failed/done events, progress percentage.

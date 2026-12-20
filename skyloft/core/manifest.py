@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
@@ -218,6 +218,38 @@ class JobInfo(_Strict):
         return value
 
 
+class ScheduleInfo(_Strict):
+    id: str
+    job: str
+    cron: str | None = None
+    every: int | None = None
+    tz: str = "UTC"
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("id")
+    @classmethod
+    def _kebab(cls, value: str) -> str:
+        if not KEBAB.match(value):
+            raise ValueError("must be kebab-case")
+        return value
+
+    @model_validator(mode="after")
+    def _one_trigger(self) -> ScheduleInfo:
+        from skyloft.core.cron import Cron, CronError, zone_info
+
+        if (self.cron is None) == (self.every is None):
+            raise ValueError(f"schedule '{self.id}' needs exactly one of cron or every")
+        if self.every is not None and self.every < 1:
+            raise ValueError(f"schedule '{self.id}': every must be a positive number of seconds")
+        try:
+            zone_info(self.tz)
+            if self.cron is not None:
+                Cron.parse(self.cron)
+        except CronError as exc:
+            raise ValueError(str(exc).splitlines()[0]) from None
+        return self
+
+
 class ModuleManifest(_Strict):
     module: ModuleInfo
     entry: EntryInfo = Field(default_factory=EntryInfo)
@@ -228,6 +260,7 @@ class ModuleManifest(_Strict):
     settings: SettingsInfo | None = None
     services: list[ServiceSchema] = Field(default_factory=list)
     jobs: list[JobInfo] = Field(default_factory=list)
+    schedules: list[ScheduleInfo] = Field(default_factory=list)
     access: dict[str, Role] = Field(default_factory=dict)
 
     # -- derived helpers -------------------------------------------------
@@ -279,6 +312,19 @@ class ModuleManifest(_Strict):
         ids = [service.id for service in self.services]
         if len(ids) != len(set(ids)):
             raise ValueError("services contains duplicate service ids")
+        return self
+
+    @model_validator(mode="after")
+    def _schedules_name_jobs(self) -> ModuleManifest:
+        declared = {job.id for job in self.jobs}
+        for schedule in self.schedules:
+            if schedule.job not in declared:
+                raise ValueError(
+                    f"schedule '{schedule.id}' runs job '{schedule.job}', which is not in [[jobs]]"
+                )
+        ids = [schedule.id for schedule in self.schedules]
+        if len(ids) != len(set(ids)):
+            raise ValueError("schedules contains duplicate schedule ids")
         return self
 
     @model_validator(mode="after")

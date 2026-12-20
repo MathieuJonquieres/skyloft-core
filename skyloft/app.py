@@ -25,6 +25,7 @@ from skyloft.core.guard import make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
+from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
 from skyloft.shell import mount_shell
 
@@ -37,6 +38,7 @@ class Runtime:
     db_path: Path
     secrets: SecretStore
     jobs: JobQueue
+    scheduler: Scheduler
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
@@ -65,6 +67,7 @@ def create_app(
         log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
 
     jobs = JobQueue(core_db_path(settings.state_root))
+    scheduler = Scheduler(core_db_path(settings.state_root), jobs)
 
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
@@ -79,14 +82,17 @@ def create_app(
         registry=registry,
         secrets=secrets,
         jobs=jobs,
+        scheduler=scheduler,
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         jobs.start()
+        scheduler.start()
         try:
             yield
         finally:
+            await scheduler.stop()
             await jobs.stop()
 
     app = FastAPI(
@@ -101,6 +107,7 @@ def create_app(
         db_path=core_db_path(settings.state_root),
         secrets=secrets,
         jobs=jobs,
+        scheduler=scheduler,
         contracts=contracts,
         authz=authorizer,
         registry=registry,
