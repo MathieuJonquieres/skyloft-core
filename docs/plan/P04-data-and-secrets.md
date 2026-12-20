@@ -16,10 +16,11 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: `ctx.secret(name)` hardcodes the module scope; `instance` is core-only. Expiry
   warns in the log only; UI/notification/`doctor` and audit come with P06-03, P08-06.
 
-### P04-03 ⬜ Per-module database and migration hook (deps: P04-01, P02-02)
+### P04-03 ✅ Per-module database and migration hook (deps: P04-01, P02-02)
 - **Do**: create `state/modules/<id>/data.db` on install, run the module's migrations.
 - **Verify**: install/uninstall/install keeps the file and its rows.
-- **Notes**: A module never opens the core database.
+- **Notes**: A module never opens the core database. Migrated at load until the install
+  transaction (P08-03) takes over; a failing migration marks only the module `failed`.
 
 ### P04-04 ⬜ Backup engine: snapshot, restore, verify (deps: P04-01, P04-03)
 - **Do**: consistent copy of core DB, module DBs and state dirs, manifest of schema versions;

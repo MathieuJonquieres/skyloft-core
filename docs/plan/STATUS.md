@@ -10,7 +10,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
 | P03 — Web shell | 🔄 | 1/6 | P02 |
-| P04 — Data and secrets | 🔄 | 2/5 | P02 |
+| P04 — Data and secrets | 🔄 | 3/5 | P02 |
 | P05 — Events, jobs and scheduling | 🔄 | 1/6 | P02, P04 |
 | P06 — Settings and audit | ⬜ | 0/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
@@ -19,14 +19,14 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**22 / 77 steps done.**
+**23 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P04-03 ⬜ Per-module database and migration hook — `P04-data-and-secrets.md`
+- P04-04 ⬜ Backup engine: snapshot, restore, verify — `P04-data-and-secrets.md`
 - P04-05 ⬜ Quota accounting and garbage collection — `P04-data-and-secrets.md`
 - P05-01 ⬜ Event bus with permission filtering — `P05-events-and-jobs.md`
 - P05-05 ⬜ Persisted scheduler — `P05-events-and-jobs.md`
@@ -40,9 +40,9 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
-- P04-04 Backup engine: snapshot, restore, verify — waiting on P04-03
 - P05-02 SSE endpoint with heartbeat and reconnect — waiting on P05-01
 - P05-03 WebSocket support behind the guard — waiting on P05-01
 - P05-06 Job lifecycle events to the UI — waiting on P05-02
 - P06-02 Form metadata for the four field types — waiting on P06-01
 - P06-04 Structured logs and request ids — waiting on P06-03
+- P07-02 Central upload limits and chunk handling — waiting on P07-01

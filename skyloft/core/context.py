@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fnmatch
 import logging
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -12,6 +13,7 @@ from typing import Any, TypeVar
 
 from skyloft.core.authz import Authorizer
 from skyloft.core.contracts import ContractRegistry
+from skyloft.core.db import MODULE_DB, connect
 from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
@@ -84,6 +86,18 @@ class ModuleContext:
         return self.jobs.enqueue(
             self.module_id, kind, payload, idempotency_key=idempotency_key, delay=delay
         )
+
+    @property
+    def db_path(self) -> Path:
+        """This module's own database. The core database is never reachable from here."""
+        return self.state_dir / MODULE_DB
+
+    def db(self) -> sqlite3.Connection:
+        """Open a connection to this module's database (WAL, foreign keys, busy timeout).
+
+        The caller closes it; open one per request or job, never share it across threads.
+        """
+        return connect(self.db_path)
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)

@@ -15,7 +15,7 @@ modules/<id>/
 ├─ LICENSE                # required for third-party modules
 ├─ backend/               # in-process Python package (optional)
 │  ├─ main.py             # entry point exporting register(ctx)
-│  └─ migrations/         # ordered SQL files for the module's own DB
+│  └─ migrations/         # 0001_name.sql, … for the module's own DB (fix forward)
 ├─ ui/                    # React sources (optional)
 │  ├─ src/
 │  └─ dist/               # ESM bundle, built and shipped in the release
@@ -24,6 +24,11 @@ modules/<id>/
 ├─ compose.yml            # compose fragment (container modules only)
 └─ tests/
 ```
+
+State lives outside the code, in `state/modules/<id>/`: `data.db` (created on install,
+migrated from `backend/migrations/`, opened with `ctx.db()`) plus any file the module
+writes there. Uninstall keeps it; `--purge` removes it. A module never opens the core
+database.
 
 `data/` holds **data**, never libraries. Dependencies live in the manifest and are
 installed into the module venv.

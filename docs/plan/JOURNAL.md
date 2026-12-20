@@ -94,3 +94,14 @@ Long details live here, never in the step headings. One section per step, same i
   purpose so the next start recovers them. Jobs of a module not loaded stay queued.
 - Worker started by the FastAPI lifespan (concurrency 4, 0.5 s poll, woken on enqueue).
   `GET /api/system/jobs`, `POST /api/system/jobs/{id}/cancel` (operator-only for now).
+
+## P04-03
+
+- Module state moved to `state/modules/<id>/` (was `state/<id>/`), so core files
+  (`core.db`, `secrets.key`) and module state never share a directory.
+- `migrate_module()` creates `data.db` and applies `backend/migrations/*.sql` with the same
+  runner as the core (checksums, no gaps, fail closed). It runs before `register(ctx)`.
+- `ModuleContext.db_path` / `ctx.db()` give the module its own connection; nothing in the
+  context points at the core database.
+- No install transaction yet: load stands in for install. Uninstall = removing the code
+  directory, which keeps `data.db` and its rows (tested).
