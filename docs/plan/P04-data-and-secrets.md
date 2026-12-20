@@ -22,11 +22,12 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: A module never opens the core database. Migrated at load until the install
   transaction (P08-03) takes over; a failing migration marks only the module `failed`.
 
-### P04-04 ⬜ Backup engine: snapshot, restore, verify (deps: P04-01, P04-03)
+### P04-04 ✅ Backup engine: snapshot, restore, verify (deps: P04-01, P04-03)
 - **Do**: consistent copy of core DB, module DBs and state dirs, manifest of schema versions;
   last successful restore test recorded, a reminder when it is older than a set period.
 - **Verify**: restore into scratch and compare hashes; refuse a future schema.
-- **Notes**: The engine is core; destinations arrive in P25 (`backup.target`).
+- **Notes**: The engine is core; destinations arrive in P20-06 (`backup.target`). Key excluded
+  by default; CLI in P08-08. Done in `skyloft/core/backup.py`.
 
 ### P04-05 ⬜ Quota accounting and garbage collection (deps: P04-01)
 - **Do**: bytes per space/module, orphan blobs, expired jobs; CLI to run GC.

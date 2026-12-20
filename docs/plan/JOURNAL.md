@@ -166,3 +166,18 @@ Long details live here, never in the step headings. One section per step, same i
   `revoke(principal_id)` closes them with 4401. The accounts module (P20-11) calls it when
   a session is revoked. Registration is a yield dependency, so a closed socket is removed.
 - SDK exports `WebSocket`, `WebSocketDisconnect`, `WS_FORBIDDEN`, `WS_REVOKED`.
+
+## P04-04
+
+- `skyloft/core/backup.py`: one `skyloft-<time>.tar.gz` = `manifest.json` + `state/`.
+  SQLite files copied with the online backup API (consistent under WAL, an open
+  transaction is not captured); `-wal`/`-shm` never archived; manifest = schema version per
+  database + sha256 per file.
+- `secrets.key` excluded unless `include_key=True` (an archive with key and ciphertexts
+  gives every secret away); on restore the current key is kept when the archive has none.
+- `verify()` unpacks to scratch, checks hashes and `PRAGMA integrity_check`. `restore()`
+  refuses a core schema (or an installed module's schema) newer than the code, unpacks next
+  to the target with `tarfile` filter `data`, swaps, keeps `state.pre-restore-<time>`.
+- `restore_test()` = drill into a scratch dir, recorded in `instance_meta`;
+  `restore_test_due()` (30 days) logged at startup once a snapshot exists. Retention:
+  `prune(keep=N)`. Destination inside `state/` refused.

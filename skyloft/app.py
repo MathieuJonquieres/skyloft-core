@@ -20,6 +20,7 @@ from skyloft.api.health import router as health_router
 from skyloft.api.system import router as system_router
 from skyloft.config import Settings
 from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
+from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.events import EventBus
@@ -68,6 +69,11 @@ def create_app(
     if applied:
         log.info("core database migrated to version %04d", applied[-1])
     secrets = SecretStore.open(settings.state_root)
+    if last_snapshot(settings.state_root) and restore_test_due(settings.state_root):
+        log.warning(
+            "backup: no successful restore test in the last 30 days; "
+            "a backup nobody restored is not a backup (skyloft backup verify --restore-test)"
+        )
     for info in secrets.expiring():
         state = "expired" if info.expired() else "expires"
         log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
