@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
 
@@ -94,3 +95,32 @@ def put_settings(request: Request, scope: str, values: dict[str, object]) -> dic
             },
         ) from None
     return registry.describe(scope)
+
+
+@router.get("/audit")
+def query_audit(
+    request: Request,
+    principal: str | None = None,
+    module: str | None = None,
+    action: str | None = None,
+    outcome: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    limit: int = 200,
+) -> dict[str, object]:
+    rows = request.app.state.skyloft.audit.query(
+        principal=principal, module=module, action=action, outcome=outcome,
+        since=since, until=until, limit=min(max(limit, 1), 1000),
+    )  # fmt: skip
+    return {"entries": rows}
+
+
+@router.get("/audit/export")
+def export_audit(
+    request: Request, since: str | None = None, until: str | None = None
+) -> JSONResponse:
+    rows = request.app.state.skyloft.audit.query(since=since, until=until, limit=1_000_000)
+    rows.reverse()  # oldest first in an export
+    return JSONResponse(
+        rows, headers={"Content-Disposition": 'attachment; filename="skyloft-audit.json"'}
+    )

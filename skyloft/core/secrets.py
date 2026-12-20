@@ -24,6 +24,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from skyloft.core.audit import SYSTEM, AuditLog
 from skyloft.core.db import connect
 from skyloft.core.errors import SecretUnavailable, SkyloftError
 
@@ -118,6 +119,17 @@ class SecretStore:
             raise SecretStoreError(f"master key must be {KEY_BYTES} bytes")
         self.db_path = db_path
         self._aead = AESGCM(key)
+        self.audit: AuditLog | None = None  # set by the app; tests may leave it off
+
+    def _record(self, action: str, scope: str, name: str | None, outcome: str) -> None:
+        if self.audit is not None:
+            self.audit.record(
+                principal=SYSTEM,
+                module=scope.removeprefix("module:") if scope.startswith("module:") else "core",
+                action=action,
+                target=f"{scope}/{name}" if name else scope,
+                outcome=outcome,
+            )
 
     @classmethod
     def open(cls, state_root: Path) -> SecretStore:
@@ -147,8 +159,22 @@ class SecretStore:
             )
         finally:
             conn.close()
+        self._record("secret.write", scope, name, "ok")
 
     def get(self, scope: str, name: str) -> str:
+        """Decrypt one secret. Every attempt is audited (name only, never the value)."""
+        try:
+            value = self._get(scope, name)
+        except SecretUnavailable:
+            self._record("secret.read", scope, name, "missing")
+            raise
+        except SecretStoreError:
+            self._record("secret.read", scope, name, "error")
+            raise
+        self._record("secret.read", scope, name, "ok")
+        return value
+
+    def _get(self, scope: str, name: str) -> str:
         conn = connect(self.db_path)
         try:
             row = conn.execute(
@@ -177,17 +203,20 @@ class SecretStore:
         conn = connect(self.db_path)
         try:
             cur = conn.execute("DELETE FROM secrets WHERE scope = ? AND name = ?", (scope, name))
-            return cur.rowcount > 0
         finally:
             conn.close()
+        self._record("secret.delete", scope, name, "ok" if cur.rowcount else "missing")
+        return cur.rowcount > 0
 
     def purge(self, scope: str) -> int:
         """Remove every secret of a scope (``uninstall --purge``)."""
         conn = connect(self.db_path)
         try:
-            return conn.execute("DELETE FROM secrets WHERE scope = ?", (scope,)).rowcount
+            count = conn.execute("DELETE FROM secrets WHERE scope = ?", (scope,)).rowcount
         finally:
             conn.close()
+        self._record("secret.purge", scope, None, "ok")
+        return count
 
     def list(self, scope: str | None = None) -> list[SecretInfo]:
         query = "SELECT scope, name, created_at, updated_at, expires_at FROM secrets"

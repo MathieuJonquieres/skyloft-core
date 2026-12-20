@@ -219,3 +219,17 @@ Long details live here, never in the step headings. One section per step, same i
   code in the module.
 - No JS runtime on this machine: the renderer is checked structurally by a test; asset
   names are now real content hashes, enforced by `scripts/hash_assets.py --check`.
+
+## P06-03
+
+- `skyloft/core/audit.py`, migration 0008 (`audit`: at, principal, role, module, action,
+  target, outcome ok|denied|error, status, request_id, detail).
+- HTTP middleware records POST/PUT/PATCH/DELETE under `/api/` after the response, with the
+  principal the guard resolved (`anonymous` when none) and the route pattern the guard
+  stores in `request.state.route_template` (FastAPI 0.168 wraps included routers, so the
+  pattern cannot be read back from the app routes). Bodies are never recorded.
+- The secret store records `secret.read|write|delete|purge` (target `scope/name`,
+  outcome ok|missing|error), principal `system`; values never appear.
+- `query()` filters by principal, module, outcome, action prefix (`secret.`), time range,
+  newest first; `/api/system/audit/export` returns JSON oldest first as an attachment.
+- A failing audit insert is logged and never blocks the action.

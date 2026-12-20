@@ -15,10 +15,11 @@ is attributable.
 - **Notes**: No generic form engine beyond these four. Shell renders `#/settings` from
   `describe()`; asset names = content hash (`scripts/hash_assets.py`, checked by a test).
 
-### P06-03 ⬜ Audit log with query and export (deps: P04-01, P02-03)
+### P06-03 ✅ Audit log with query and export (deps: P04-01, P02-03)
 - **Do**: principal, module, action, target, outcome, timestamp; JSON export.
 - **Verify**: a mutating route and a secret read both produce a row.
-- **Notes**: Values are never logged, only names and metadata.
+- **Notes**: Values are never logged, only names and metadata. Done in `skyloft/core/audit.py`;
+  `GET /api/system/audit` (filters) and `/audit/export` (JSON).
 
 ### P06-04 ⬜ Structured logs and request ids (deps: P06-03)
 - **Do**: request id in response, logs and audit; module id and duration on every line.
