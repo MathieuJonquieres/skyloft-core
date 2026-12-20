@@ -318,3 +318,15 @@ Long details live here, never in the step headings. One section per step, same i
   resolved principal; hashed names immutable, others `no-cache`; path escapes are 404.
 - `/api/health` reports `scheme` and `secure_context`; `skyloft doctor --url` warns on plain
   HTTP (lists degraded features) and when HTTPS is not forwarded. Exit 0/1/2.
+
+## P03-02
+
+- `scripts/vendor_ui.py` pins React/ReactDOM 19.1.0 (MIT) and downloads standalone ES builds;
+  each file may import only shared specifiers, so `react-dom/client` imports `react-dom`, which
+  imports `react`: one instance of each. Then `hash_assets.py` names them.
+- `shell.py` replaces `<!-- skyloft:importmap -->` with a map built from the hashed files on
+  disk (`IMPORT_MAP`: react, react/jsx-runtime, react-dom, react-dom/client, @skyloft/sdk) and
+  allows the inline script by its sha256 in the CSP.
+- `@skyloft/sdk` is a stub exporting `SDK_VERSION`; P03-04 fills it.
+- Browser tests (`tests/browser.py`): uvicorn on a free port + headless Chromium; any cached
+  Playwright Chromium is accepted; skipped when none is installed.

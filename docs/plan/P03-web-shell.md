@@ -8,10 +8,11 @@ React instance and no rebuild when a module is added.
 - **Verify**: `GET /` returns the shell; no CORS in the response.
 - **Notes**: No separate front-end host, ever. Shell lives in `skyloft/web`; hashed assets are immutable, `index.html` revalidates.
 
-### P03-02 ⬜ Import map with pinned singletons (deps: P03-01)
+### P03-02 ✅ Import map with pinned singletons (deps: P03-01)
 - **Do**: `react`, `react-dom`, `@skyloft/sdk` pinned; module bundles mark them external.
 - **Verify**: a fixture importing React twice still runs one instance.
-- **Notes**: The import map is generated, not hand-edited.
+- **Notes**: The import map is generated, not hand-edited. Built by `shell.py` from the hashed assets;
+  React 19.1.0 vendored by `scripts/vendor_ui.py`; Playwright test in `test_import_map.py`.
 
 ### P03-03 ⬜ Runtime tabs and per-tab error boundary (deps: P03-02)
 - **Do**: read `/api/system/modules`, group/order/audience, lazy ESM load per tab.

@@ -26,7 +26,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.2", "httpx>=0.27", "ruff>=0.6"]
+dev = [
+    "pytest>=8.2",
+    "httpx>=0.27",
+    "ruff>=0.6",
+    "playwright>=1.66.1",
+]
 
 [project.scripts]
 skyloft = "skyloft.cli:main"

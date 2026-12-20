@@ -9,7 +9,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 |---|---|---|---|
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
-| P03 — Web shell | 🔄 | 1/6 | P02 |
+| P03 — Web shell | 🔄 | 2/6 | P02 |
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
@@ -19,12 +19,12 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**40 / 77 steps done.**
+**41 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
+- P03-03 ⬜ Runtime tabs and per-tab error boundary — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
 - P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
@@ -33,7 +33,6 @@ Core first: P01-P10 must be ✅ before P20 starts.
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
 - P08-02 Signed artifacts, trust levels, registry client — waiting on P08-01
@@ -42,3 +41,4 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P08-05 Update and rollback — waiting on P08-04
 - P08-06 `init`, `make`, `doctor` — waiting on P08-05
 - P09-01 Final public SDK exports and reference — waiting on P03-04
+- P09-02 Contract protocols, DTOs and error models — waiting on P09-01

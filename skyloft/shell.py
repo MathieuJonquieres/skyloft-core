@@ -7,6 +7,9 @@ path returns ``index.html`` so browser history routing works; a missing asset st
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -24,6 +27,19 @@ _HASHED = re.compile(r"[-.][0-9a-f]{8,}\.")
 _IMMUTABLE = "public, max-age=31536000, immutable"
 _REVALIDATE = "no-cache"
 
+# The page's single copy of each shared library: bare specifier → asset stem. Module
+# bundles keep these external; the browser resolves them through this map, so React is
+# one instance whatever a module imports. ``scripts/vendor_ui.py`` pins the versions.
+IMPORT_MAP: dict[str, str] = {
+    "react": "react",
+    "react/jsx-runtime": "react-jsx-runtime",
+    "react-dom": "react-dom",
+    "react-dom/client": "react-dom-client",
+    "@skyloft/sdk": "skyloft-sdk",
+}
+IMPORT_MAP_MARKER = "<!-- skyloft:importmap -->"
+_ASSET_NAME = re.compile(r"^(?P<stem>[a-z0-9-]+)\.[0-9a-f]{8}\.js$")
+
 
 def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
     directory = directory.resolve()
@@ -37,7 +53,7 @@ def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
 
     @app.get("/", include_in_schema=False)
     def shell_index() -> Response:
-        return _index(index)
+        return _index(index, assets)
 
     @app.get(f"/{ASSETS_DIRNAME}/{{path:path}}", include_in_schema=False)
     def shell_asset(path: str) -> Response:
@@ -50,7 +66,7 @@ def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
         # An extension means a file (asset, favicon, manifest), not a UI route.
         if "." in path.rsplit("/", 1)[-1]:
             return _not_found()
-        return _index(index)
+        return _index(index, assets)
 
 
 def asset_response(target: Path) -> Response:
@@ -67,11 +83,30 @@ def serve_asset(root: Path, relative: str) -> Response:
     return asset_response(target)
 
 
-def _index(path: Path) -> Response:
-    return FileResponse(
-        path,
+def import_map(assets: Path) -> dict[str, dict[str, str]]:
+    """Generated from the hashed files on disk, never hand-edited."""
+    found = {}
+    if assets.is_dir():
+        for path in assets.iterdir():
+            match = _ASSET_NAME.match(path.name)
+            if match:
+                found[match["stem"]] = f"/{ASSETS_DIRNAME}/{path.name}"
+    return {"imports": {spec: found[stem] for spec, stem in IMPORT_MAP.items() if stem in found}}
+
+
+def _index(path: Path, assets: Path) -> Response:
+    html = path.read_text(encoding="utf-8")
+    csp = SHELL_CSP
+    if IMPORT_MAP_MARKER in html:
+        script = json.dumps(import_map(assets), indent=2, sort_keys=True)
+        html = html.replace(IMPORT_MAP_MARKER, f'<script type="importmap">{script}</script>')
+        # An inline script: allowed by its hash, never by 'unsafe-inline'.
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        csp = csp.replace("script-src 'self'", f"script-src 'self' 'sha256-{digest}'")
+    return Response(
+        html,
         media_type="text/html",
-        headers={"Cache-Control": _REVALIDATE, "Content-Security-Policy": SHELL_CSP},
+        headers={"Cache-Control": _REVALIDATE, "Content-Security-Policy": csp},
     )
 
 
