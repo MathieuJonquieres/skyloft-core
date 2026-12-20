@@ -10,6 +10,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
@@ -18,6 +19,7 @@ from skyloft import __version__
 from skyloft.api.events import router as events_router
 from skyloft.api.health import router as health_router
 from skyloft.api.system import router as system_router
+from skyloft.api.uploads import router as uploads_router
 from skyloft.config import Settings
 from skyloft.core.audit import AuditLog, audit_middleware
 from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
@@ -34,6 +36,7 @@ from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.storage import Storage
+from skyloft.core.uploads import BodyLimitMiddleware, Uploads
 from skyloft.shell import mount_shell
 
 log = logging.getLogger(__name__)
@@ -51,6 +54,7 @@ class Runtime:
     storage: Storage
     settings_registry: SettingsRegistry
     audit: AuditLog
+    uploads: Uploads
     resolver: PrincipalResolver
     contracts: ContractRegistry
     authz: Authorizer
@@ -92,6 +96,13 @@ def create_app(
     sockets = SocketRegistry()
     storage = Storage(core_db_path(settings.state_root))
     settings_registry = SettingsRegistry(core_db_path(settings.state_root))
+    uploads = Uploads(
+        core_db_path(settings.state_root),
+        settings.state_root / "uploads",
+        max_bytes=settings.upload_max_bytes,
+        ttl=timedelta(hours=settings.upload_ttl_hours),
+        quota_check=storage.check,
+    )
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
@@ -108,6 +119,7 @@ def create_app(
         sockets=sockets,
         storage=storage,
         settings=settings_registry,
+        uploads=uploads,
     )
 
     @asynccontextmanager
@@ -138,6 +150,7 @@ def create_app(
         storage=storage,
         settings_registry=settings_registry,
         audit=audit,
+        uploads=uploads,
         resolver=resolver,
         contracts=contracts,
         authz=authorizer,
@@ -148,9 +161,16 @@ def create_app(
     app.middleware("http")(audit_middleware(audit))
     # Added last = outermost: the id exists before the audit row and every log line.
     app.middleware("http")(request_id_middleware())
+    # Outermost of all: an oversized body is refused before anything reads it.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_body=settings.max_body_bytes,
+        max_chunk=settings.upload_chunk_max_bytes,
+    )
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
+    app.include_router(uploads_router)  # per-module permission checked in the handler
     core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver, sockets=sockets)
     app.include_router(
         system_router,

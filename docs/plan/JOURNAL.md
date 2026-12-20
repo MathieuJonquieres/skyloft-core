@@ -258,3 +258,16 @@ Long details live here, never in the step headings. One section per step, same i
   Backpressure is the ASGI server's: the next chunk is pulled after the previous is sent.
 - Proven through the guard and both HTTP middlewares (request id, audit): a `Range` read
   at the end of a sparse 1 GB file returns 4 bytes in well under a second.
+
+## P07-02
+
+- `BodyLimitMiddleware` (pure ASGI, outermost): `Content-Length` above the cap → 413 JSON
+  before the app reads anything; a chunked body is counted and answered 413 at the cap
+  (the app then sees a disconnect, its own answer is dropped). Caps: 10 MiB per request,
+  64 MiB per upload chunk (`SKYLOFT_MAX_BODY_BYTES`, `SKYLOFT_UPLOAD_CHUNK_MAX_BYTES`).
+- Resumable uploads, migration 0009: `POST /api/uploads` (needs `<module>:upload`, checks
+  the 10 GiB cap and the module's quota), `PATCH` with `Upload-Offset` streamed to
+  `state/uploads/<id>.part` (409 + current offset on mismatch, 413 before writing when the
+  chunk passes the declared size), `HEAD` for the resume offset. Private to the principal.
+- `ctx.uploads.claim(id, relative)` moves a complete upload into the module's state;
+  `Uploads.purge_expired()` removes unfinished ones after 24 h.

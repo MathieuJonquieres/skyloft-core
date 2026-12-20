@@ -26,6 +26,7 @@ from skyloft.core.secrets import SecretStore, module_scope
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import ModuleStorage, Storage
+from skyloft.core.uploads import ModuleUploads, Uploads
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -54,6 +55,7 @@ class ModuleContext:
     events: EventBus | None = None
     store: Storage | None = None
     settings_registry: SettingsRegistry | None = None
+    upload_store: Uploads | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -188,6 +190,15 @@ class ModuleContext:
         return file_response(
             self.state_dir, relative, filename=filename, inline=inline, media_type=media_type
         )
+
+    @property
+    def uploads(self) -> ModuleUploads:
+        """Complete resumable uploads addressed to this module, to claim into its state."""
+        if self.upload_store is None:
+            raise SkyloftError(
+                "no upload store is configured\n  hint: start the module through the core"
+            )
+        return ModuleUploads(self.module_id, self.state_dir, self.upload_store)
 
     @property
     def settings(self) -> dict[str, Any]:

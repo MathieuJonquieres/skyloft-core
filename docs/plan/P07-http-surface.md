@@ -9,10 +9,11 @@ public share link without owning any of the plumbing.
 - **Notes**: Everything stays same-origin and guarded. `ctx.file_response()` and
   `stream_response()` in `skyloft/core/http.py`.
 
-### P07-02 ⬜ Central upload limits and chunk handling (deps: P07-01)
+### P07-02 ✅ Central upload limits and chunk handling (deps: P07-01)
 - **Do**: max body size, chunked uploads, resumable offsets, timeout, temp storage.
 - **Verify**: exceeding the limit is refused before the first byte is stored.
-- **Notes**: The drive (P21) consumes this; no module parses multipart by hand.
+- **Notes**: The drive (P20-02) consumes this; no module parses multipart by hand.
+  `BodyLimitMiddleware` + `/api/uploads` (`skyloft/core/uploads.py`), `ctx.uploads.claim()`.
 
 ### P07-03 ⬜ Public routes and rate limiting (deps: P02-03)
 - **Do**: `[public] paths` in `module.toml`, mounted without the guard, token validated by
