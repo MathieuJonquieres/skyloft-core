@@ -131,3 +131,15 @@ Long details live here, never in the step headings. One section per step, same i
   restarts. Not persisted: events are notifications, state lives in the databases.
 - Thread-safe publish (sync job handlers run in threads); slow subscriber: bounded queue,
   oldest dropped, `lost` flag so the client can resync.
+
+## P05-02
+
+- `GET /api/events` (`skyloft/api/events.py`): open to every principal, each event
+  filtered by the bus for the one connected. `retry: 3000`, heartbeat comment every 15 s,
+  `Cache-Control: no-cache` and `X-Accel-Buffering: no` for reverse proxies.
+- Reconnect: `Last-Event-ID` header (or `?since=`); subscribe first, then replay from the
+  buffer, then drop duplicates by id, so nothing published during the replay is lost.
+- `event: resync` (`gap` or `slow-client`) tells the client to reload its state when the
+  buffer cannot cover what it missed (eviction, core restart, bounded queue overflow).
+- The subscription is closed in a `finally`: client disconnect or generator close never
+  leaks one (tested with `subscriber_count`).
