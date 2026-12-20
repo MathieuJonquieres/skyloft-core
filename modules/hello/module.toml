@@ -12,6 +12,9 @@ runtime = "python"
 backend = "backend.main:register"
 health  = "backend.main:health"
 
+[settings]
+schema = "settings.json" # four field kinds; the core renders the form
+
 [permissions]
 fs = ["state"]
 
