@@ -19,6 +19,7 @@ from skyloft.api.events import router as events_router
 from skyloft.api.health import router as health_router
 from skyloft.api.system import router as system_router
 from skyloft.config import Settings
+from skyloft.core.audit import AuditLog, audit_middleware
 from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
 from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.contracts import ContractRegistry
@@ -48,6 +49,7 @@ class Runtime:
     sockets: SocketRegistry
     storage: Storage
     settings_registry: SettingsRegistry
+    audit: AuditLog
     resolver: PrincipalResolver
     contracts: ContractRegistry
     authz: Authorizer
@@ -72,7 +74,9 @@ def create_app(
     applied = migrate_core(settings.state_root)
     if applied:
         log.info("core database migrated to version %04d", applied[-1])
+    audit = AuditLog(core_db_path(settings.state_root))
     secrets = SecretStore.open(settings.state_root)
+    secrets.audit = audit
     if last_snapshot(settings.state_root) and restore_test_due(settings.state_root):
         log.warning(
             "backup: no successful restore test in the last 30 days; "
@@ -135,6 +139,7 @@ def create_app(
         sockets=sockets,
         storage=storage,
         settings_registry=settings_registry,
+        audit=audit,
         resolver=resolver,
         contracts=contracts,
         authz=authorizer,
@@ -142,6 +147,7 @@ def create_app(
         loader=loader,
     )
 
+    app.middleware("http")(audit_middleware(audit))
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)

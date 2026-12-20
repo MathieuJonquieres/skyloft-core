@@ -67,6 +67,9 @@ def make_guard(
 ) -> Callable[[HTTPConnection], AsyncIterator[None]]:
     async def guard(connection: HTTPConnection) -> AsyncIterator[None]:
         is_socket = connection.scope["type"] == "websocket"
+        route = connection.scope.get("route")
+        prefix = "/api/system" if module_id == "core" else f"/api/m/{module_id}"
+        connection.state.route_template = prefix + getattr(route, "path_format", "")
 
         def deny(detail: dict[str, object]) -> Exception:
             if is_socket:
@@ -83,7 +86,6 @@ def make_guard(
             raise exc
         connection.state.principal = principal
 
-        route = connection.scope.get("route")
         endpoint = getattr(route, "endpoint", None) or connection.scope.get("endpoint")
         required = declared_permission(endpoint)
 
