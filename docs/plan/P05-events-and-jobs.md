@@ -9,10 +9,11 @@ building its own queue, websocket or scheduler.
 - **Notes**: No module-to-module subscription; contracts only. Done in `skyloft/core/events.py`
   (`ctx.publish`, owner-only by default); SSE consumes `subscribe`/`since` in P05-02.
 
-### P05-02 ⬜ SSE endpoint with heartbeat and reconnect (deps: P05-01)
+### P05-02 ✅ SSE endpoint with heartbeat and reconnect (deps: P05-01)
 - **Do**: `/api/events`, `Last-Event-ID`, heartbeat, clean disconnect.
 - **Verify**: reconnect resumes after the last received id; no leak on disconnect.
-- **Notes**: The shell consumes it through the UI SDK.
+- **Notes**: The shell consumes it through the UI SDK (P03-04). Done in `skyloft/api/events.py`;
+  `event: resync` when replay cannot cover the gap.
 
 ### P05-03 ⬜ WebSocket support behind the guard (deps: P05-01)
 - **Do**: upgrade handshake resolves the principal, permission checked once, close codes.

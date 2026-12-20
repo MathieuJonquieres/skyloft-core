@@ -15,6 +15,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI
 
 from skyloft import __version__
+from skyloft.api.events import router as events_router
 from skyloft.api.health import router as health_router
 from skyloft.api.system import router as system_router
 from skyloft.config import Settings
@@ -41,10 +42,12 @@ class Runtime:
     jobs: JobQueue
     scheduler: Scheduler
     events: EventBus
+    resolver: PrincipalResolver
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
     loader: ModuleLoader
+    heartbeat_s: float = 15.0
 
 
 def create_app(
@@ -113,6 +116,7 @@ def create_app(
         jobs=jobs,
         scheduler=scheduler,
         events=events,
+        resolver=resolver,
         contracts=contracts,
         authz=authorizer,
         registry=registry,
@@ -120,6 +124,8 @@ def create_app(
     )
 
     app.include_router(health_router)
+    # Open to every principal: the bus filters each event for the one connected.
+    app.include_router(events_router)
     core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver)
     app.include_router(
         system_router,
