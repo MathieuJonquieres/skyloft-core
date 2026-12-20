@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     upload_ttl_hours: float = 24.0  # an unfinished upload expires after this
     public_rate_per_minute: int = 30  # per module and token on [public] routes
     principal_rate_per_minute: int = 600  # per principal on guarded routes
+    # Addresses whose X-Forwarded-Proto/Host/For are believed: the reverse proxy only.
+    trusted_proxies: str = "127.0.0.1,::1"
     dev: bool = False
 
     @property

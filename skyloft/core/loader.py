@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.responses import Response
 
 from skyloft.core.authz import Authorizer, PrincipalResolver
 from skyloft.core.context import ModuleContext
@@ -217,6 +218,7 @@ class ModuleLoader:
             if manifest.settings is not None and self.settings is not None:
                 self._register_settings(module_id, path, manifest)
 
+            self._mount_ui(app, module_id, path, manifest)
             router = self._call_register(target, ctx)
             if router is not None:
                 router = self._mount_public(app, module_id, router, manifest)
@@ -316,6 +318,31 @@ class ModuleLoader:
                 f"entry.health '{manifest.entry.health}' does not reference a callable"
             )
         health()
+
+    def _mount_ui(self, app: FastAPI, module_id: str, path: Path, manifest: ModuleManifest) -> None:
+        """Serve the built bundle under the module namespace, hashed files cached forever.
+
+        Any resolved principal may fetch it: a bundle is code, not data, and which tabs a
+        principal sees is the shell's decision. Data stays behind the module's guard.
+        """
+        from skyloft.shell import serve_asset
+
+        entry = manifest.ui.entry
+        root = (path / entry).parent if entry else path / "ui" / "dist"
+        if not root.is_dir():
+            return
+        resolver = self.resolver
+
+        def principal(request: Request) -> None:
+            request.state.principal = resolver(request)
+
+        ui = APIRouter()
+
+        @ui.get("/ui/{asset:path}", include_in_schema=False)
+        def module_asset(asset: str) -> Response:
+            return serve_asset(root, asset)
+
+        app.include_router(ui, prefix=f"/api/m/{module_id}", dependencies=[Depends(principal)])
 
     def _mount_public(
         self, app: FastAPI, module_id: str, router: APIRouter, manifest: ModuleManifest

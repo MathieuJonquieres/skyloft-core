@@ -26,6 +26,7 @@ from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver,
 from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
+from skyloft.core.edge import ProxyHeadersMiddleware, SecurityHeadersMiddleware
 from skyloft.core.envelope import install as install_error_envelope
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
@@ -174,6 +175,9 @@ def create_app(
         max_body=settings.max_body_bytes,
         max_chunk=settings.upload_chunk_max_bytes,
     )
+    app.add_middleware(SecurityHeadersMiddleware)
+    # Outermost: scheme, host and client are the browser's before anyone looks at them.
+    app.add_middleware(ProxyHeadersMiddleware, trusted=settings.trusted_proxies)
     install_error_envelope(app)
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
