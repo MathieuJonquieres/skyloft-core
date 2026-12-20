@@ -33,7 +33,8 @@ building its own queue, websocket or scheduler.
 - **Notes**: Alerts (P29) and Renovate (P26) depend on it. Done in `skyloft/core/scheduler.py`
   and `cron.py` (no dependency); visible at `/api/system/schedules`.
 
-### P05-06 ⬜ Job lifecycle events to the UI (deps: P05-02, P05-04)
+### P05-06 ✅ Job lifecycle events to the UI (deps: P05-02, P05-04)
 - **Do**: queued/running/failed/done events, progress percentage.
 - **Verify**: the drive upload shows progress without polling.
-- **Notes**: Defined once here so no module invents its own progress protocol.
+- **Notes**: Defined once here so no module invents its own progress protocol. `core.job.<state>`
+  and `core.job.progress` via `job.progress(pct)`; receivers need `<module>:jobs`. Drive: P20.

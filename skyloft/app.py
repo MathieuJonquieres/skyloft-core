@@ -71,14 +71,13 @@ def create_app(
         state = "expired" if info.expired() else "expires"
         log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
 
-    jobs = JobQueue(core_db_path(settings.state_root))
-    scheduler = Scheduler(core_db_path(settings.state_root), jobs)
-
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
     resolver = principal_resolver or trusted_resolver
     registry = ModuleRegistry()
     events = EventBus(authorizer)
+    jobs = JobQueue(core_db_path(settings.state_root), events=events)
+    scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
         modules_root=settings.modules_root,
         state_root=settings.state_root,
