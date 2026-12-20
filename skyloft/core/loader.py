@@ -33,6 +33,7 @@ from skyloft.core.secrets import SecretStore
 from skyloft.core.settings import SettingsError, SettingsRegistry
 from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import Storage
+from skyloft.core.uploads import Uploads
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class ModuleLoader:
         sockets: SocketRegistry | None = None,
         storage: Storage | None = None,
         settings: SettingsRegistry | None = None,
+        uploads: Uploads | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -68,6 +70,7 @@ class ModuleLoader:
         self.sockets = sockets
         self.storage = storage
         self.settings = settings
+        self.uploads = uploads
 
     # -- discovery -------------------------------------------------------
 
@@ -195,6 +198,7 @@ class ModuleLoader:
                 events=self.events,
                 store=self.storage,
                 settings_registry=self.settings,
+                upload_store=self.uploads,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.
