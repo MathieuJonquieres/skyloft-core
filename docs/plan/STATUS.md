@@ -12,21 +12,21 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P03 — Web shell | 🔄 | 1/6 | P02 |
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
-| P06 — Settings and audit | ⬜ | 0/4 | P02, P04 |
+| P06 — Settings and audit | 🔄 | 1/4 | P02, P04 |
 | P07 — HTTP surface | ⬜ | 0/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | ⬜ | 0/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**30 / 77 steps done.**
+**31 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P03-02 ⬜ Import map with pinned singletons — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
-- P06-01 ⬜ Settings registry and schemas — `P06-settings-and-audit.md`
+- P06-02 ⬜ Form metadata for the four field types — `P06-settings-and-audit.md`
 - P06-03 ⬜ Audit log with query and export — `P06-settings-and-audit.md`
 - P07-01 ⬜ Streaming and `Range` pass-through — `P07-http-surface.md`
 - P07-03 ⬜ Public routes and rate limiting — `P07-http-surface.md`
@@ -40,9 +40,9 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P03-03 Runtime tabs and per-tab error boundary — waiting on P03-02
 - P03-04 UI SDK: hooks and API client — waiting on P03-03
 - P03-06 Render the `hello` tab and test it — waiting on P03-03, P03-04
-- P06-02 Form metadata for the four field types — waiting on P06-01
 - P06-04 Structured logs and request ids — waiting on P06-03
 - P07-02 Central upload limits and chunk handling — waiting on P07-01
 - P07-04 Webhook signature helper — waiting on P07-03
 - P07-05 Error envelope and request id — waiting on P06-04
 - P07-06 Proxy awareness, static assets, security headers — waiting on P07-01
+- P08-02 Signed artifacts, trust levels, registry client — waiting on P08-01

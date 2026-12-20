@@ -193,3 +193,17 @@ Long details live here, never in the step headings. One section per step, same i
   (`@ctx.storage.on_release`); missing or failing deleter keeps the row for next run.
 - `gc()` also deletes finished jobs older than 30 days. `skyloft gc [--dry-run]
   [--jobs-days] [--grace-hours]` loads modules first so their deleters exist.
+
+## P06-01
+
+- `skyloft/core/settings.py`, migration 0007 (`settings`: scope, key, JSON value). Scopes:
+  `instance` (core schema: name, timezone, restore drill days, secret warning days) and
+  `module:<id>` from `[settings] schema = "settings.json"`, loaded before `register()`.
+- Schema = flat JSON Schema subset, four kinds (string, number/integer, boolean, enum)
+  with title, description, default, required, bounds, pattern; `format: "secret"` stores a
+  secret *name*, checked against `[permissions].secrets`. Anything else is refused with
+  a `path: field: message` + hint; a bad schema file fails only that module.
+- `set()` validates all values, then writes all or nothing; `null` resets to default.
+  Effective value = stored, else default. `describe()` returns form metadata (P06-02).
+- API (operator only for now): `GET /api/system/settings`, `GET|PUT
+  /api/system/settings/{scope}`; invalid value → 422 `{code, field, message, hint}`.

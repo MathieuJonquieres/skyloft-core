@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import json
 import logging
 import sys
 from pathlib import Path
@@ -29,6 +30,8 @@ from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore
+from skyloft.core.settings import SettingsError, SettingsRegistry
+from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import Storage
 
 log = logging.getLogger(__name__)
@@ -50,6 +53,7 @@ class ModuleLoader:
         events: EventBus | None = None,
         sockets: SocketRegistry | None = None,
         storage: Storage | None = None,
+        settings: SettingsRegistry | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -63,6 +67,7 @@ class ModuleLoader:
         self.events = events
         self.sockets = sockets
         self.storage = storage
+        self.settings = settings
 
     # -- discovery -------------------------------------------------------
 
@@ -189,12 +194,15 @@ class ModuleLoader:
                 scheduler=self.scheduler,
                 events=self.events,
                 store=self.storage,
+                settings_registry=self.settings,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.
             applied = migrate_module(module_id, path, ctx.db_path)
             if applied:
                 log.info("module '%s' database migrated to %04d", module_id, applied[-1])
+            if manifest.settings is not None and self.settings is not None:
+                self._register_settings(module_id, path, manifest)
 
             router = self._call_register(target, ctx)
             if router is not None:
@@ -293,6 +301,25 @@ class ModuleLoader:
                 f"entry.health '{manifest.entry.health}' does not reference a callable"
             )
         health()
+
+    def _register_settings(self, module_id: str, path: Path, manifest: ModuleManifest) -> None:
+        assert manifest.settings is not None and self.settings is not None
+        file = path / manifest.settings.file
+        origin = f"modules/{module_id}/{manifest.settings.file}"
+        try:
+            schema = json.loads(file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            raise SettingsError(
+                origin, "file", "not found", "create it or remove [settings]"
+            ) from None
+        except json.JSONDecodeError as exc:
+            raise SettingsError(origin, f"line {exc.lineno}", f"invalid JSON: {exc.msg}") from None
+        self.settings.register(
+            settings_scope(module_id),
+            schema,
+            origin=origin,
+            secret_patterns=manifest.permissions.secrets,
+        )
 
     def _call_register(self, target: object, ctx: ModuleContext) -> object | None:
         if not callable(target):

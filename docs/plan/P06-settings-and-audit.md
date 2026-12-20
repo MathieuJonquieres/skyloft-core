@@ -3,10 +3,11 @@
 Goal: a module declares its settings and the core renders the form; every sensitive action
 is attributable.
 
-### P06-01 ⬜ Settings registry and schemas (deps: P04-01)
+### P06-01 ✅ Settings registry and schemas (deps: P04-01)
 - **Do**: instance defaults, module settings, JSON schema validation, secret references.
 - **Verify**: changing a setting persists and survives restart; invalid value refused.
-- **Notes**: Instance-scoped values must be valid with no user (ADR-012).
+- **Notes**: Instance-scoped values must be valid with no user (ADR-012). Done in
+  `skyloft/core/settings.py`; `ctx.settings`, `GET/PUT /api/system/settings/{scope}`.
 
 ### P06-02 ⬜ Form metadata for the four field types (deps: P06-01)
 - **Do**: string, number, boolean, enum — label, help, default, required.

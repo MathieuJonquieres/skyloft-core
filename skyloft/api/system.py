@@ -54,3 +54,43 @@ def cancel_job(request: Request, job_id: str) -> dict[str, object]:
 @router.get("/schedules")
 def list_schedules(request: Request, module: str | None = None) -> dict[str, object]:
     return {"schedules": request.app.state.skyloft.scheduler.list(module)}
+
+
+@router.get("/settings")
+def list_settings(request: Request) -> dict[str, object]:
+    registry = request.app.state.skyloft.settings_registry
+    return {"scopes": [registry.describe(scope) for scope in registry.scopes()]}
+
+
+@router.get("/settings/{scope}")
+def get_settings(request: Request, scope: str) -> dict[str, object]:
+    from skyloft.core.settings import SettingsError
+
+    try:
+        return request.app.state.skyloft.settings_registry.describe(scope)
+    except SettingsError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.put("/settings/{scope}")
+def put_settings(request: Request, scope: str, values: dict[str, object]) -> dict[str, object]:
+    from skyloft.core.settings import SettingsError
+
+    registry = request.app.state.skyloft.settings_registry
+    try:
+        registry.schema(scope)
+    except SettingsError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    try:
+        registry.set(scope, values)
+    except SettingsError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_setting",
+                "field": exc.field,
+                "message": exc.message,
+                "hint": exc.hint,
+            },
+        ) from None
+    return registry.describe(scope)
