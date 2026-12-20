@@ -17,6 +17,7 @@ from skyloft.core.contracts import (
     ServicesRegistry,
 )
 from skyloft.core.errors import (
+    ApiError,
     ContractUnavailable,
     Forbidden,
     SecretScopeError,
@@ -31,6 +32,7 @@ __all__ = [
     "WS_REVOKED",
     "APIRouter",
     "Address",
+    "ApiError",
     "ContractUnavailable",
     "DeviceFacts",
     "DevicesInventory",

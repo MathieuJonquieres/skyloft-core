@@ -60,3 +60,25 @@ class Forbidden(SkyloftError):
         self.permission = permission
         who = f" for '{principal}'" if principal else ""
         super().__init__(f"permission '{permission}' denied{who}")
+
+
+class ApiError(SkyloftError):
+    """A typed error a module (or the core) raises; the core renders the envelope.
+
+    ``raise ApiError(409, "already_exists", "a folder with that name exists",
+    hint="pick another name", name=name)`` → ``409 {code, message, hint, request_id, name}``.
+    """
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        *,
+        hint: str | None = None,
+        headers: dict[str, str] | None = None,
+        **extra: object,
+    ) -> None:
+        self.status, self.code, self.message, self.hint = status, code, message, hint
+        self.headers, self.extra = headers or {}, extra
+        super().__init__(message + (f"\n  hint: {hint}" if hint else ""))

@@ -36,6 +36,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from skyloft.core.db import connect
 from skyloft.core.errors import SkyloftError
+from skyloft.core.logs import _SANE as _SANE_ID
+from skyloft.core.logs import new_request_id
 
 UPLOAD_PATH = "/api/uploads/"
 
@@ -62,12 +64,14 @@ def _iso(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="seconds")
 
 
-async def _send_413(send: Send, limit: int) -> None:
+async def _send_413(send: Send, limit: int, request_id: str) -> None:
+    # Outside FastAPI (nothing has read the body yet), so the envelope is built here.
     body = json.dumps(
         {
             "code": "payload_too_large",
             "message": f"request body larger than {limit} bytes",
             "hint": "use a resumable upload (POST /api/uploads) for large files",
+            "request_id": request_id,
         }
     ).encode()
     await send(
@@ -77,6 +81,7 @@ async def _send_413(send: Send, limit: int) -> None:
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(body)).encode()),
+                (b"x-request-id", request_id.encode()),
             ],
         }
     )
@@ -95,9 +100,11 @@ class BodyLimitMiddleware:
             return
         limit = self.max_chunk if scope["path"].startswith(UPLOAD_PATH) else self.max_body
         headers = dict(scope.get("headers") or [])
+        incoming = headers.get(b"x-request-id", b"").decode("latin-1")
+        request_id = incoming if _SANE_ID.match(incoming) else new_request_id()
         declared = headers.get(b"content-length")
         if declared is not None and declared.isdigit() and int(declared) > limit:
-            await _send_413(send, limit)
+            await _send_413(send, limit, request_id)
             return
 
         received = 0
@@ -112,7 +119,7 @@ class BodyLimitMiddleware:
                 received += len(message.get("body", b""))
                 if received > limit:
                     if not started:
-                        await _send_413(send, limit)
+                        await _send_413(send, limit, request_id)
                     responded = True
                     # The app sees a client that went away; whatever it answers is dropped.
                     return {"type": "http.disconnect"}

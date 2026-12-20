@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
 
 SHELL_DIR = Path(__file__).resolve().parent / "web"
 ASSETS_DIRNAME = "assets"
@@ -64,7 +64,10 @@ def _index(path: Path) -> Response:
 
 
 def _not_found() -> Response:
-    return JSONResponse({"detail": "Not Found"}, status_code=404)
+    # Rendered by the core's error envelope: {code, message, request_id}.
+    raise HTTPException(
+        status_code=404, detail={"code": "not_found", "message": "no such route or file"}
+    )
 
 
 def _safe_join(root: Path, relative: str) -> Path | None:

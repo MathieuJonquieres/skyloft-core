@@ -171,7 +171,7 @@ def test_module_settings_through_the_api(tmp_path: Path) -> None:
 
     bad = client.put("/api/system/settings/module:tuned", json={"interval": 1})
     assert bad.status_code == 422
-    assert bad.json()["detail"]["field"] == "interval"
+    assert bad.json()["field"] == "interval"
     assert client.put("/api/system/settings/module:nope", json={}).status_code == 404
 
     # Survives a restart of the core.

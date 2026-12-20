@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from skyloft.core.errors import ApiError
 from skyloft.core.uploads import UploadError
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
@@ -26,13 +27,9 @@ def _principal(request: Request, template: str = "/api/uploads/{upload_id}"):
     return runtime, principal
 
 
-def _error(exc: UploadError) -> JSONResponse:
-    body = {"code": exc.code, "message": exc.message, **({"hint": exc.hint} if exc.hint else {})}
-    headers = {}
-    if "offset" in exc.extra:
-        headers["Upload-Offset"] = str(exc.extra["offset"])
-        body["offset"] = exc.extra["offset"]
-    return JSONResponse(body, status_code=exc.status, headers=headers)
+def _error(exc: UploadError) -> ApiError:
+    headers = {"Upload-Offset": str(exc.extra["offset"])} if "offset" in exc.extra else None
+    return ApiError(exc.status, exc.code, exc.message, hint=exc.hint, headers=headers, **exc.extra)
 
 
 def _owned(runtime, principal, upload_id: str):
@@ -49,9 +46,7 @@ def create(request: Request, body: NewUpload):
     runtime, principal = _principal(request, "/api/uploads")
     permission = f"{body.module}:upload"
     if runtime.registry.get(body.module) is None:
-        return _error(
-            UploadError(404, "unknown_module", f"module '{body.module}' is not installed")
-        )
+        raise _error(UploadError(404, "unknown_module", f"module '{body.module}' is not installed"))
     if not runtime.authz.check(principal, permission):
         raise HTTPException(status_code=403, detail={"code": "forbidden", "permission": permission})
     try:
@@ -63,7 +58,7 @@ def create(request: Request, body: NewUpload):
             space=body.space,
         )
     except UploadError as exc:
-        return _error(exc)
+        raise _error(exc) from None
     return JSONResponse(
         upload.to_dict(),
         status_code=201,
@@ -101,5 +96,5 @@ async def append(
             upload_id, upload_offset, content_length, request.stream()
         )
     except UploadError as exc:
-        return _error(exc)
+        raise _error(exc) from None
     return JSONResponse(upload.to_dict(), headers={"Upload-Offset": str(upload.offset)})

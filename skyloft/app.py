@@ -26,6 +26,7 @@ from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver,
 from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
+from skyloft.core.envelope import install as install_error_envelope
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
@@ -173,6 +174,7 @@ def create_app(
         max_body=settings.max_body_bytes,
         max_chunk=settings.upload_chunk_max_bytes,
     )
+    install_error_envelope(app)
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)

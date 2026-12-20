@@ -28,10 +28,11 @@ public share link without owning any of the plumbing.
 - **Notes**: GitHub and alert providers use it. `ctx.webhooks.verify()` /
   `verify_github()`; replays remembered in the core DB (`skyloft/core/webhooks.py`).
 
-### P07-05 ⬜ Error envelope and request id (deps: P06-04)
+### P07-05 ✅ Error envelope and request id (deps: P06-04)
 - **Do**: `{code, message, hint?, request_id}` for every 4xx/5xx, no stack traces.
 - **Verify**: an unhandled module exception returns the envelope, not HTML.
-- **Notes**: Modules raise typed errors, the core renders them.
+- **Notes**: Modules raise typed errors (`ApiError`), the core renders them. `core/envelope.py`; 413 and
+  404 shell paths use the same shape.
 
 ### P07-06 ⬜ Proxy awareness, static assets, security headers (deps: P07-01)
 - **Do**: forwarded proto/host, HTTPS detection, immutable hashed assets, CORS off.
