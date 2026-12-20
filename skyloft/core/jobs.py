@@ -29,6 +29,7 @@ from typing import Any
 from skyloft.core.db import connect
 from skyloft.core.errors import SkyloftError
 from skyloft.core.events import EventBus
+from skyloft.core.logs import module_var, request_id_var
 
 log = logging.getLogger(__name__)
 
@@ -289,6 +290,9 @@ class JobQueue:
 
     async def _execute(self, job: dict[str, Any]) -> None:
         spec = self._specs[(job["module"], job["kind"])]
+        # Runs in its own task: these context values cover the handler and its log lines.
+        request_id_var.set(f"job:{job['id'][:12]}")
+        module_var.set(job["module"])
         run = JobRun(
             id=job["id"],
             module=job["module"],

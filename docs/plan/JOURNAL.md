@@ -233,3 +233,16 @@ Long details live here, never in the step headings. One section per step, same i
 - `query()` filters by principal, module, outcome, action prefix (`secret.`), time range,
   newest first; `/api/system/audit/export` returns JSON oldest first as an attachment.
 - A failing audit insert is logged and never blocks the action.
+
+## P06-04
+
+- `skyloft/core/logs.py`: outermost middleware assigns the request id (incoming
+  `X-Request-ID` if it matches `[A-Za-z0-9._:-]{1,64}`, else 16 hex), returns it in the
+  response header, stores it in `request.state` (the audit row picks it up) and in a
+  contextvar; one `skyloft.access` line per `/api/` request with method, path, status,
+  principal and `duration_ms`.
+- A log record factory attaches `request_id` and `module_id` to every record, whatever
+  logger or handler (also from sync endpoints run in threads, and from third-party
+  loggers). The guard sets the module; job handlers get `job:<id>` and their module.
+- `configure_logging()` replaces `basicConfig`: idempotent, text `key=value` suffix by
+  default, `SKYLOFT_LOG_FORMAT=json` for one object per line.
