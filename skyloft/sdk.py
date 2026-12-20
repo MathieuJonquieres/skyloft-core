@@ -4,7 +4,7 @@ Modules import from ``skyloft.sdk`` only. Anything not exported here is core-int
 may change without notice.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from skyloft.core.authz import Principal, Role, permission
 from skyloft.core.context import ModuleContext
@@ -22,8 +22,11 @@ from skyloft.core.errors import (
     SecretScopeError,
     SecretUnavailable,
 )
+from skyloft.core.guard import WS_FORBIDDEN, WS_REVOKED
 
 __all__ = [
+    "WS_FORBIDDEN",
+    "WS_REVOKED",
     "APIRouter",
     "Address",
     "ContractUnavailable",
@@ -39,5 +42,7 @@ __all__ = [
     "SecretScopeError",
     "SecretUnavailable",
     "ServicesRegistry",
+    "WebSocket",
+    "WebSocketDisconnect",
     "permission",
 ]

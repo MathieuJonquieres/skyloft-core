@@ -15,10 +15,11 @@ building its own queue, websocket or scheduler.
 - **Notes**: The shell consumes it through the UI SDK (P03-04). Done in `skyloft/api/events.py`;
   `event: resync` when replay cannot cover the gap.
 
-### P05-03 ⬜ WebSocket support behind the guard (deps: P05-01)
+### P05-03 ✅ WebSocket support behind the guard (deps: P05-01)
 - **Do**: upgrade handshake resolves the principal, permission checked once, close codes.
 - **Verify**: anonymous upgrade refused; revoked session closes the socket.
-- **Notes**: Needed by terminal (P27), CRDT sync (P28) and live logs.
+- **Notes**: Needed by terminal (P27), CRDT sync (P28) and live logs. Same guard as HTTP;
+  1008 on refusal, 4401 via `runtime.sockets.revoke(principal_id)`.
 
 ### P05-04 ✅ Job queue with retries, timeout and cancellation (deps: P04-01)
 - **Do**: enqueue, idempotency key, backoff, timeout, cancel, persisted state.

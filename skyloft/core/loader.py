@@ -23,7 +23,7 @@ from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
 from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.events import EventBus
-from skyloft.core.guard import make_guard
+from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
@@ -47,6 +47,7 @@ class ModuleLoader:
         jobs: JobQueue | None = None,
         scheduler: Scheduler | None = None,
         events: EventBus | None = None,
+        sockets: SocketRegistry | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -58,6 +59,7 @@ class ModuleLoader:
         self.jobs = jobs
         self.scheduler = scheduler
         self.events = events
+        self.sockets = sockets
 
     # -- discovery -------------------------------------------------------
 
@@ -192,7 +194,12 @@ class ModuleLoader:
 
             router = self._call_register(target, ctx)
             if router is not None:
-                guard = make_guard(module_id=module_id, authz=self.authz, resolver=self.resolver)
+                guard = make_guard(
+                    module_id=module_id,
+                    authz=self.authz,
+                    resolver=self.resolver,
+                    sockets=self.sockets,
+                )
                 app.include_router(
                     router,
                     prefix=f"/api/m/{module_id}",

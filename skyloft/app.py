@@ -23,7 +23,7 @@ from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver,
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.events import EventBus
-from skyloft.core.guard import make_guard
+from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.registry import ModuleRegistry
@@ -42,6 +42,7 @@ class Runtime:
     jobs: JobQueue
     scheduler: Scheduler
     events: EventBus
+    sockets: SocketRegistry
     resolver: PrincipalResolver
     contracts: ContractRegistry
     authz: Authorizer
@@ -76,6 +77,7 @@ def create_app(
     resolver = principal_resolver or trusted_resolver
     registry = ModuleRegistry()
     events = EventBus(authorizer)
+    sockets = SocketRegistry()
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
@@ -89,6 +91,7 @@ def create_app(
         jobs=jobs,
         scheduler=scheduler,
         events=events,
+        sockets=sockets,
     )
 
     @asynccontextmanager
@@ -115,6 +118,7 @@ def create_app(
         jobs=jobs,
         scheduler=scheduler,
         events=events,
+        sockets=sockets,
         resolver=resolver,
         contracts=contracts,
         authz=authorizer,
@@ -125,7 +129,7 @@ def create_app(
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
-    core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver)
+    core_guard = make_guard(module_id="core", authz=authorizer, resolver=resolver, sockets=sockets)
     app.include_router(
         system_router,
         prefix="/api/system",
