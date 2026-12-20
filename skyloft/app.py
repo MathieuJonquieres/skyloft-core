@@ -21,6 +21,7 @@ from skyloft.config import Settings
 from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
+from skyloft.core.events import EventBus
 from skyloft.core.guard import make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
@@ -39,6 +40,7 @@ class Runtime:
     secrets: SecretStore
     jobs: JobQueue
     scheduler: Scheduler
+    events: EventBus
     contracts: ContractRegistry
     authz: Authorizer
     registry: ModuleRegistry
@@ -73,6 +75,7 @@ def create_app(
     authorizer = authz or DefaultAuthorizer()
     resolver = principal_resolver or trusted_resolver
     registry = ModuleRegistry()
+    events = EventBus(authorizer)
     loader = ModuleLoader(
         modules_root=settings.modules_root,
         state_root=settings.state_root,
@@ -83,6 +86,7 @@ def create_app(
         secrets=secrets,
         jobs=jobs,
         scheduler=scheduler,
+        events=events,
     )
 
     @asynccontextmanager
@@ -108,6 +112,7 @@ def create_app(
         secrets=secrets,
         jobs=jobs,
         scheduler=scheduler,
+        events=events,
         contracts=contracts,
         authz=authorizer,
         registry=registry,

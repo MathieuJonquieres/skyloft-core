@@ -22,6 +22,7 @@ from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
 from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
+from skyloft.core.events import EventBus
 from skyloft.core.guard import make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.manifest import ModuleManifest, load_manifest
@@ -45,6 +46,7 @@ class ModuleLoader:
         secrets: SecretStore | None = None,
         jobs: JobQueue | None = None,
         scheduler: Scheduler | None = None,
+        events: EventBus | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -55,6 +57,7 @@ class ModuleLoader:
         self.secrets = secrets
         self.jobs = jobs
         self.scheduler = scheduler
+        self.events = events
 
     # -- discovery -------------------------------------------------------
 
@@ -179,6 +182,7 @@ class ModuleLoader:
                 secrets=self.secrets,
                 jobs=self.jobs,
                 scheduler=self.scheduler,
+                events=self.events,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.

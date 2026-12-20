@@ -15,6 +15,7 @@ from skyloft.core.authz import Authorizer
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import MODULE_DB, connect
 from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
+from skyloft.core.events import EventBus
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.scheduler import ScheduleDef, Scheduler
@@ -44,6 +45,7 @@ class ModuleContext:
     secrets: SecretStore | None = None
     jobs: JobQueue | None = None
     scheduler: Scheduler | None = None
+    events: EventBus | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -146,6 +148,25 @@ class ModuleContext:
 
     def unschedule(self, schedule_id: str) -> bool:
         return self.scheduler.remove(self.module_id, schedule_id) if self.scheduler else False
+
+    def publish(
+        self,
+        topic: str,
+        data: dict[str, Any] | None = None,
+        *,
+        permission: str | None = None,
+        to: str | None = None,
+    ) -> int:
+        """Publish ``<module>.<name>`` to the principals allowed ``permission``.
+
+        Without ``permission`` only the owner receives it (``<module>:events``, deny by
+        default). ``to`` addresses one principal id. Returns the event id.
+        """
+        if self.events is None:
+            raise SkyloftError(
+                "no event bus is configured\n  hint: start the module through the core"
+            )
+        return self.events.publish(self.module_id, topic, data, permission=permission, to=to).id
 
     def contract(self, name: str) -> object:
         return self.contracts.resolve(name, required_by=self.module_id)

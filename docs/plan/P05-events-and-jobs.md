@@ -3,10 +3,11 @@
 Goal: a module can push an event to the browser and run work in the background without
 building its own queue, websocket or scheduler.
 
-### P05-01 ⬜ Event bus with permission filtering (deps: P02-03, P04-01)
+### P05-01 ✅ Event bus with permission filtering (deps: P02-03, P04-01)
 - **Do**: publish from a module or the core; subscribers filtered by principal and role.
 - **Verify**: a guest subscriber never receives an admin event.
-- **Notes**: No module-to-module subscription; contracts only.
+- **Notes**: No module-to-module subscription; contracts only. Done in `skyloft/core/events.py`
+  (`ctx.publish`, owner-only by default); SSE consumes `subscribe`/`since` in P05-02.
 
 ### P05-02 ⬜ SSE endpoint with heartbeat and reconnect (deps: P05-01)
 - **Do**: `/api/events`, `Last-Event-ID`, heartbeat, clean disconnect.
