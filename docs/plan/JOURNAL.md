@@ -330,3 +330,13 @@ Long details live here, never in the step headings. One section per step, same i
 - `@skyloft/sdk` is a stub exporting `SDK_VERSION`; P03-04 fills it.
 - Browser tests (`tests/browser.py`): uvicorn on a free port + headless Chromium; any cached
   Playwright Chromium is accepted; skipped when none is installed.
+
+## P03-03
+
+- `GET /api/shell/tabs` (any principal): tabs of loaded modules, sorted group/order/id, each with
+  `entry` (`/api/m/<id>/ui/<file>`) and `allowed` (role ≥ audience); disabled tabs stay visible.
+- UI contract: the entry's default export is a React component receiving `{tab, module}`.
+- `tabs.js`: nav, lazy `import()` on first open, import errors and render errors both caught
+  per tab (class error boundary); the shell keeps running.
+- Fix: the loader dropped a cached module package whose directory changed (same id reinstalled
+  elsewhere), instead of running stale code.

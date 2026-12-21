@@ -14,10 +14,11 @@ React instance and no rebuild when a module is added.
 - **Notes**: The import map is generated, not hand-edited. Built by `shell.py` from the hashed assets;
   React 19.1.0 vendored by `scripts/vendor_ui.py`; Playwright test in `test_import_map.py`.
 
-### P03-03 ⬜ Runtime tabs and per-tab error boundary (deps: P03-02)
+### P03-03 ✅ Runtime tabs and per-tab error boundary (deps: P03-02)
 - **Do**: read `/api/system/modules`, group/order/audience, lazy ESM load per tab.
 - **Verify**: adding `hello` shows a tab without rebuilding the shell.
-- **Notes**: A broken bundle blanks its tab only, never the shell.
+- **Notes**: A broken bundle blanks its tab only, never the shell. `GET /api/shell/tabs` (role → `allowed`);
+  bundle default export = React component; `tabs.js` boundary; Playwright test.
 
 ### P03-04 ⬜ UI SDK: hooks and API client (deps: P03-03, P02-03)
 - **Do**: `usePrincipal`, `usePermission`, `api`, `useSettings`, toast/dialog primitives.
