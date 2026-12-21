@@ -3,7 +3,8 @@
 Modules import from ``skyloft.sdk`` only. Anything not exported here is core-internal and
 may change without notice. Every type a module can receive from the core (through
 ``ModuleContext``, a job run, an upload, a storage call) is exported, so a module never
-needs another import path. The reference is generated: ``docs/reference/sdk.md``
+needs another import path. Contract Protocols and DTOs live in ``skyloft.sdk.contracts``
+(``from skyloft.sdk import contracts``; ``contracts.devices.Machine``). The reference is generated: ``docs/reference/sdk.md``
 (``uv run python scripts/sdk_reference.py``).
 
 Removing or changing anything here is a major version (ADR-015). A name scheduled for
@@ -18,7 +19,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
-from skyloft import SDK_VERSION
+from skyloft import SDK_VERSION, contracts
+from skyloft.contracts import Caller, ContractCallError, ContractVersionMismatch, caller_from
 from skyloft.core.authz import Principal, Role, permission
 from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import (
@@ -51,7 +53,10 @@ __all__ = [
     "Address",
     "ApiError",
     "BlobDeleter",
+    "Caller",
+    "ContractCallError",
     "ContractUnavailable",
+    "ContractVersionMismatch",
     "DeviceFacts",
     "DevicesInventory",
     "Endpoint",
@@ -76,6 +81,8 @@ __all__ = [
     "WebSocket",
     "WebSocketDisconnect",
     "WebhookRefused",
+    "caller_from",
+    "contracts",
     "permission",
     "sign",
     "stream_response",

@@ -13,7 +13,12 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
 - **`ApiError`** (class): A typed error a module (or the core) raises; the core renders the envelope.
 - **`APIRouter`** (class): FastAPI router a module's register() returns; mounted under /api/m/<id>.
 - **`BlobDeleter`** (type)
+- **`Caller`** (class): Who asks, and from where. Derived by the core, never claimed by the browser.
+- **`caller_from(request: 'Any') -> 'Caller'`** (function): The caller of an HTTP request: its principal and the network it came from.
+- **`ContractCallError`** (class): A contract call failed in a way the consumer can act on.
+- **`contracts`** (value)
 - **`ContractUnavailable`** (class): A required contract has no provider; the module fails, the core keeps serving.
+- **`ContractVersionMismatch`** (class): The provider implements a contract version outside the consumer's range.
 - **`DeviceFacts`** (class): Live facts about a machine from one source, valid for ``ttl_s`` seconds.
 - **`DevicesInventory`** (class): ``devices.inventory`` — implemented by a data provider module.
 - **`Endpoint`** (class): A network endpoint a service is reachable at.
@@ -25,7 +30,7 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
   - `progress(self, percent: 'float', message: 'str | None' = None) -> 'None'`: Report progress (0-100). Stored, and pushed to the UI as ``core.job.progress``.
 - **`Machine`** (class): A machine of the inventory, as ``devices.inventory`` returns it.
 - **`ModuleContext`** (class): Everything a module is allowed to touch.
-  - `contract(self, name: 'str') -> 'object'`
+  - `contract(self, name: 'str') -> 'object'`: The provider of a contract declared in ``[requires]``, in the accepted range.
   - `db(self) -> 'sqlite3.Connection'`: Open a connection to this module's database (WAL, foreign keys, busy timeout).
   - `db_path` (property): This module's own database. The core database is never reachable from here.
   - `enqueue(self, kind: 'str', payload: 'dict[str, Any] | None' = None, *, idempotency_key: 'str | None' = None, delay: 'timedelta | None' = None) -> 'str'`: Queue one of this module's jobs; returns the job id.
@@ -74,6 +79,114 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
 - **`WS_REVOKED`** (value)
 
 Nothing is deprecated.
+
+## Contracts: `skyloft.sdk.contracts`
+
+Declare `"name@1.0"` in `[provides]` and `"name@^1.0"` in `[requires]`; a plain name
+means the current version. Methods taking a `caller` get the `Caller` the core derived.
+
+### `ai.inference` 1.0 — models and completion (provided by module)
+
+`contracts.ai.AiInference`:
+- `complete(self, request: 'CompletionRequest', caller: 'Caller') -> 'Iterator[CompletionChunk]'`
+- `models(self, caller: 'Caller') -> 'Sequence[ModelInfo]'`
+- DTOs: `CompletionChunk`, `CompletionRequest`, `Message`, `ModelInfo`
+- Error codes: ``unknown_model``, ``unavailable`` (no machine can serve it now), ``rejected`` (input refused), ``timeout``
+
+### `auth.provider` 1.0 — request authentication (provided by module)
+
+`contracts.auth.AuthProvider`:
+- `authenticate(self, request: 'Any') -> 'Principal | None'`
+- `login_url(self, next_path: 'str' = '/') -> 'str'`
+- `principal(self, principal_id: 'str') -> 'Principal | None'`
+
+### `backup.target` 1.0 — off-machine snapshots (provided by module)
+
+`contracts.backup.BackupTarget`:
+- `delete(self, name: 'str') -> 'None'`
+- `get(self, name: 'str', dest_dir: 'Path') -> 'Path'`
+- `list(self) -> 'Sequence[StoredSnapshot]'`
+- `put(self, archive: 'Path') -> 'StoredSnapshot'`
+- DTOs: `StoredSnapshot`
+
+### `devices.inventory` 1.0 — machines and their live facts (provided by module)
+
+`contracts.devices.DevicesInventory`:
+- `action(self, machine_id: 'str', action: 'str', caller: 'Caller') -> 'None'`
+- `get(self, machine_id: 'str', caller: 'Caller') -> 'Machine'`
+- `list(self, caller: 'Caller') -> 'Sequence[Machine]'`
+- `probe(self, machine_id: 'str', caller: 'Caller', *, force: 'bool' = False) -> 'DeviceFacts'`
+- DTOs: `Address`, `DeviceFacts`, `Machine`
+- Error codes: ``unknown_machine``, ``unreachable``, ``unsupported_action``
+
+### `files.backend` 1.0 — raw storage behind drive (provided by module)
+
+`contracts.files.FilesBackend`:
+- `delete(self, path: 'str') -> 'None'`
+- `list(self, path: 'str') -> 'Sequence[FileEntry]'`
+- `mkdir(self, path: 'str') -> 'FileEntry'`
+- `quota(self) -> 'Quota'`
+- `read(self, path: 'str', offset: 'int' = 0, length: 'int | None' = None) -> 'Iterator[bytes]'`
+- `stat(self, path: 'str') -> 'FileEntry'`
+- `write(self, path: 'str', chunks: 'Iterable[bytes]') -> 'FileEntry'`
+- DTOs: `FileEntry`, `Quota`
+- Error codes: ``not_found``, ``exists``, ``forbidden``, ``quota_exceeded``, ``conflict`` (etag mismatch)
+
+### `files.storage` 1.0 — user files (provided by module)
+
+`contracts.files.FilesStorage`:
+- `delete(self, path: 'str', caller: 'Caller') -> 'None'`
+- `list(self, path: 'str', caller: 'Caller') -> 'Sequence[FileEntry]'`
+- `mkdir(self, path: 'str', caller: 'Caller') -> 'FileEntry'`
+- `read(self, path: 'str', caller: 'Caller') -> 'Iterator[bytes]'`
+- `stat(self, path: 'str', caller: 'Caller') -> 'FileEntry'`
+- `write(self, path: 'str', chunks: 'Iterable[bytes]', caller: 'Caller', *, if_match: 'str | None' = None) -> 'FileEntry'`
+- DTOs: `FileEntry`, `Quota`
+- Error codes: ``not_found``, ``exists``, ``forbidden``, ``quota_exceeded``, ``conflict`` (etag mismatch)
+
+### `notifications.transport` 1.0 — deliver a notification to a principal (provided by core)
+
+`contracts.notifications.NotificationsTransport`:
+- `send(self, notification: 'Notification') -> 'Delivery'`
+- DTOs: `Delivery`, `Notification`
+- Error codes: ``unknown_recipient``, ``no_channel`` (recipient has none configured)
+
+### `projects.workspace` 1.0 — project workspaces (provided by module)
+
+`contracts.projects.ProjectsWorkspace`:
+- `get(self, project_id: 'str', caller: 'Caller') -> 'Project'`
+- `list(self, caller: 'Caller') -> 'Sequence[Project]'`
+- DTOs: `Project`, `PullRequest`, `Repository`
+- Error codes: ``unknown_project``, ``unknown_repository``, ``forbidden``, ``remote_unavailable``
+
+### `services.registry` 1.0 — where a machine's service is reachable, for this caller (provided by core)
+
+`contracts.services.ServicesRegistry`:
+- `resolve(self, machine_id: 'str', provider: 'str', service_id: 'str', caller: 'Caller') -> 'Endpoint'`
+- DTOs: `Endpoint`
+
+### `vcs.remote` 1.0 — a code forge (provided by module)
+
+`contracts.projects.VcsRemote`:
+- `clone_url(self, repository_id: 'str', caller: 'Caller') -> 'str'`
+- `pull_requests(self, repository_id: 'str', caller: 'Caller') -> 'Sequence[PullRequest]'`
+- `repositories(self, caller: 'Caller') -> 'Sequence[Repository]'`
+- DTOs: `Project`, `PullRequest`, `Repository`
+- Error codes: ``unknown_project``, ``unknown_repository``, ``forbidden``, ``remote_unavailable``
+
+### `voice.synthesis` 1.0 — text to speech (provided by module)
+
+`contracts.voice.VoiceSynthesis`:
+- `synthesize(self, text: 'str', caller: 'Caller', *, voice: 'str | None' = None) -> 'Audio'`
+- DTOs: `Audio`, `Transcript`
+- Error codes: ``unsupported_media``, ``unavailable``, ``too_long``
+
+### `voice.transcription` 1.0 — speech to text (provided by module)
+
+`contracts.voice.VoiceTranscription`:
+- `transcribe(self, audio: 'Audio', caller: 'Caller', *, language: 'str | None' = None) -> 'Transcript'`
+- DTOs: `Audio`, `Transcript`
+- Error codes: ``unsupported_media``, ``unavailable``, ``too_long``
 
 ## JavaScript: `@skyloft/sdk`
 

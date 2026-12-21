@@ -17,7 +17,8 @@ from tests.helpers import REPO
 
 FROZEN_PY = {
     "SDK_VERSION", "WS_FORBIDDEN", "WS_REVOKED", "APIRouter", "Address", "ApiError",
-    "BlobDeleter", "ContractUnavailable", "DeviceFacts", "DevicesInventory", "Endpoint",
+    "BlobDeleter", "Caller", "ContractCallError", "ContractUnavailable",
+    "ContractVersionMismatch", "caller_from", "contracts", "DeviceFacts", "DevicesInventory", "Endpoint",
     "Forbidden", "HTTPException", "JobError", "JobRun", "Machine", "ModuleContext",
     "ModuleStorage", "ModuleUploads", "ModuleWebhooks", "Principal", "QuotaExceeded", "Role",
     "SecretScopeError", "SecretUnavailable", "ServicesRegistry", "Upload", "UploadError",

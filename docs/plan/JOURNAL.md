@@ -448,3 +448,23 @@ Long details live here, never in the step headings. One section per step, same i
   paragraph, JS exports + their comment); `--check` runs in the tests.
 - Both surfaces are frozen as explicit sets in `tests/test_sdk_surface.py`; `modules/` may only
   import `skyloft.sdk`.
+
+## P09-02
+
+- `skyloft/contracts/`: the 12 contracts of the inventory (devices.inventory, services.registry,
+  files.storage, files.backend, projects.workspace, vcs.remote, ai.inference,
+  voice.transcription, voice.synthesis, notifications.transport, backup.target, auth.provider),
+  each a runtime-checkable Protocol + frozen dataclass DTOs + documented error codes, in
+  `CONTRACTS` (name → spec: version, protocol, provided_by, summary, wrap).
+- Versions: `[provides] "name@1.0"`, `[requires] "name@^1.0"` (plain name = current version /
+  `^major.0`). Registry records the provider version; `check`/`resolve` raise
+  `ContractVersionMismatch` naming consumer, range, provider and version, with a hint. The
+  loader fails only the consumer; install refuses it at validate.
+- Caller-aware: `Caller(principal, network)`; `network_of` classifies the client address
+  (local/lan/tailnet(100.64/10)/public); `caller_from(request)`. `devices.inventory`
+  providers are wrapped by `RedactingInventory`: facts above the caller's role and machine
+  addresses/SSH below admin are removed centrally.
+- `ContractCallError(code, message, hint, **details)` is the error model for every call.
+- SDK: `contracts`, `Caller`, `ContractCallError`, `ContractVersionMismatch`, `caller_from`
+  added (minor); reference gains a contracts section. `core/contracts.py` re-exports the
+  device/service DTOs for existing imports.
