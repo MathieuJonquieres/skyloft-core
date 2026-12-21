@@ -31,7 +31,8 @@ def _cached_chromium() -> str | None:
 
 
 @contextmanager
-def browser_page() -> Iterator[object]:
+def browser_page(**context: object) -> Iterator[object]:
+    """A page; ``context`` goes to ``new_context`` (e.g. a phone ``viewport``)."""
     sync_api = pytest.importorskip("playwright.sync_api")
     with sync_api.sync_playwright() as playwright:
         try:
@@ -42,7 +43,7 @@ def browser_page() -> Iterator[object]:
                 pytest.skip("no Chromium for Playwright (uv run playwright install chromium)")
             browser = playwright.chromium.launch(executable_path=executable)
         try:
-            yield browser.new_page()
+            yield browser.new_context(**context).new_page()
         finally:
             browser.close()
 

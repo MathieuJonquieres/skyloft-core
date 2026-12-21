@@ -15,5 +15,7 @@ curl http://127.0.0.1:8000/api/m/hello/greeting
 curl "http://127.0.0.1:8000/api/system/modules?pretty=1"
 ```
 
-The `ui/dist` bundle referenced by `[ui].entry` ships with the web shell (milestone M1b).
-Until then the tab is listed by `/api/system/modules` and rendered by nothing.
+`ui/dist/index.js` is the tab: a plain ES module whose default export is a React
+component. React and `@skyloft/sdk` stay external (the shell's import map provides them).
+It reads the greeting with `api.module('hello')`, shows the principal, and disables the
+echo form when `usePermission('hello:write')` is false (a guest).

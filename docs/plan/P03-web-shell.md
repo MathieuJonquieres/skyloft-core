@@ -32,7 +32,8 @@ React instance and no rebuild when a module is added.
 - **Verify**: Lighthouse installability; offline shows a banner, not stale data.
 - **Notes**: HTTPS required; `doctor` reports degraded features in P08.
 
-### P03-06 ⬜ Render the `hello` tab and test it (deps: P03-03, P03-04)
+### P03-06 ✅ Render the `hello` tab and test it (deps: P03-03, P03-04)
 - **Do**: ship `modules/hello/ui/dist/index.js`, add a browser test.
 - **Verify**: `uv run pytest` plus one Playwright test, tab visible on a phone viewport.
-- **Notes**: Closes M1b; the first visual proof of the module contract.
+- **Notes**: Closes M1b; the first visual proof of the module contract. Hand-written ESM bundle;
+  `test_hello_tab.py` runs it on a 390×844 touch viewport, member and guest.
