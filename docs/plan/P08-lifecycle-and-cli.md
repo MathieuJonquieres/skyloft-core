@@ -27,11 +27,12 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: Code and state live in different roots by construction. `uninstall()` in `core/install.py`;
   refusal prints the full command chain; `--purge` drops state, settings rows and secrets.
 
-### P08-05 ⬜ Update and rollback (deps: P08-04)
+### P08-05 ✅ Update and rollback (deps: P08-04)
 - **Do**: range check, migration, rollback on failure, lockfile update, restart policy;
   the same path is reachable from the shell (admin only, health gate, no browser shell).
 - **Verify**: update then rollback restores the previous version and state.
-- **Notes**: In-process restart is automatic; containers restart hot.
+- **Notes**: In-process restart is automatic; containers restart hot. `Installer.update/rollback`, CLI and
+  `POST /api/system/modules/{id}/update|rollback` (admin); `core/restart.py` self-restarts when supervised.
 
 ### P08-06 ⬜ `init`, `make`, `doctor` (deps: P08-05, P07-06, P04-04)
 - **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks,

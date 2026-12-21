@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -23,7 +23,13 @@ from skyloft.api.system import router as system_router
 from skyloft.api.uploads import router as uploads_router
 from skyloft.config import Settings
 from skyloft.core.audit import AuditLog, audit_middleware
-from skyloft.core.authz import Authorizer, DefaultAuthorizer, PrincipalResolver, trusted_resolver
+from skyloft.core.authz import (
+    Authorizer,
+    DefaultAuthorizer,
+    PrincipalResolver,
+    Role,
+    trusted_resolver,
+)
 from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
@@ -66,6 +72,7 @@ class Runtime:
     registry: ModuleRegistry
     loader: ModuleLoader
     heartbeat_s: float = 15.0
+    restart_required: str | None = None  # why the core must restart (module lifecycle)
 
 
 def create_app(
@@ -96,6 +103,9 @@ def create_app(
     contracts = ContractRegistry()
     authorizer = authz or DefaultAuthorizer()
     resolver = principal_resolver or trusted_resolver
+    # Lifecycle from the shell is for admins; the CLI on the host stays the operator's.
+    with suppress(NotImplementedError):  # a custom authorizer decides on its own
+        authorizer.grant({"core:modules.update": Role.ADMIN})
     registry = ModuleRegistry()
     events = EventBus(authorizer)
     sockets = SocketRegistry()

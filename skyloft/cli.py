@@ -364,6 +364,48 @@ def module_install(
     typer.echo("  restart the core to mount it (systemctl restart skyloft)")
 
 
+@module_app.command("update")
+def module_update(
+    module_id: str = typer.Argument(..., help="Installed module id"),
+    source: str | None = typer.Option(None, "--from", help="Artifact file instead of the registry"),
+    version: str | None = typer.Option(None, "--version", help="Exact version (registry only)"),
+    trust: str = typer.Option("official", "--trust", help="Accept: official or community"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Verify and print the plan only"),
+) -> None:
+    """Install a newer release; the replaced one is kept for `module rollback`."""
+    from skyloft.config import Settings
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    try:
+        report = _installer(settings).update(
+            module_id, source=source, version=version, allow=_allow(trust), dry_run=dry_run
+        )
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    if report.dry_run:
+        typer.echo(f"would update {module_id} to {report.version}: " + " → ".join(report.steps))
+        return
+    typer.echo(
+        f"updated {module_id} to {report.version}; `skyloft module rollback {module_id}` undoes it"
+    )
+    typer.echo("  restart the core to load it (systemctl restart skyloft)")
+
+
+@module_app.command("rollback")
+def module_rollback(module_id: str = typer.Argument(..., help="Installed module id")) -> None:
+    """Restore the code, state and lock entry the last update replaced."""
+    from skyloft.config import Settings
+
+    settings = Settings()
+    try:
+        report = _installer(settings).rollback(module_id)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"rolled back {module_id} to {report.version}")
+    typer.echo("  restart the core to load it (systemctl restart skyloft)")
+
+
 @module_app.command("uninstall")
 def module_uninstall(
     module_id: str = typer.Argument(..., help="Installed module id"),
