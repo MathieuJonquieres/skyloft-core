@@ -69,3 +69,8 @@ def live_server(app: object) -> Iterator[str]:
     finally:
         server.should_exit = True
         thread.join(timeout=10)
+
+
+def page_expect():
+    """Playwright's ``expect``: polls through the DOM, so the shell's CSP (no eval) holds."""
+    return pytest.importorskip("playwright.sync_api").expect

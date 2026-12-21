@@ -93,3 +93,40 @@ p {
   padding: 0.5rem 1rem;
   text-align: start;
 }
+
+[data-sdk-toasts] {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.sdk-toast {
+  pointer-events: auto;
+  max-width: 28rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: CanvasText;
+  color: Canvas;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sdk-toast[data-kind="error"] {
+  background: #c0392b;
+  color: #fff;
+}
+
+.sdk-toast small {
+  opacity: 0.8;
+  font-family: ui-monospace, monospace;
+}
+
+.sdk-dialog button {
+  font: inherit;
+  min-height: 2.75rem;
+  margin-inline-end: 0.5rem;
+}
