@@ -31,6 +31,8 @@ class ContractError(SkyloftError):
 
 
 class ContractUnavailable(ContractError):
+    """A required contract has no provider; the module fails, the core keeps serving."""
+
     def __init__(self, contract: str, required_by: str | None = None) -> None:
         self.contract = contract
         self.required_by = required_by
@@ -43,6 +45,8 @@ class ContractUnavailable(ContractError):
 
 
 class SecretScopeError(SkyloftError):
+    """The module asked for a secret outside its declared ``[permissions] secrets``."""
+
     def __init__(self, module_id: str, name: str, allowed: list[str]) -> None:
         super().__init__(
             f"module '{module_id}' requested secret '{name}' outside its declared scope.\n"
@@ -52,10 +56,14 @@ class SecretScopeError(SkyloftError):
 
 
 class SecretUnavailable(SkyloftError):
+    """The secret is not set, expired, or the master key is missing (rendered as 503)."""
+
     pass
 
 
 class Forbidden(SkyloftError):
+    """The principal lacks a permission (rendered as 403)."""
+
     def __init__(self, permission: str, principal: str | None = None) -> None:
         self.permission = permission
         who = f" for '{principal}'" if principal else ""

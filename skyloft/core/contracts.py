@@ -15,12 +15,16 @@ from skyloft.core.errors import ContractError, ContractUnavailable
 
 @dataclass(frozen=True, slots=True)
 class Address:
+    """One way to reach a machine (``kind``: ip, dns, mac...)."""
+
     kind: str
     value: str
 
 
 @dataclass(frozen=True, slots=True)
 class Machine:
+    """A machine of the inventory, as ``devices.inventory`` returns it."""
+
     id: str
     label: str
     addresses: tuple[Address, ...] = ()
@@ -31,6 +35,8 @@ class Machine:
 
 @dataclass(frozen=True, slots=True)
 class DeviceFacts:
+    """Live facts about a machine from one source, valid for ``ttl_s`` seconds."""
+
     machine_id: str
     source: str
     reachable: bool | None = None
@@ -41,6 +47,8 @@ class DeviceFacts:
 
 @dataclass(frozen=True, slots=True)
 class Endpoint:
+    """A network endpoint a service is reachable at."""
+
     scheme: str
     host: str
     port: int

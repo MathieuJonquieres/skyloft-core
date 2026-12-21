@@ -43,6 +43,8 @@ UPLOAD_PATH = "/api/uploads/"
 
 
 class UploadError(SkyloftError):
+    """An upload cannot be read or claimed; carries the HTTP status and envelope code."""
+
     def __init__(
         self, status: int, code: str, message: str, hint: str | None = None, **extra: Any
     ) -> None:
@@ -138,6 +140,8 @@ class BodyLimitMiddleware:
 
 @dataclass(frozen=True, slots=True)
 class Upload:
+    """A resumable upload: owner, size, received bytes and completion."""
+
     id: str
     module: str
     principal: str

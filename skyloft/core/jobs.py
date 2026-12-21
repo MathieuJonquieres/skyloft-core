@@ -43,6 +43,8 @@ Handler = Callable[["JobRun"], Any | Awaitable[Any]]
 
 
 class JobError(SkyloftError):
+    """A job cannot be queued or run (unknown kind, bad payload)."""
+
     pass
 
 

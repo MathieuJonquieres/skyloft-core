@@ -36,6 +36,8 @@ BlobDeleter = Callable[[str], None]
 
 
 class QuotaExceeded(SkyloftError):
+    """Writing ``incoming`` bytes would exceed the module's quota for that space."""
+
     def __init__(self, module: str, space: str, used: int, incoming: int, limit: int) -> None:
         self.module, self.space = module, space
         super().__init__(
@@ -46,6 +48,8 @@ class QuotaExceeded(SkyloftError):
 
 @dataclass(frozen=True, slots=True)
 class Usage:
+    """Bytes accounted to one module space, and its limit if any."""
+
     module: str
     space: str
     bytes: int
