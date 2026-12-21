@@ -385,3 +385,17 @@ Long details live here, never in the step headings. One section per step, same i
   warnings and keeps serving; `skyloft lock --check` exits 1 (CI/`make` gate).
 - Written atomically (`.partial` + replace). TOML is emitted by hand (strings and string lists
   only), so no new dependency.
+
+## P08-02
+
+- Artifact: `<id>-<version>.tar.gz` = module files + `checksums.txt` + optional
+  `signature.ed25519` (Ed25519 over `checksums.txt`). gzip instead of zstd: no dependency.
+- `verify_artifact` works in memory: registry sha256, safe members only (no links, devices,
+  `..`, absolute, > 256 MiB), exact file set, every hash, signature against the keyring,
+  manifest. `extract` writes the verified bytes to a fresh staging dir afterwards.
+- Trust: `official` = key in `skyloft/trust/official.keys` (shipped, empty for now);
+  `community` = key from `trust.toml` or unsigned; needs `allow` ⊇ community (`--trust
+  community`). Local keys can never be official.
+- `RegistryClient`: `registry.json` (relative URLs allowed), newest SDK-compatible release,
+  artifacts cached by sha256, last index reused offline.
+- CLI: `module keygen|pack|verify`, `trust add|list`. Ruff: typer calls marked immutable (B008).

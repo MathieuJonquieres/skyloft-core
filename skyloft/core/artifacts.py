@@ -1,0 +1,397 @@
+"""Signed module artifacts, trust levels and the registry client (ADR-011 §1, §5).
+
+An artifact is ``<id>-<version>.tar.gz`` holding the module files plus:
+
+- ``checksums.txt``: ``<sha256>  <path>`` for every other file, sorted;
+- ``signature.ed25519``: base64 Ed25519 signature of ``checksums.txt`` (optional for
+  community modules, required for official ones).
+
+``verify_artifact`` reads the archive **in memory**: the outer sha256 (from the registry),
+the signature, every file hash, the absence of extra or unsafe members, and the manifest.
+Nothing is written anywhere until it returns, so a tampered artifact never lands in
+``modules/``. ``extract`` then unpacks the verified bytes into a staging directory.
+
+Trust levels:
+
+- ``official``: signed by a key shipped with the core (``skyloft/trust/official.keys``);
+- ``community``: signed by a key the operator added (``skyloft trust add``), or unsigned;
+  installable with ``--trust community`` and run in a container by default (P08-07);
+- ``--trust`` all: dev only; nothing is verified but the checksums.
+
+The archive is gzip, not zstd: the standard library reads it, the core adds no dependency.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import tarfile
+import tomllib
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Literal
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
+
+from skyloft import SDK_VERSION
+from skyloft.core.errors import SkyloftError
+from skyloft.core.lockfile import SKIP_DIRS, SKIP_SUFFIXES
+from skyloft.core.manifest import ModuleManifest, normalize_sdk, parse_manifest_text
+
+CHECKSUMS = "checksums.txt"
+SIGNATURE = "signature.ed25519"
+OFFICIAL_KEYS = Path(__file__).resolve().parents[1] / "trust" / "official.keys"
+Trust = Literal["official", "community"]
+MAX_ARTIFACT_BYTES = 256 * 1024**2
+
+
+class ArtifactError(SkyloftError):
+    def __init__(self, path: Path | str, message: str, hint: str | None = None) -> None:
+        lines = [f"{path}: {message}"]
+        if hint:
+            lines.append(f"  hint: {hint}")
+        super().__init__("\n".join(lines))
+
+
+# -- keys ---------------------------------------------------------------------
+
+
+def key_id(public: Ed25519PublicKey) -> str:
+    return hashlib.sha256(public.public_bytes_raw()).hexdigest()[:16]
+
+
+def encode_public(public: Ed25519PublicKey) -> str:
+    return base64.b64encode(public.public_bytes_raw()).decode()
+
+
+def decode_public(text: str) -> Ed25519PublicKey:
+    try:
+        return Ed25519PublicKey.from_public_bytes(base64.b64decode(text.strip(), validate=True))
+    except ValueError:
+        raise ArtifactError(
+            "public key", f"'{text.strip()[:20]}…' is not a base64 Ed25519 key",
+            "paste the line printed by `skyloft module keygen`",
+        ) from None  # fmt: skip
+
+
+def generate_key() -> tuple[str, str]:
+    """(private, public), both base64 of the raw 32 bytes."""
+    private = Ed25519PrivateKey.generate()
+    raw = private.private_bytes_raw()
+    return base64.b64encode(raw).decode(), encode_public(private.public_key())
+
+
+def load_private(path: Path) -> Ed25519PrivateKey:
+    try:
+        return Ed25519PrivateKey.from_private_bytes(base64.b64decode(path.read_text().strip()))
+    except (OSError, ValueError) as exc:
+        raise ArtifactError(path, f"not an Ed25519 private key ({exc})") from None
+
+
+@dataclass
+class Keyring:
+    """Who may sign what: shipped official keys plus keys the operator trusts."""
+
+    keys: dict[str, tuple[Ed25519PublicKey, Trust, str]] = field(default_factory=dict)
+
+    def add(self, public: Ed25519PublicKey, level: Trust, name: str) -> str:
+        kid = key_id(public)
+        self.keys[kid] = (public, level, name)
+        return kid
+
+    @classmethod
+    def load(cls, trust_file: Path | None, official: Path = OFFICIAL_KEYS) -> Keyring:
+        ring = cls()
+        if official.is_file():
+            for line in official.read_text(encoding="utf-8").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    name, _, key = line.partition(" ")
+                    ring.add(decode_public(key), "official", name)
+        if trust_file is not None and trust_file.is_file():
+            data = tomllib.loads(trust_file.read_text(encoding="utf-8"))
+            for name, entry in (data.get("keys") or {}).items():
+                # A locally added key is never official: that list ships with the core.
+                ring.add(decode_public(entry["public"]), "community", name)
+        return ring
+
+    def identify(self, checksums: bytes, signature: bytes) -> tuple[str, Trust, str] | None:
+        try:
+            raw = base64.b64decode(signature.strip(), validate=True)
+        except ValueError:
+            return None
+        for kid, (public, level, name) in self.keys.items():
+            try:
+                public.verify(raw, checksums)
+            except InvalidSignature:
+                continue
+            return kid, level, name
+        return None
+
+
+def add_trusted_key(trust_file: Path, name: str, public: str) -> str:
+    """Record a community key in ``trust.toml``; returns its id."""
+    key = decode_public(public)
+    data = tomllib.loads(trust_file.read_text(encoding="utf-8")) if trust_file.is_file() else {}
+    keys = dict(data.get("keys") or {})
+    keys[name] = {"public": encode_public(key)}
+    lines = ["# Keys this instance trusts for community modules (skyloft trust add)."]
+    for item in sorted(keys):
+        lines += ["", f"[keys.{json.dumps(item)}]", f"public = {json.dumps(keys[item]['public'])}"]
+    trust_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return key_id(key)
+
+
+# -- pack ---------------------------------------------------------------------
+
+
+def _files(module_dir: Path) -> list[Path]:
+    out = []
+    for path in sorted(module_dir.rglob("*")):
+        relative = path.relative_to(module_dir)
+        if path.is_dir() or any(part in SKIP_DIRS for part in relative.parts):
+            continue
+        if path.name.endswith(SKIP_SUFFIXES) or relative.as_posix() in (CHECKSUMS, SIGNATURE):
+            continue
+        out.append(path)
+    return out
+
+
+def pack(module_dir: Path, out_dir: Path, private_key: Ed25519PrivateKey | None) -> Path:
+    """Build ``<id>-<version>.tar.gz`` with checksums and, given a key, a signature."""
+    text = (module_dir / "module.toml").read_text(encoding="utf-8")
+    manifest = parse_manifest_text(text, module_dir / "module.toml")
+    files = _files(module_dir)
+    lines = [
+        f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(module_dir).as_posix()}"
+        for p in files
+    ]
+    checksums = ("\n".join(lines) + "\n").encode()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / f"{manifest.id}-{manifest.version}.tar.gz"
+
+    def add(tar: tarfile.TarFile, name: str, data: bytes) -> None:
+        info = tarfile.TarInfo(name)
+        info.size = len(data)
+        info.mode = 0o644
+        tar.addfile(info, io.BytesIO(data))
+
+    with tarfile.open(target, "w:gz") as tar:
+        for path in files:
+            add(tar, path.relative_to(module_dir).as_posix(), path.read_bytes())
+        add(tar, CHECKSUMS, checksums)
+        if private_key is not None:
+            add(tar, SIGNATURE, base64.b64encode(private_key.sign(checksums)) + b"\n")
+    return target
+
+
+# -- verify -------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class VerifiedArtifact:
+    path: Path
+    sha256: str
+    manifest: ModuleManifest
+    trust: Trust
+    signer: str | None  # key id
+    files: dict[str, bytes] = field(repr=False)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _safe_name(name: str) -> bool:
+    pure = PurePosixPath(name)
+    return not pure.is_absolute() and ".." not in pure.parts and name not in ("", ".")
+
+
+def _read_members(path: Path) -> dict[str, bytes]:
+    members: dict[str, bytes] = {}
+    total = 0
+    try:
+        with tarfile.open(path, "r:gz") as tar:
+            for member in tar.getmembers():
+                if member.isdir():
+                    continue
+                if not member.isfile() or not _safe_name(member.name):
+                    raise ArtifactError(
+                        path, f"unsafe member '{member.name}' (link, device or path escape)"
+                    )
+                total += member.size
+                if total > MAX_ARTIFACT_BYTES:
+                    raise ArtifactError(path, "unpacked size over 256 MiB")
+                handle = tar.extractfile(member)
+                members[PurePosixPath(member.name).as_posix()] = handle.read() if handle else b""
+    except (OSError, tarfile.TarError, EOFError) as exc:
+        raise ArtifactError(path, f"not a readable artifact ({exc})") from None
+    return members
+
+
+def verify_artifact(
+    path: Path,
+    keyring: Keyring,
+    *,
+    expected_sha256: str | None = None,
+    allow: frozenset[str] = frozenset({"official"}),
+) -> VerifiedArtifact:
+    """Check everything before a single byte is written. ``allow`` ⊆ {official, community}."""
+    digest = sha256_file(path)
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ArtifactError(
+            path, f"sha256 {digest[:12]}… does not match the registry's {expected_sha256[:12]}…",
+            "the download is corrupted or tampered with; do not install it",
+        )  # fmt: skip
+    members = _read_members(path)
+    if CHECKSUMS not in members:
+        raise ArtifactError(path, f"no {CHECKSUMS}", "build artifacts with `skyloft module pack`")
+    checksums = members[CHECKSUMS]
+    listed: dict[str, str] = {}
+    for line in checksums.decode("utf-8", "replace").splitlines():
+        if line.strip():
+            value, _, name = line.partition("  ")
+            listed[name] = value
+    content = {k: v for k, v in members.items() if k not in (CHECKSUMS, SIGNATURE)}
+    if set(listed) != set(content):
+        raise ArtifactError(
+            path,
+            f"files differ from {CHECKSUMS} (missing {sorted(set(listed) - set(content))}, "
+            f"extra {sorted(set(content) - set(listed))})",
+        )
+    for name, data in content.items():
+        if hashlib.sha256(data).hexdigest() != listed[name]:
+            raise ArtifactError(path, f"{name}: checksum mismatch", "the artifact was modified")
+
+    signer: str | None = None
+    trust: Trust = "community"
+    if SIGNATURE in members:
+        found = keyring.identify(checksums, members[SIGNATURE])
+        if found is None:
+            raise ArtifactError(
+                path, "signature does not match any trusted key",
+                "if you trust the author: skyloft trust add <name> <public key>",
+            )  # fmt: skip
+        signer, trust, _ = found
+    if trust not in allow:
+        raise ArtifactError(
+            path, f"trust level '{trust}' is not allowed here"
+            + ("" if signer else " (unsigned)"),
+            "community modules install with --trust community (and run in a container)",
+        )  # fmt: skip
+
+    if "module.toml" not in content:
+        raise ArtifactError(path, "no module.toml at the archive root")
+    manifest = parse_manifest_text(content["module.toml"].decode("utf-8"), path / "module.toml")
+    return VerifiedArtifact(path, digest, manifest, trust, signer, content)
+
+
+def extract(artifact: VerifiedArtifact, into: Path) -> Path:
+    """Write the verified bytes (never the archive again) into an empty staging dir."""
+    into.mkdir(parents=True, exist_ok=False)
+    for name, data in artifact.files.items():
+        target = into / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return into
+
+
+# -- registry -----------------------------------------------------------------
+
+Fetch = Callable[[str], bytes]
+
+
+def http_fetch(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=30) as response:  # registry URL set by the operator
+        return response.read()
+
+
+@dataclass(frozen=True)
+class Release:
+    module: str
+    version: str
+    url: str
+    sha256: str
+    sdk: str
+
+
+class RegistryClient:
+    """``registry.json`` → releases; artifacts cached by sha256, so a re-install is offline.
+
+    Format: ``{"modules": {"<id>": {"versions": {"<v>": {"url", "sha256", "sdk"}}}}}``.
+    A relative ``url`` is resolved against the registry URL.
+    """
+
+    def __init__(self, url: str, cache_dir: Path, fetch: Fetch = http_fetch) -> None:
+        self.url = url
+        self.cache_dir = cache_dir
+        self.fetch = fetch
+
+    def index(self) -> dict:
+        cached = self.cache_dir / "registry.json"
+        try:
+            raw = self.fetch(self.url)
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(raw)
+        except OSError:
+            if not cached.is_file():
+                raise ArtifactError(
+                    self.url, "registry unreachable and nothing cached",
+                    "check the network, or install from a local artifact file",
+                ) from None  # fmt: skip
+            raw = cached.read_bytes()  # offline: the last index seen
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ArtifactError(self.url, f"registry index is not JSON ({exc})") from None
+
+    def releases(self, module_id: str) -> list[Release]:
+        entry = (self.index().get("modules") or {}).get(module_id)
+        if not entry:
+            raise ArtifactError(self.url, f"no module '{module_id}' in the registry")
+        base = self.url.rsplit("/", 1)[0]
+        out = []
+        for version, info in (entry.get("versions") or {}).items():
+            url = info["url"] if "://" in info["url"] else f"{base}/{info['url']}"
+            out.append(Release(module_id, version, url, info["sha256"], info.get("sdk", "^1.0")))
+        return sorted(out, key=lambda r: Version(r.version))
+
+    def resolve(self, module_id: str, version: str | None = None) -> Release:
+        """The newest release whose SDK range accepts this core (or exactly ``version``)."""
+        candidates = self.releases(module_id)
+        if version is not None:
+            for release in candidates:
+                if release.version == version:
+                    return release
+            raise ArtifactError(self.url, f"{module_id}: no version {version} in the registry")
+        compatible = [
+            r for r in candidates if Version(SDK_VERSION) in SpecifierSet(normalize_sdk(r.sdk))
+        ]
+        if not compatible:
+            raise ArtifactError(
+                self.url, f"{module_id}: no release supports SDK {SDK_VERSION}",
+                "upgrade Skyloft, or pin an older module version",
+            )  # fmt: skip
+        return compatible[-1]
+
+    def download(self, release: Release) -> Path:
+        target = self.cache_dir / "artifacts" / f"{release.sha256}.tar.gz"
+        if target.is_file() and sha256_file(target) == release.sha256:
+            return target
+        target.parent.mkdir(parents=True, exist_ok=True)
+        data = self.fetch(release.url)
+        partial = target.with_suffix(".partial")
+        partial.write_bytes(data)
+        partial.replace(target)
+        return target  # verify_artifact checks the sha256 against the release

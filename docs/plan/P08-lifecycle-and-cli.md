@@ -9,10 +9,11 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: The lockfile is committed; it is the source of truth. `core/lockfile.py`: checksum refuses
   hand edits; drift = missing/unlocked/version/modified; `skyloft lock [--check]`; boot warns.
 
-### P08-02 ⬜ Signed artifacts, trust levels, registry client (deps: P08-01)
+### P08-02 ✅ Signed artifacts, trust levels, registry client (deps: P08-01)
 - **Do**: sha256 + Ed25519, `official`/`community`/`--trust`, registry fetch with cache.
 - **Verify**: a tampered artifact is rejected before any file lands in `modules/`.
-- **Notes**: One official registry, community discovery via a GitHub topic.
+- **Notes**: One official registry, community discovery via a GitHub topic. `core/artifacts.py`; tar.gz
+  (stdlib) instead of zst; official key list empty until the first release (P10).
 
 ### P08-03 ⬜ Install transaction (deps: P08-02, P04-03)
 - **Do**: verify → unpack to temp → validate → venv → migrate → atomic move → register.

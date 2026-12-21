@@ -1,0 +1,3 @@
+# Official module signing keys: "<name> <base64 Ed25519 public key>", one per line.
+# Empty until the project publishes its first signed release (P10). An artifact signed by
+# a key listed here installs as `official`; anything else is `community`.

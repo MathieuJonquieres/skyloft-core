@@ -372,15 +372,26 @@ def _format_pydantic(error: ValidationError, path: Path) -> ManifestError:
 def load_manifest(path: Path) -> tuple[ModuleManifest, list[str]]:
     """Parse and validate a ``module.toml``. Returns the manifest and warnings."""
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise ManifestError(str(path), "<file>", "module.toml not found") from exc
+    except UnicodeDecodeError as exc:
+        raise ManifestError(str(path), "<file>", "not valid UTF-8") from exc
+    return parse_manifest(text, path)
+
+
+def parse_manifest_text(text: str, path: Path) -> ModuleManifest:
+    """Validate manifest text that is not on disk yet (an artifact being verified)."""
+    return parse_manifest(text, path)[0]
+
+
+def parse_manifest(text: str, path: Path) -> tuple[ModuleManifest, list[str]]:
+    try:
+        raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ManifestError(
             str(path), "<toml>", str(exc), "check quotes and table headers"
         ) from exc
-    except UnicodeDecodeError as exc:
-        raise ManifestError(str(path), "<file>", "not valid UTF-8") from exc
 
     try:
         manifest = ModuleManifest.model_validate(raw)

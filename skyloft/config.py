@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     state_dir: Path | None = None
     web_dir: Path | None = None
     backup_dir: Path | None = None  # snapshots; never inside state/
+    registry_url: str = (
+        "https://raw.githubusercontent.com/skyloft-modules/registry/main/registry.json"
+    )
     host: str = "127.0.0.1"
     port: int = 8000
     log_level: str = "info"
@@ -46,6 +49,14 @@ class Settings(BaseSettings):
     @property
     def state_root(self) -> Path:
         return self.state_dir or self.home / "state"
+
+    @property
+    def trust_path(self) -> Path:
+        return self.home / "trust.toml"
+
+    @property
+    def cache_root(self) -> Path:
+        return self.state_root / "cache"
 
     @property
     def lock_path(self) -> Path:
