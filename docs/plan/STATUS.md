@@ -14,24 +14,23 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
 | P07 — HTTP surface | ✅ | 6/6 | P02, P06 |
-| P08 — Lifecycle, CLI and distribution | 🔄 | 1/8 | P02, P04, P07 |
+| P08 — Lifecycle, CLI and distribution | 🔄 | 2/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**46 / 77 steps done.**
+**47 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
+- P08-02 ⬜ Signed artifacts, trust levels, registry client — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P09-01 ⬜ Final public SDK exports and reference — `P09-sdk-and-conformance.md`
 
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P08-02 Signed artifacts, trust levels, registry client — waiting on P08-01
 - P08-03 Install transaction — waiting on P08-02
 - P08-04 Uninstall transaction and dependent refusal — waiting on P08-03
 - P08-05 Update and rollback — waiting on P08-04
@@ -40,3 +39,4 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P09-03 Conformance kit and fixtures — waiting on P09-02
 - P09-04 `module new` and template repository — waiting on P09-03, P08-05
 - P09-05 `module lint` — waiting on P09-04
+- P09-06 Authoring guide — waiting on P09-04, P09-05

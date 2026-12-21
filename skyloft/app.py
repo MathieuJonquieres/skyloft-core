@@ -129,6 +129,7 @@ def create_app(
         public_limiter=RateLimiter(settings.public_rate_per_minute),
         principal_limiter=principal_limiter,
         replay=ReplayCache(core_db_path(settings.state_root)),
+        lock_path=settings.lock_path,
     )
 
     @asynccontextmanager

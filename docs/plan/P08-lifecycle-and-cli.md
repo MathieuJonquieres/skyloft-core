@@ -3,10 +3,11 @@
 Goal: `skyloft make` on a clean host, `skyloft module install <name>` for anything else,
 and a deployment that is reproducible from `skyloft.lock`.
 
-### P08-01 ⬜ Lockfile read, write and drift detection (deps: P02-02)
+### P08-01 ✅ Lockfile read, write and drift detection (deps: P02-02)
 - **Do**: record id, version, artifact hash, SDK range, contracts, source.
 - **Verify**: a modified lockfile is detected before install.
-- **Notes**: The lockfile is committed; it is the source of truth.
+- **Notes**: The lockfile is committed; it is the source of truth. `core/lockfile.py`: checksum refuses
+  hand edits; drift = missing/unlocked/version/modified; `skyloft lock [--check]`; boot warns.
 
 ### P08-02 ⬜ Signed artifacts, trust levels, registry client (deps: P08-01)
 - **Do**: sha256 + Ed25519, `official`/`community`/`--trust`, registry fetch with cache.

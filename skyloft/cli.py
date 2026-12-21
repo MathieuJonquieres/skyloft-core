@@ -220,6 +220,39 @@ def gc(
         typer.echo(f"kept {kept}")
 
 
+@app.command("lock")
+def lock_command(
+    check: bool = typer.Option(
+        False, "--check", help="Only compare skyloft.lock with modules/; exit 1 on drift"
+    ),
+) -> None:
+    """Record what modules/ holds in skyloft.lock, or check that they still agree."""
+    from skyloft.config import Settings
+    from skyloft.core.lockfile import LockError, Lockfile, drift, lock_current
+
+    settings = Settings()
+    if check:
+        try:
+            lock = Lockfile.load(settings.lock_path)
+        except LockError as exc:
+            raise _fail(exc) from None
+        found = drift(lock, settings.modules_root)
+        for item in found:
+            typer.echo(f"drift: {item}", err=True)
+        if found:
+            typer.echo(
+                "  hint: reinstall the module, or `skyloft lock` to accept the change", err=True
+            )
+            raise typer.Exit(1)
+        typer.echo(f"{settings.lock_path.name}: {len(lock.modules)} module(s), no drift")
+        return
+    lock, skipped = lock_current(settings.modules_root)
+    for item in skipped:
+        typer.echo(f"skipped {item}", err=True)
+    lock.save(settings.lock_path)
+    typer.echo(f"{settings.lock_path}: {len(lock.modules)} module(s) locked")
+
+
 backup_app = typer.Typer(
     no_args_is_help=True,
     help="Snapshots of the instance state: take, list, verify. Restore with `skyloft restore`.",
