@@ -421,3 +421,17 @@ Long details live here, never in the step headings. One section per step, same i
   back. State is kept and its size printed; `--purge` removes `state/modules/<id>`, the
   module's settings rows and its secrets (rows only: no key needed, none created).
 - Unmounting happens on the next core start (restart policy: P08-05).
+
+## P08-05
+
+- `update`: newer version only, SDK range (manifest validation, caught at `verify`), contracts
+  still provided for dependents. New code staged, venv built, a **copy** of the state migrated
+  and healthchecked; then code, state and lock swap together, any failure undoes the swap.
+- The replaced code, state and lock entry go to `modules/.previous/<id>/`; `rollback` swaps them
+  back (state as it was at update time). One step of history.
+- Restart policy (`core/restart.py`): under systemd (`INVOCATION_ID`) or
+  `SKYLOFT_SUPERVISED=1` the core SIGTERMs itself after answering; otherwise it only sets
+  `restart_required` (shown in `/api/system/info`).
+- Shell path: `POST /api/system/modules/{id}/update` (`{version?, trust?}`) and `/rollback`,
+  permission `core:modules.update` granted to admin. Errors: 409 `lifecycle_failed` + hint.
+  The health gate is inside the transaction; no command execution is reachable.

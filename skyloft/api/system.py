@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
+from skyloft.core.authz import permission
 
 router = APIRouter(tags=["system"])
 
@@ -31,6 +35,7 @@ def info(request: Request) -> dict[str, object]:
         "modules_root": str(settings.modules_root),
         "state_root": str(settings.state_root),
         "dev": settings.dev,
+        "restart_required": request.app.state.skyloft.restart_required,
     }
 
 
@@ -124,3 +129,55 @@ def export_audit(
     return JSONResponse(
         rows, headers={"Content-Disposition": 'attachment; filename="skyloft-audit.json"'}
     )
+
+
+class UpdateRequest(BaseModel):
+    version: str | None = None
+    trust: Literal["official", "community"] = "official"
+
+
+def _installer(request: Request):
+    from skyloft.core.artifacts import Keyring, RegistryClient
+    from skyloft.core.install import Installer
+
+    settings = request.app.state.skyloft.settings
+    return Installer(
+        modules_root=settings.modules_root,
+        state_root=settings.state_root,
+        lock_path=settings.lock_path,
+        keyring=Keyring.load(settings.trust_path),
+        registry=RegistryClient(settings.registry_url, settings.cache_root / "registry"),
+    )
+
+
+def _lifecycle(request: Request, action, what: str) -> dict[str, object]:
+    from skyloft.core.errors import ApiError, SkyloftError
+    from skyloft.core.restart import request_restart
+
+    try:
+        report = action(_installer(request))
+    except SkyloftError as exc:
+        message, _, hint = str(exc).partition("\n  hint: ")
+        raise ApiError(409, "lifecycle_failed", message, hint=hint or None) from None
+    restart = request_restart(request.app.state.skyloft, f"{what} {report.module} {report.version}")
+    return {"module": report.module, "version": report.version, "steps": report.steps,
+            "restart": restart}  # fmt: skip
+
+
+# The health gate is inside the transaction: nothing is swapped unless the new code
+# imported and passed its healthcheck. No shell command is ever reachable from here.
+@router.post("/modules/{module_id}/update")
+@permission("core:modules.update")
+def update_module(request: Request, module_id: str, body: UpdateRequest) -> dict[str, object]:
+    allow = frozenset({"official"} if body.trust == "official" else {"official", "community"})
+    return _lifecycle(
+        request,
+        lambda inst: inst.update(module_id, version=body.version, allow=allow),
+        "updated",
+    )
+
+
+@router.post("/modules/{module_id}/rollback")
+@permission("core:modules.update")
+def rollback_module(request: Request, module_id: str) -> dict[str, object]:
+    return _lifecycle(request, lambda inst: inst.rollback(module_id), "rolled back")

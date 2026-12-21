@@ -13,6 +13,7 @@ The running core mounts the module on its next start (restart policy: P08-05).
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -37,10 +38,11 @@ from skyloft.core.artifacts import (
 )
 from skyloft.core.db import MODULE_DB, migrate_module, module_state_dir
 from skyloft.core.errors import SkyloftError
-from skyloft.core.lockfile import Lockfile, entry_for
+from skyloft.core.lockfile import LockEntry, Lockfile, entry_for
 from skyloft.core.manifest import ModuleManifest, load_manifest, normalize_sdk
 
 STAGING_PREFIX = ".staging-"
+PREVIOUS_DIR = ".previous"  # modules/.previous/<id>/{code,state,lock.json}: one rollback step
 VenvBuilder = Callable[[Path, list[str]], None]
 
 
@@ -280,6 +282,176 @@ class Installer:
         for action in cleanup:
             action()
         return report
+
+    # -- update and rollback -------------------------------------------------
+
+    def _previous_dir(self, module_id: str) -> Path:
+        return self.modules_root / PREVIOUS_DIR / module_id
+
+    def update(
+        self,
+        module_id: str,
+        *,
+        source: str | None = None,
+        version: str | None = None,
+        allow: frozenset[str] = frozenset({"official"}),
+        dry_run: bool = False,
+    ) -> InstallReport:
+        """Replace an installed module by a newer release; keep the old one for rollback.
+
+        The new code is staged, its venv built, a copy of the state migrated and the copy
+        healthchecked before anything visible changes. Then code, state and lock swap
+        together; any failure puts the three back.
+        """
+        current_dir = self.modules_root / module_id
+        if not (current_dir / "module.toml").is_file():
+            raise InstallError(
+                "update", f"module '{module_id}' is not installed",
+                f"install it: skyloft module install {module_id}",
+            )  # fmt: skip
+        current, _ = load_manifest(current_dir / "module.toml")
+        artifact, expected, provenance = self._fetch(source or module_id, version)
+        try:
+            verified = verify_artifact(
+                artifact, self.keyring, expected_sha256=expected, allow=allow
+            )
+        except SkyloftError as exc:  # artifact or manifest (e.g. an SDK range this core lacks)
+            raise InstallError("verify", str(exc)) from None
+        manifest = verified.manifest
+        if manifest.id != module_id:
+            raise InstallError("validate", f"artifact is '{manifest.id}', not '{module_id}'")
+        if Version(manifest.version) <= Version(current.version):
+            raise InstallError(
+                "validate", f"{module_id} {manifest.version} is not newer than {current.version}",
+                f"to go back, use `skyloft module rollback {module_id}`",
+            )  # fmt: skip
+        if Version(SDK_VERSION) not in SpecifierSet(normalize_sdk(manifest.module.sdk)):
+            raise InstallError(
+                "validate", f"{module_id} {manifest.version} needs SDK {manifest.module.sdk}, "
+                f"this core has {SDK_VERSION}", "upgrade Skyloft first",
+            )  # fmt: skip
+        others = {k: v for k, v in _installed(self.modules_root).items() if k != module_id}
+        lost = (set(current.provides.contracts) - set(manifest.provides.contracts)) - {
+            c for m in others.values() for c in m.provides.contracts
+        }
+        users = sorted(k for k, m in others.items() if lost & set(m.requires.contracts))
+        if users:
+            raise InstallError(
+                "validate", f"{manifest.version} drops {sorted(lost)}, still required by {users}",
+            )  # fmt: skip
+        report = InstallReport(module_id, manifest.version, verified.trust, provenance)
+        plan = ["verify", "unpack", "validate"]
+        if manifest.entry.dependencies:
+            plan.append("venv")
+        plan += ["migrate (copy)", "healthcheck", "swap", "lock"]
+        if dry_run:
+            report.steps, report.dry_run = plan, True
+            return report
+
+        state_dir = module_state_dir(self.state_root, module_id)
+        previous = self._previous_dir(module_id)
+        undo: list[Callable[[], None]] = []
+        staging = Path(
+            tempfile.mkdtemp(prefix=f"{STAGING_PREFIX}{module_id}-", dir=self.modules_root)
+        )
+        undo.append(lambda: shutil.rmtree(staging, ignore_errors=True))
+        step = "unpack"
+        try:
+            staged = extract(verified, staging / module_id)
+            report.steps += ["verify", "unpack", "validate"]
+            if manifest.entry.dependencies:
+                step = "venv"
+                self.venv_builder(staged / ".venv", list(manifest.entry.dependencies))
+                report.steps.append(step)
+
+            step = "migrate"
+            # Migrate a copy: the live state stays untouched until the swap.
+            new_state = staging / "state"
+            if state_dir.exists():
+                shutil.copytree(state_dir, new_state)
+            else:
+                new_state.mkdir()
+            migrate_module(module_id, staged, new_state / MODULE_DB)
+            report.steps.append("migrate (copy)")
+
+            step = "healthcheck"
+            _healthcheck(module_id, staged, manifest)
+            report.steps.append(step)
+
+            step = "swap"
+            lock = Lockfile.load(self.lock_path)
+            old_entry = lock.modules.get(module_id)
+            shutil.rmtree(previous, ignore_errors=True)
+            previous.mkdir(parents=True)
+            current_dir.rename(previous / "code")
+            undo.append(lambda: (previous / "code").rename(current_dir))
+            if state_dir.exists():
+                state_dir.rename(previous / "state")
+                undo.append(lambda: (previous / "state").rename(state_dir))
+            state_dir.parent.mkdir(parents=True, exist_ok=True)
+            new_state.rename(state_dir)
+            undo.append(lambda: shutil.rmtree(state_dir, ignore_errors=True))
+            staged.rename(current_dir)
+            undo.append(lambda: shutil.rmtree(current_dir, ignore_errors=True))
+            (previous / "lock.json").write_text(
+                json.dumps(old_entry.to_dict() if old_entry else None), encoding="utf-8"
+            )
+            report.steps.append(step)
+
+            step = "lock"
+            lock.set(
+                module_id,
+                entry_for(
+                    current_dir, manifest, source=provenance, artifact_sha256=verified.sha256
+                ),
+            )
+            lock.save(self.lock_path)
+            report.steps.append(step)
+        except Exception as exc:
+            for action in reversed(undo):
+                action()
+            if previous.exists() and not (previous / "code").exists():
+                shutil.rmtree(previous, ignore_errors=True)
+            if isinstance(exc, InstallError):
+                raise
+            raise InstallError(
+                step, str(exc), f"{module_id} {current.version} is still installed, unchanged"
+            ) from None
+        shutil.rmtree(staging, ignore_errors=True)
+        return report
+
+    def rollback(self, module_id: str) -> InstallReport:
+        """Put back the code, state and lock entry the last update replaced."""
+        previous = self._previous_dir(module_id)
+        current_dir = self.modules_root / module_id
+        if not (previous / "code" / "module.toml").is_file():
+            raise InstallError(
+                "rollback", f"no previous version of '{module_id}' is kept",
+                "only the version replaced by the last update can be restored",
+            )  # fmt: skip
+        old, _ = load_manifest(previous / "code" / "module.toml")
+        state_dir = module_state_dir(self.state_root, module_id)
+        raw = json.loads((previous / "lock.json").read_text(encoding="utf-8"))
+
+        lock = Lockfile.load(self.lock_path)
+        discard = self.modules_root / f".rollback-{module_id}"
+        shutil.rmtree(discard, ignore_errors=True)
+        discard.mkdir()
+        if current_dir.exists():
+            current_dir.rename(discard / "code")
+        if state_dir.exists():
+            state_dir.rename(discard / "state")
+        (previous / "code").rename(current_dir)
+        if (previous / "state").exists():
+            (previous / "state").rename(state_dir)
+        if raw is None:
+            lock.remove(module_id)
+        else:
+            lock.set(module_id, LockEntry(**raw))
+        lock.save(self.lock_path)
+        shutil.rmtree(previous, ignore_errors=True)
+        shutil.rmtree(discard, ignore_errors=True)
+        return InstallReport(module_id, old.version, "kept", "rollback", ["swap", "lock"])
 
     def _preserve_state(self, state_dir: Path) -> tuple[Callable[[], None], Callable[[], None]]:
         """(undo, cleanup) for the migrate step: the state directory exactly as it was."""
