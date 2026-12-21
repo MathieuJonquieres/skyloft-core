@@ -441,7 +441,11 @@ def _import_module_package(module_id: str, module_dir: Path) -> ModuleType:
     name = f"skyloft_mod_{module_id.replace('-', '_')}"
     cached = sys.modules.get(name)
     if cached is not None:
-        return cached
+        if list(getattr(cached, "__path__", [])) == [str(module_dir)]:
+            return cached
+        # Same id, other directory (reinstalled elsewhere): never run the stale code.
+        for key in [k for k in sys.modules if k == name or k.startswith(f"{name}.")]:
+            del sys.modules[key]
 
     package = ModuleType(name)
     package.__path__ = [str(module_dir)]

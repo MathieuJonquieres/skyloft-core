@@ -40,9 +40,14 @@ class LoadedModule:
     def tabs(self) -> list[dict[str, object]]:
         if not self.manifest:
             return []
+        entry = self.manifest.ui.entry
+        # Served by the loader from the entry's directory: /api/m/<id>/ui/<file>.
+        url = f"/api/m/{self.module_id}/ui/{entry.rsplit('/', 1)[-1]}" if entry else None
         return [
             {
                 "id": f"{self.module_id}:{tab.id}",
+                "tab": tab.id,
+                "entry": url,
                 "label": tab.label,
                 "group": tab.group,
                 "icon": tab.icon,

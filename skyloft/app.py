@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI
 from skyloft import __version__
 from skyloft.api.events import router as events_router
 from skyloft.api.health import router as health_router
+from skyloft.api.shell import router as shell_router
 from skyloft.api.system import router as system_router
 from skyloft.api.uploads import router as uploads_router
 from skyloft.config import Settings
@@ -182,6 +183,7 @@ def create_app(
     app.include_router(health_router)
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
+    app.include_router(shell_router)  # tabs for whoever asks, filtered by role
     app.include_router(uploads_router)  # per-module permission checked in the handler
     core_guard = make_guard(
         module_id="core",
