@@ -14,24 +14,23 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
 | P07 — HTTP surface | ✅ | 6/6 | P02, P06 |
-| P08 — Lifecycle, CLI and distribution | 🔄 | 4/8 | P02, P04, P07 |
+| P08 — Lifecycle, CLI and distribution | 🔄 | 5/8 | P02, P04, P07 |
 | P09 — SDK and conformance | ⬜ | 0/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**49 / 77 steps done.**
+**50 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P08-04 ⬜ Uninstall transaction and dependent refusal — `P08-lifecycle-and-cli.md`
+- P08-05 ⬜ Update and rollback — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P09-01 ⬜ Final public SDK exports and reference — `P09-sdk-and-conformance.md`
 
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P08-05 Update and rollback — waiting on P08-04
 - P08-06 `init`, `make`, `doctor` — waiting on P08-05
 - P09-02 Contract protocols, DTOs and error models — waiting on P09-01
 - P09-03 Conformance kit and fixtures — waiting on P09-02
@@ -40,3 +39,4 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P09-06 Authoring guide — waiting on P09-04, P09-05
 - P10-01 Upgrade and downgrade proof — waiting on P08-05, P09-03
 - P10-02 Security pass and threat model — waiting on P09-02
+- P10-03 Compatibility policy enforced by tests — waiting on P10-01

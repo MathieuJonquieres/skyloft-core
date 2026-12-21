@@ -411,3 +411,13 @@ Long details live here, never in the step headings. One section per step, same i
 - New manifest field `entry.dependencies` (PEP 508). The loader appends the module venv's
   site-packages to `sys.path` (never prepends: a module cannot shadow core libraries).
 - Loader ignores dot directories in `modules/`. `--dry-run` prints the plan after verifying.
+
+## P08-04
+
+- `skyloft module uninstall <id> [--purge]`. Refused when an installed module requires a
+  contract no other installed module provides; the hint is the exact command chain
+  (`skyloft module uninstall power && skyloft module uninstall devices`).
+- Code is renamed aside, the lock updated, then the code deleted; a lock failure renames it
+  back. State is kept and its size printed; `--purge` removes `state/modules/<id>`, the
+  module's settings rows and its secrets (rows only: no key needed, none created).
+- Unmounting happens on the next core start (restart policy: P08-05).
