@@ -15,10 +15,11 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: One official registry, community discovery via a GitHub topic. `core/artifacts.py`; tar.gz
   (stdlib) instead of zst; official key list empty until the first release (P10).
 
-### P08-03 ⬜ Install transaction (deps: P08-02, P04-03)
+### P08-03 ✅ Install transaction (deps: P08-02, P04-03)
 - **Do**: verify → unpack to temp → validate → venv → migrate → atomic move → register.
 - **Verify**: a failure at each step leaves no partial module and no lockfile entry.
-- **Notes**: One venv and one DB per module.
+- **Notes**: One venv and one DB per module. `core/install.py` + `skyloft module install`; undo stack per
+  step; `entry.dependencies` → `modules/<id>/.venv` (appended to `sys.path`).
 
 ### P08-04 ⬜ Uninstall transaction and dependent refusal (deps: P08-03)
 - **Do**: refuse if another module requires a provided contract; keep state; `--purge`.

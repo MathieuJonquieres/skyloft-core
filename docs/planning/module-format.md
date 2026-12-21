@@ -49,6 +49,7 @@ homepage    = "https://example.org/devices"
 [entry]
 runtime   = "python"                     # python | container
 backend   = "backend.main:register"      # python only: the callable register(ctx)
+dependencies = ["asyncssh>=2.14"]        # PEP 508, installed into modules/<id>/.venv
 health    = "backend.main:health"        # optional: called before mounting
 provider  = "backend.main:provider"      # required when provides.contracts is not empty
 compose   = "compose.yml"                # container only
@@ -99,6 +100,7 @@ health = "/api/tags"
 | `module.sdk` | yes | SDK version range. Caret ranges (`^1.0`) are accepted and translated to PEP 440 |
 | `entry.runtime` | yes | `python` (in-process) or `container` |
 | `entry.backend` | if python | reference to the callable `register(ctx)`, e.g. `backend.main:register` |
+| `entry.dependencies` | no | PEP 508 requirements installed into the module's own venv at install time |
 | `entry.health` | no | reference to a no-argument callable; raising marks the module `failed` |
 | `entry.provider` | if `provides` | reference to the object implementing the contracts |
 | `entry.compose` | if container | compose fragment, merged into the generated file |
