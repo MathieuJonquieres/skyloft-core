@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     modules_dir: Path | None = None
     state_dir: Path | None = None
     web_dir: Path | None = None
+    backup_dir: Path | None = None  # snapshots; never inside state/
     host: str = "127.0.0.1"
     port: int = 8000
     log_level: str = "info"
@@ -45,6 +46,10 @@ class Settings(BaseSettings):
     @property
     def state_root(self) -> Path:
         return self.state_dir or self.home / "state"
+
+    @property
+    def backup_root(self) -> Path:
+        return self.backup_dir or self.home / "backups"
 
     @property
     def web_root(self) -> Path:

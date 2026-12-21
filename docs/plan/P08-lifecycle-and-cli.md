@@ -41,7 +41,8 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: May need nested virtualization; with VBS active on the host this can fail — see
   the fallbacks in [environments.md](../planning/environments.md).
 
-### P08-08 ⬜ Backup CLI (deps: P04-04)
+### P08-08 ✅ Backup CLI (deps: P04-04)
 - **Do**: `backup now/list/verify`, `restore <snapshot>`.
 - **Verify**: `verify` restores the latest snapshot and compares hashes.
-- **Notes**: Restore is a product feature, not a runbook.
+- **Notes**: Restore is a product feature, not a runbook. `backup now [--keep] [--include-key]`, `list`,
+  `verify [id]` (restore drill); `restore` refuses while the core answers on its port.

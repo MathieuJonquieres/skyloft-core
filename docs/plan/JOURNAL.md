@@ -366,3 +366,11 @@ Long details live here, never in the step headings. One section per step, same i
 - A new build installs and waits; `pwa.js` shows `[data-update]`, the click posts `activate`
   (skipWaiting) and the page reloads on `controllerchange`. Never automatic.
 - Verified with Chromium's CDP installability check instead of Lighthouse (not installed).
+
+## P08-08
+
+- `skyloft backup now|list|verify` and `skyloft restore <id|file|path> [--yes]` over the P04-04
+  engine. Snapshots go to `SKYLOFT_BACKUP_DIR` (default `<home>/backups`).
+- `verify` runs the restore drill (scratch restore + hash compare) and records it, which clears
+  the 30-day reminder. `restore` refuses while something answers on the core's host:port and
+  keeps the previous state as `state.pre-restore-<time>`; the current key is carried over.
