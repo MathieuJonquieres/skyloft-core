@@ -27,6 +27,7 @@ from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard, make_public_guard
 from skyloft.core.jobs import JobQueue
+from skyloft.core.lockfile import LockError, Lockfile, module_drift
 from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
@@ -62,6 +63,7 @@ class ModuleLoader:
         public_limiter: RateLimiter | None = None,
         principal_limiter: RateLimiter | None = None,
         replay: ReplayCache | None = None,
+        lock_path: Path | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -80,6 +82,7 @@ class ModuleLoader:
         self.public_limiter = public_limiter or RateLimiter(30)
         self.principal_limiter = principal_limiter
         self.replay = replay
+        self.lock_path = lock_path
 
     # -- discovery -------------------------------------------------------
 
@@ -92,8 +95,19 @@ class ModuleLoader:
             if path.is_dir() and (path / "module.toml").is_file()
         )
 
+    def _lock(self) -> Lockfile | None:
+        """The lock to check against, or None (no lock yet: a dev tree, nothing to compare)."""
+        if self.lock_path is None or not self.lock_path.exists():
+            return None
+        try:
+            return Lockfile.load(self.lock_path)
+        except LockError as exc:
+            log.error("lockfile refused, modules are not checked against it:\n%s", exc)
+            return None
+
     def load_all(self, app: FastAPI) -> ModuleRegistry:
         pending: list[tuple[Path, ModuleManifest, list[str]]] = []
+        lock = self._lock()
 
         for path in self.discover():
             module = path.name
@@ -126,6 +140,12 @@ class ModuleLoader:
                 )
                 continue
 
+            if lock is not None:
+                # Boot keeps serving a drifted module, loudly: `skyloft lock --check` gates CI.
+                warnings = [
+                    *warnings,
+                    *(str(d) for d in module_drift(module, path, lock.modules.get(module))),
+                ]
             pending.append((path, manifest, warnings))
 
         # Providers must register before consumers: load in rounds, then let the rest fail

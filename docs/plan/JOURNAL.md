@@ -374,3 +374,14 @@ Long details live here, never in the step headings. One section per step, same i
 - `verify` runs the restore drill (scratch restore + hash compare) and records it, which clears
   the 30-day reminder. `restore` refuses while something answers on the core's host:port and
   keeps the previous state as `state.pre-restore-<time>`; the current key is carried over.
+
+## P08-01
+
+- `skyloft.lock` (TOML, `<home>/skyloft.lock`): `format`, `checksum`, then `[modules.<id>]` with
+  `version`, `source`, `tree` (sha256 over files, `.venv`/caches excluded), `sdk`, `provides`,
+  `requires`, and `sha256` of the artifact once P08-02 installs from one. No `enabled`.
+- The `checksum` covers every entry: any hand edit is refused with a hint (revert, or re-lock).
+- Drift: `missing`, `unlocked`, `version`, `modified`, `invalid`. Boot adds drift as module
+  warnings and keeps serving; `skyloft lock --check` exits 1 (CI/`make` gate).
+- Written atomically (`.partial` + replace). TOML is emitted by hand (strings and string lists
+  only), so no new dependency.

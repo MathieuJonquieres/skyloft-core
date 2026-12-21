@@ -48,6 +48,10 @@ class Settings(BaseSettings):
         return self.state_dir or self.home / "state"
 
     @property
+    def lock_path(self) -> Path:
+        return self.home / "skyloft.lock"
+
+    @property
     def backup_root(self) -> Path:
         return self.backup_dir or self.home / "backups"
 
