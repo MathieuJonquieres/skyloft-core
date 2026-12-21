@@ -7,8 +7,10 @@
 // the core's envelope ({code, message, hint, request_id}).
 import { useCallback, useEffect, useState } from 'react';
 
+// Version of the SDK contract, same as skyloft.sdk.SDK_VERSION.
 export const SDK_VERSION = '1.0.0';
 
+// A failed request: status, code, message, hint and requestId from the core's envelope.
 export class ApiError extends Error {
   constructor(status, body) {
     super(body?.message ?? `HTTP ${status}`);
@@ -77,6 +79,7 @@ function useLoad(key, load) {
   return state;
 }
 
+// { principal, error, loading }: who is using the page.
 export function usePrincipal() {
   const { data, error, loading } = useLoad('me', () => api.get('/api/shell/me'));
   return { principal: data ?? null, error, loading };
@@ -91,6 +94,7 @@ export function usePermission(name) {
   return data === undefined ? null : Boolean(data[name]);
 }
 
+// { values, error, loading, save }: this module's settings (secrets left out); save is operator-only.
 export function useSettings(module) {
   const key = `settings:${module}`;
   const { data, error, loading } = useLoad(key, () =>

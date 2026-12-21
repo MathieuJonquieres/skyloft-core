@@ -435,3 +435,16 @@ Long details live here, never in the step headings. One section per step, same i
 - Shell path: `POST /api/system/modules/{id}/update` (`{version?, trust?}`) and `/rollback`,
   permission `core:modules.update` granted to admin. Errors: 409 `lifecycle_failed` + hint.
   The health gate is inside the transaction; no command execution is reachable.
+
+## P09-01
+
+- `skyloft.sdk` now also exports what a module receives: `JobRun`, `JobError`, `ModuleStorage`,
+  `ModuleUploads`, `ModuleWebhooks`, `Upload`, `UploadError`, `Usage`, `QuotaExceeded`,
+  `BlobDeleter`, `SDK_VERSION`. A test walks the type hints of every public member of those
+  classes and fails if a `skyloft.*` type is reachable but not exported.
+- `DEPRECATED` + module `__getattr__`: old names keep working with a `DeprecationWarning`;
+  any other unknown name raises with a pointer to the reference. Empty at 1.0.
+- `scripts/sdk_reference.py` writes `docs/reference/sdk.md` (Python signatures + first doc
+  paragraph, JS exports + their comment); `--check` runs in the tests.
+- Both surfaces are frozen as explicit sets in `tests/test_sdk_surface.py`; `modules/` may only
+  import `skyloft.sdk`.

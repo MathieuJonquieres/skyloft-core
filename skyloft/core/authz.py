@@ -21,6 +21,8 @@ PERMISSION_ATTR = "__skyloft_permission__"
 
 
 class Role(StrEnum):
+    """Principal roles, lowest to highest: guest, member, admin, owner."""
+
     GUEST = "guest"
     MEMBER = "member"
     ADMIN = "admin"
