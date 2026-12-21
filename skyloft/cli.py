@@ -6,6 +6,8 @@ arrive with M3; the command names are already reserved here.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 
 from skyloft import __version__
@@ -216,6 +218,171 @@ def gc(
     typer.echo(f"{verb} {report.jobs_deleted} finished job(s) older than {jobs_days} days")
     for kept in report.blobs_kept:
         typer.echo(f"kept {kept}")
+
+
+backup_app = typer.Typer(
+    no_args_is_help=True,
+    help="Snapshots of the instance state: take, list, verify. Restore with `skyloft restore`.",
+)
+app.add_typer(backup_app, name="backup")
+
+
+def _fail(exc: Exception, code: int = 1) -> typer.Exit:
+    typer.echo(str(exc), err=True)
+    return typer.Exit(code)
+
+
+def _core_running(settings) -> bool:
+    import socket
+
+    try:
+        with socket.create_connection((settings.host, settings.port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def _snapshot_path(settings, name: str | None) -> Path:
+    from skyloft.core.backup import BackupError, list_snapshots
+
+    if name is None:
+        snapshots = list_snapshots(settings.backup_root)
+        if not snapshots:
+            raise _fail(
+                BackupError(
+                    str(settings.backup_root), "no snapshot yet", "run `skyloft backup now` first"
+                )
+            )
+        return snapshots[-1]
+    candidate = Path(name)
+    if not candidate.exists():
+        for option in (
+            settings.backup_root / name,
+            settings.backup_root / f"skyloft-{name}.tar.gz",
+        ):
+            if option.exists():
+                return option
+        raise _fail(
+            BackupError(name, "no such snapshot", "list them with `skyloft backup list`"), 2
+        )
+    return candidate
+
+
+@backup_app.command("now")
+def backup_now(
+    include_key: bool = typer.Option(
+        False, "--include-key", help="Also archive the master key (only to an encrypted target)"
+    ),
+    keep: int | None = typer.Option(None, "--keep", help="Then keep only the N newest snapshots"),
+) -> None:
+    """Take a consistent snapshot of state/ (safe while the core runs)."""
+    from skyloft.config import Settings
+    from skyloft.core.backup import BackupError, prune, snapshot
+
+    settings = Settings()
+    try:
+        snap = snapshot(settings.state_root, settings.backup_root, include_key=include_key)
+        pruned = prune(settings.backup_root, keep) if keep is not None else []
+    except BackupError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"snapshot {snap.id}: {snap.files} file(s) → {snap.path}")
+    if not snap.key_included:
+        typer.echo("  note: the master key is not in the archive; keep state/secrets.key apart")
+    for path in pruned:
+        typer.echo(f"pruned {path.name}")
+
+
+@backup_app.command("list")
+def backup_list(
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
+) -> None:
+    """List snapshots, oldest first."""
+    import json
+
+    from skyloft.config import Settings
+    from skyloft.core.backup import BackupError, list_snapshots, read_manifest
+
+    settings = Settings()
+    rows = []
+    for path in list_snapshots(settings.backup_root):
+        try:
+            manifest = read_manifest(path)
+            rows.append(
+                {
+                    "id": manifest["id"],
+                    "created_at": manifest["created_at"],
+                    "core_version": manifest["core_version"],
+                    "files": len(manifest["files"]),
+                    "key_included": manifest["key_included"],
+                    "bytes": path.stat().st_size,
+                    "path": str(path),
+                }
+            )
+        except BackupError as exc:
+            rows.append({"id": path.name, "error": str(exc), "path": str(path)})
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        typer.echo(f"no snapshots in {settings.backup_root}")
+        return
+    for row in rows:
+        if "error" in row:
+            typer.echo(f"{row['id']:<28} unreadable")
+            continue
+        key = " +key" if row["key_included"] else ""
+        typer.echo(
+            f"{row['id']:<28} {row['created_at']:<26} {row['files']:>5} files "
+            f"{row['bytes']:>12} B  core {row['core_version']}{key}"
+        )
+
+
+@backup_app.command("verify")
+def backup_verify(
+    snapshot_name: str | None = typer.Argument(None, metavar="[SNAPSHOT]", help="Default: latest"),
+) -> None:
+    """Restore a snapshot into a scratch directory and compare every hash."""
+    from skyloft.config import Settings
+    from skyloft.core.backup import BackupError, restore_test
+
+    settings = Settings()
+    archive = _snapshot_path(settings, snapshot_name)
+    try:
+        manifest = restore_test(archive, settings.state_root, modules_root=settings.modules_root)
+    except BackupError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"snapshot {manifest['id']}: {len(manifest['files'])} file(s) restored and match")
+
+
+@app.command()
+def restore(
+    snapshot_name: str = typer.Argument(..., metavar="SNAPSHOT", help="Id, file name or path"),
+    yes: bool = typer.Option(False, "--yes", help="Do not ask for confirmation"),
+) -> None:
+    """Replace state/ with a snapshot. The core must be stopped; the old state is kept."""
+    from skyloft.config import Settings
+    from skyloft.core.backup import BackupError
+    from skyloft.core.backup import restore as restore_state
+
+    settings = Settings()
+    archive = _snapshot_path(settings, snapshot_name)
+    if _core_running(settings):
+        raise _fail(
+            BackupError(
+                f"{settings.host}:{settings.port}",
+                "the core is running; restoring would swap open databases",
+                "stop it (systemctl stop skyloft) and run the restore again",
+            )
+        )
+    if not yes and not typer.confirm(f"Replace {settings.state_root} with {archive.name}?"):
+        raise typer.Exit(1)
+    try:
+        previous = restore_state(archive, settings.state_root, modules_root=settings.modules_root)
+    except BackupError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"restored {archive.name} into {settings.state_root}")
+    if previous is not None:
+        typer.echo(f"  previous state kept in {previous}")
 
 
 @app.command()
