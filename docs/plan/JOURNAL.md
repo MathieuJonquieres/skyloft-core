@@ -349,3 +349,10 @@ Long details live here, never in the step headings. One section per step, same i
 - `/api/shell/me`, `/api/shell/permissions?name=…`, `/api/shell/settings/{module}` (secret-format
   fields never returned). Open to any principal; routes keep their own checks.
 - Browser waits use `expect` locators: the shell CSP forbids eval, which `wait_for_function` needs.
+
+## P03-06
+
+- `modules/hello/ui/dist/index.js`: plain ESM (no JSX, no build), React + SDK external. Greeting via
+  `api.module('hello')`, principal line, echo form disabled unless `hello:write`.
+- Playwright: phone viewport (390×844, touch), tab within the screen and ≥ 44 px tall, member
+  echoes, guest sees the form disabled.
