@@ -17,6 +17,7 @@ from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from skyloft import MODULE_API, SDK_VERSION
+from skyloft.contracts import CONTRACTS, default_range, default_version, parse_ref
 from skyloft.core.errors import ManifestError
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
@@ -51,13 +52,7 @@ def normalize_sdk(value: str) -> str:
     return f">={lower},<{upper}"
 
 
-KNOWN_CONTRACTS = frozenset(
-    {
-        "devices.inventory",
-        "services.registry",
-        "auth.provider",
-    }
-)
+KNOWN_CONTRACTS = frozenset(CONTRACTS)
 
 SHARED_REQUIRED = ("react", "react-dom", "@skyloft/sdk")
 
@@ -136,13 +131,41 @@ class EntryInfo(_Strict):
         return value
 
 
+def _split_refs(raw: Any, default: Any) -> Any:
+    """``["devices.inventory@^1.0"]`` → names in ``contracts``, versions in ``versions``."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("contracts"), list):
+        return raw
+    names, versions = [], {}
+    for ref in raw["contracts"]:
+        if not isinstance(ref, str):
+            return raw  # let field validation report the type
+        name, version = parse_ref(ref)
+        names.append(name)
+        versions[name] = version or default(name)
+    return {**raw, "contracts": names, "versions": versions}
+
+
 class Provides(_Strict):
     contracts: list[str] = Field(default_factory=list)
+    # contract → version implemented; from "name@1.0", else the contract's current version.
+    versions: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _refs(cls, raw: Any) -> Any:
+        return _split_refs(raw, default_version)
 
 
 class Requires(_Strict):
     contracts: list[str] = Field(default_factory=list)
     skyloft: str | None = None
+    # contract → accepted range; from "name@^1.0", else ^<current major>.0.
+    versions: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _refs(cls, raw: Any) -> Any:
+        return _split_refs(raw, default_range)
 
 
 class Permissions(_Strict):

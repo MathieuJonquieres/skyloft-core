@@ -28,6 +28,7 @@ from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 from skyloft import SDK_VERSION
+from skyloft.contracts.base import ContractVersionMismatch, satisfies
 from skyloft.core.artifacts import (
     ArtifactError,
     Keyring,
@@ -159,15 +160,12 @@ class Installer:
         except (ArtifactError, OSError) as exc:
             raise InstallError("resolve", str(exc)) from None
 
-    def _installed_provides(self) -> set[str]:
-        provided: set[str] = set()
-        if self.modules_root.is_dir():
-            for path in self.modules_root.iterdir():
-                if (path / "module.toml").is_file() and not path.name.startswith("."):
-                    try:
-                        provided |= set(load_manifest(path / "module.toml")[0].provides.contracts)
-                    except SkyloftError:
-                        continue
+    def _installed_provides(self) -> dict[str, tuple[str, str]]:
+        """contract → (provider module, version) over what is installed."""
+        provided: dict[str, tuple[str, str]] = {}
+        for module_id, manifest in _installed(self.modules_root).items():
+            for name in manifest.provides.contracts:
+                provided[name] = (module_id, manifest.provides.versions.get(name, "1.0"))
         return provided
 
     def _check(self, verified: VerifiedArtifact) -> None:
@@ -183,12 +181,21 @@ class Installer:
                 f"{manifest.id} needs SDK {manifest.module.sdk}, this core has {SDK_VERSION}",
                 "install an older module version, or upgrade Skyloft",
             )
-        missing = sorted(set(manifest.requires.contracts) - self._installed_provides())
+        provided = self._installed_provides()
+        missing = sorted(set(manifest.requires.contracts) - set(provided))
         if missing:
             raise InstallError(
                 "validate", f"{manifest.id} requires {missing}, which nothing installed provides",
                 "install a module providing it first (skyloft module install <provider>)",
             )  # fmt: skip
+        for name in manifest.requires.contracts:
+            wanted = manifest.requires.versions.get(name)
+            source, version = provided[name]
+            if wanted and not satisfies(version, wanted):
+                raise InstallError(
+                    "validate",
+                    str(ContractVersionMismatch(name, wanted, version, source, manifest.id)),
+                )
 
     # -- transaction ---------------------------------------------------------
 

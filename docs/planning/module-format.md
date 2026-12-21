@@ -55,7 +55,7 @@ provider  = "backend.main:provider"      # required when provides.contracts is n
 compose   = "compose.yml"                # container only
 
 [provides]
-contracts = ["devices.inventory"]        # implemented contracts
+contracts = ["devices.inventory@1.0"]    # implemented contracts (version optional)
 
 [requires]
 contracts = ["services.registry"]        # consumed contracts
@@ -105,7 +105,7 @@ health = "/api/tags"
 | `entry.provider` | if `provides` | reference to the object implementing the contracts |
 | `entry.compose` | if container | compose fragment, merged into the generated file |
 | `provides.contracts` | no | contracts implemented |
-| `requires.contracts` | no | contracts consumed; providers are installed first |
+| `requires.contracts` | no | contracts consumed, `name` or `name@^1.0` (accepted range; default `^<current major>.0`); providers are installed first |
 | `requires.skyloft` | no | minimum core version |
 | `permissions.*` | yes | declared capabilities; shown by `info`/`audit` |
 | `access` | no | role floor per permission; undeclared routes are operator-only |

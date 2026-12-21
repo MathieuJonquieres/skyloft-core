@@ -10,6 +10,7 @@ JavaScript: the exports of ``@skyloft/sdk`` with the comment line above each.
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 import re
 import sys
@@ -96,6 +97,41 @@ def python_section() -> list[str]:
     return lines
 
 
+def contracts_section() -> list[str]:
+    from skyloft.contracts import CONTRACTS
+
+    lines = [
+        "## Contracts: `skyloft.sdk.contracts`",
+        "",
+        'Declare `"name@1.0"` in `[provides]` and `"name@^1.0"` in `[requires]`; a plain name',
+        "means the current version. Methods taking a `caller` get the `Caller` the core derived.",
+        "",
+    ]
+    for name in sorted(CONTRACTS):
+        spec = CONTRACTS[name]
+        module = inspect.getmodule(spec.protocol)
+        lines.append(
+            f"### `{name}` {spec.version} — {spec.summary} (provided by {spec.provided_by})"
+        )
+        lines.append("")
+        lines.append(f"`{module.__name__.removeprefix('skyloft.')}.{spec.protocol.__name__}`:")
+        for member, func in sorted(vars(spec.protocol).items()):
+            if not member.startswith("_") and inspect.isfunction(func):
+                lines.append(f"- `{member}{_signature(func)}`")
+        dtos = [
+            obj.__name__
+            for obj in vars(module).values()
+            if dataclasses.is_dataclass(obj) and obj.__module__ == module.__name__
+        ]
+        if dtos:
+            lines.append(f"- DTOs: {', '.join(f'`{d}`' for d in sorted(dtos))}")
+        codes = re.search(r"[Ee]rror codes: (.+?)(?:\.\n|\.$)", inspect.getdoc(module) or "", re.S)
+        if codes:
+            lines.append(f"- Error codes: {' '.join(codes[1].split())}")
+        lines.append("")
+    return lines
+
+
 JS_EXPORT = re.compile(r"^export (?:async )?(?:function|const|class) (\w+)", re.M)
 
 
@@ -135,6 +171,7 @@ def render() -> str:
         "",
         *python_section(),
         "",
+        *contracts_section(),
         *javascript_section(),
     ]
     return "\n".join(lines) + "\n"

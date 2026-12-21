@@ -228,7 +228,12 @@ class ModuleContext:
         return ModuleStorage(self.module_id, self.store)
 
     def contract(self, name: str) -> object:
-        return self.contracts.resolve(name, required_by=self.module_id)
+        """The provider of a contract declared in ``[requires]``, in the accepted range."""
+        return self.contracts.resolve(
+            name,
+            required_by=self.module_id,
+            wanted=self.manifest.requires.versions.get(name),
+        )
 
     def secret(self, name: str) -> str:
         """Read one of this module's secrets.

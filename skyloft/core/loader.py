@@ -209,7 +209,10 @@ class ModuleLoader:
 
         try:
             for contract in manifest.requires.contracts:
-                self.contracts.resolve(contract, required_by=module_id)
+                # Present *and* in the accepted version range, or the module fails here.
+                self.contracts.check(
+                    contract, manifest.requires.versions.get(contract), required_by=module_id
+                )
 
             target = self._import_target(module_id, path, manifest.entry.backend)
             self._run_health(module_id, path, manifest)
@@ -261,6 +264,7 @@ class ModuleLoader:
                     contract,
                     self._provider_object(module_id, path, manifest),
                     source=module_id,
+                    version=manifest.provides.versions.get(contract),
                 )
 
             if self.scheduler is not None:
