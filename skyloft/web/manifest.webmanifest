@@ -1,0 +1,16 @@
+{
+  "name": "Skyloft",
+  "short_name": "Skyloft",
+  "description": "Your self-hosted home server.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101828",
+  "theme_color": "#101828",
+  "icons": [
+    { "src": "/assets/icon.8aa2fedc.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/assets/icon-192.b2a78cbf.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icon-512.2138d667.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

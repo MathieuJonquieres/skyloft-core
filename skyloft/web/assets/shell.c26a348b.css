@@ -130,3 +130,33 @@ p {
   min-height: 2.75rem;
   margin-inline-end: 0.5rem;
 }
+
+[data-tabs] {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+[data-offline],
+[data-update] {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0.5rem;
+  text-align: center;
+  background: #b45309;
+  color: #fff;
+}
+
+[data-update] {
+  background: #1d4ed8;
+}
+
+[data-offline][hidden],
+[data-update][hidden] {
+  display: none;
+}
+
+[data-update] button {
+  font: inherit;
+  min-height: 2.75rem;
+  margin-inline-start: 0.5rem;
+}

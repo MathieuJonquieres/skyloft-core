@@ -26,11 +26,12 @@ React instance and no rebuild when a module is added.
 - **Notes**: Modules never import shell internals. `skyloft-sdk.js` + `/api/shell/{me,permissions,settings}`;
   Playwright fixture covers it; `hello` adopts it in P03-06.
 
-### P03-05 ⬜ PWA manifest, offline banner, mobile layout (deps: P03-01)
+### P03-05 ✅ PWA manifest, offline banner, mobile layout (deps: P03-01)
 - **Do**: installable shell, service worker caching the shell only, safe areas; a new
   shell build is detected and the user is offered a reload, never swapped silently.
 - **Verify**: Lighthouse installability; offline shows a banner, not stale data.
-- **Notes**: HTTPS required; `doctor` reports degraded features in P08.
+- **Notes**: HTTPS required; `doctor` reports degraded features in P08. Lighthouse replaced by CDP
+  `Page.getInstallabilityErrors` (empty) in `test_pwa.py`; offline and update flows tested.
 
 ### P03-06 ✅ Render the `hello` tab and test it (deps: P03-03, P03-04)
 - **Do**: ship `modules/hello/ui/dist/index.js`, add a browser test.
