@@ -356,3 +356,13 @@ Long details live here, never in the step headings. One section per step, same i
   `api.module('hello')`, principal line, echo form disabled unless `hello:write`.
 - Playwright: phone viewport (390×844, touch), tab within the screen and ≥ 44 px tall, member
   echoes, guest sees the form disabled.
+
+## P03-05
+
+- `manifest.webmanifest` (standalone, SVG + 192/512 PNG icons from `scripts/make_icons.py`, pure
+  stdlib rasteriser) and `/sw.js` generated per build: `BUILD` = hash of the rendered index and
+  asset names, precache = `/` + every asset. `/api/*` is never intercepted.
+- Navigation is network-first, cached shell offline; the shell shows `[data-offline]`.
+- A new build installs and waits; `pwa.js` shows `[data-update]`, the click posts `activate`
+  (skipWaiting) and the page reloads on `controllerchange`. Never automatic.
+- Verified with Chromium's CDP installability check instead of Lighthouse (not installed).

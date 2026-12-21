@@ -9,7 +9,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 |---|---|---|---|
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
-| P03 — Web shell | 🔄 | 5/6 | P02 |
+| P03 — Web shell | ✅ | 6/6 | P02 |
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
@@ -19,12 +19,11 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**44 / 77 steps done.**
+**45 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
 - P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P08-08 ⬜ Backup CLI — `P08-lifecycle-and-cli.md`

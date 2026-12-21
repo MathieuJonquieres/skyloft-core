@@ -29,6 +29,8 @@ def digest(path: Path) -> str:
 def texts() -> list[Path]:
     return [
         WEB / "index.html",
+        WEB / "manifest.webmanifest",
+        WEB / "sw.js",
         *(p for p in ASSETS.iterdir() if p.suffix in {".js", ".css", ".html", ".webmanifest"}),
     ]
 

@@ -1,3 +1,4 @@
+import { probeOnline, startPwa } from './pwa.d64b2f5e.js';
 import { loadTabs, mountTab, renderNav } from './tabs.7e7364f1.js';
 
 const app = document.querySelector('#app');
@@ -14,6 +15,7 @@ async function probe() {
     status.textContent = `Core ${version} is running.`;
   } catch {
     status.textContent = 'Core unreachable — is the server running?';
+    probeOnline();
   }
 }
 
@@ -63,5 +65,6 @@ async function route() {
 }
 
 probe();
+window.skyloftPwa = startPwa().catch((error) => console.warn('service worker', error));
 refreshTabs().then(route);
 addEventListener('hashchange', route);

@@ -59,6 +59,26 @@ def mount_shell(app: FastAPI, directory: Path = SHELL_DIR) -> None:
     def shell_asset(path: str) -> Response:
         return serve_asset(assets, path)
 
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def shell_manifest() -> Response:
+        target = directory / "manifest.webmanifest"
+        if not target.is_file():
+            return _not_found()
+        return FileResponse(
+            target, media_type="application/manifest+json", headers={"Cache-Control": _REVALIDATE}
+        )
+
+    @app.get("/sw.js", include_in_schema=False)
+    def shell_worker() -> Response:
+        template = directory / "sw.js"
+        if not template.is_file():
+            return _not_found()
+        return Response(
+            service_worker(template, index, assets),
+            media_type="text/javascript",
+            headers={"Cache-Control": _REVALIDATE},
+        )
+
     @app.get("/{path:path}", include_in_schema=False)
     def shell_fallback(path: str) -> Response:
         if path == "api" or path.startswith("api/"):
@@ -94,7 +114,29 @@ def import_map(assets: Path) -> dict[str, dict[str, str]]:
     return {"imports": {spec: found[stem] for spec, stem in IMPORT_MAP.items() if stem in found}}
 
 
+def service_worker(template: Path, index: Path, assets: Path) -> str:
+    """The worker, stamped with the build: any shell change makes a new, waiting worker."""
+    html, _ = _render_index(index, assets)
+    names = sorted(p.name for p in assets.iterdir() if p.is_file()) if assets.is_dir() else []
+    build = hashlib.sha256("\n".join([html, *names]).encode()).hexdigest()[:12]
+    precache = ["/", *(f"/{ASSETS_DIRNAME}/{name}" for name in names)]
+    return (
+        template.read_text(encoding="utf-8")
+        .replace("__BUILD__", build)
+        .replace("__PRECACHE__", json.dumps(precache))
+    )
+
+
 def _index(path: Path, assets: Path) -> Response:
+    html, csp = _render_index(path, assets)
+    return Response(
+        html,
+        media_type="text/html",
+        headers={"Cache-Control": _REVALIDATE, "Content-Security-Policy": csp},
+    )
+
+
+def _render_index(path: Path, assets: Path) -> tuple[str, str]:
     html = path.read_text(encoding="utf-8")
     csp = SHELL_CSP
     if IMPORT_MAP_MARKER in html:
@@ -103,11 +145,7 @@ def _index(path: Path, assets: Path) -> Response:
         # An inline script: allowed by its hash, never by 'unsafe-inline'.
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         csp = csp.replace("script-src 'self'", f"script-src 'self' 'sha256-{digest}'")
-    return Response(
-        html,
-        media_type="text/html",
-        headers={"Cache-Control": _REVALIDATE, "Content-Security-Policy": csp},
-    )
+    return html, csp
 
 
 def _not_found() -> Response:
