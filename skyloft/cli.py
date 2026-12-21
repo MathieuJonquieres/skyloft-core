@@ -253,6 +253,99 @@ def lock_command(
     typer.echo(f"{settings.lock_path}: {len(lock.modules)} module(s) locked")
 
 
+module_app = typer.Typer(no_args_is_help=True, help="Build and check module artifacts.")
+app.add_typer(module_app, name="module")
+trust_app = typer.Typer(no_args_is_help=True, help="Keys this instance trusts.")
+app.add_typer(trust_app, name="trust")
+
+
+@module_app.command("keygen")
+def module_keygen(
+    out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),
+) -> None:
+    """Create an Ed25519 signing key; prints the public key to publish."""
+    from skyloft.core.artifacts import generate_key
+
+    if out.exists():
+        raise _fail(
+            Exception(f"{out}: exists\n  hint: pick another path; keys are never overwritten")
+        )
+    private, public = generate_key()
+    out.write_text(private + "\n", encoding="utf-8")
+    out.chmod(0o600)
+    typer.echo(f"private key: {out}")
+    typer.echo(f"public key:  {public}")
+
+
+@module_app.command("pack")
+def module_pack(
+    directory: Path = typer.Argument(..., help="Module source directory"),
+    key: Path | None = typer.Option(None, "--key", help="Private key to sign with"),
+    out: Path = typer.Option(Path("dist"), "--out", help="Output directory"),
+) -> None:
+    """Build <id>-<version>.tar.gz with checksums (and a signature with --key)."""
+    from skyloft.core.artifacts import load_private, pack, sha256_file
+
+    try:
+        target = pack(directory, out, load_private(key) if key else None)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"{target}  sha256 {sha256_file(target)}{'' if key else '  (unsigned)'}")
+
+
+@module_app.command("verify")
+def module_verify(
+    artifact: Path = typer.Argument(..., help="Artifact file"),
+    sha256: str | None = typer.Option(None, "--sha256", help="Expected sha256 (from a registry)"),
+    trust: str = typer.Option("official", "--trust", help="Accept: official or community"),
+) -> None:
+    """Check an artifact (hashes, signature, manifest) without installing anything."""
+    from skyloft.config import Settings
+    from skyloft.core.artifacts import Keyring, verify_artifact
+
+    allow = frozenset({"official"} if trust == "official" else {"official", "community"})
+    try:
+        verified = verify_artifact(
+            artifact, Keyring.load(Settings().trust_path), expected_sha256=sha256, allow=allow
+        )
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    signer = f"signed by {verified.signer}" if verified.signer else "unsigned"
+    typer.echo(
+        f"{verified.manifest.id} {verified.manifest.version}: {verified.trust}, {signer}, "
+        f"{len(verified.files)} file(s) verified"
+    )
+
+
+@trust_app.command("add")
+def trust_add(
+    name: str = typer.Argument(..., help="Who the key belongs to"),
+    public: str = typer.Argument(..., help="Base64 Ed25519 public key"),
+) -> None:
+    """Trust a community author's key (never official: that list ships with the core)."""
+    from skyloft.config import Settings
+    from skyloft.core.artifacts import add_trusted_key
+
+    try:
+        kid = add_trusted_key(Settings().trust_path, name, public)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"trusted '{name}' ({kid}) as community")
+
+
+@trust_app.command("list")
+def trust_list() -> None:
+    """Keys that can sign installable modules, with their level."""
+    from skyloft.config import Settings
+    from skyloft.core.artifacts import Keyring
+
+    ring = Keyring.load(Settings().trust_path)
+    if not ring.keys:
+        typer.echo("no trusted keys (official list empty, trust.toml absent)")
+    for kid, (_, level, name) in sorted(ring.keys.items(), key=lambda item: item[1][1:]):
+        typer.echo(f"{kid}  {level:<10} {name}")
+
+
 backup_app = typer.Typer(
     no_args_is_help=True,
     help="Snapshots of the instance state: take, list, verify. Restore with `skyloft restore`.",
