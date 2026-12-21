@@ -295,3 +295,105 @@ class Installer:
             shutil.rmtree(backup, ignore_errors=True)
 
         return restore, lambda: shutil.rmtree(backup, ignore_errors=True)
+
+
+# -- uninstall ----------------------------------------------------------------
+
+
+@dataclass
+class UninstallReport:
+    module: str
+    purged: bool
+    kept_bytes: int
+    kept_path: Path | None
+    secrets_removed: int = 0
+
+
+def _size(path: Path) -> int:
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file()) if path.exists() else 0
+
+
+def _installed(modules_root: Path) -> dict[str, ModuleManifest]:
+    found: dict[str, ModuleManifest] = {}
+    if modules_root.is_dir():
+        for path in sorted(modules_root.iterdir()):
+            if path.name.startswith(".") or not (path / "module.toml").is_file():
+                continue
+            try:
+                found[path.name] = load_manifest(path / "module.toml")[0]
+            except SkyloftError:
+                continue
+    return found
+
+
+def dependents(modules_root: Path, module_id: str) -> list[str]:
+    """Installed modules that would lose a required contract if ``module_id`` went away."""
+    installed = _installed(modules_root)
+    target = installed.get(module_id)
+    if target is None:
+        return []
+    others = {mid: m for mid, m in installed.items() if mid != module_id}
+    still = {c for m in others.values() for c in m.provides.contracts}
+    lost = set(target.provides.contracts) - still
+    return sorted(mid for mid, m in others.items() if lost & set(m.requires.contracts))
+
+
+def uninstall(
+    module_id: str,
+    *,
+    modules_root: Path,
+    state_root: Path,
+    lock_path: Path,
+    purge: bool = False,
+) -> UninstallReport:
+    """Remove the code; keep state and scoped secrets unless ``purge`` (ADR-011 §7)."""
+    from skyloft.core.db import connect, core_db_path
+    from skyloft.core.secrets import module_scope as secret_scope
+    from skyloft.core.settings import module_scope as settings_scope
+
+    code = modules_root / module_id
+    if not (code / "module.toml").is_file():
+        raise InstallError(
+            "uninstall", f"module '{module_id}' is not installed",
+            "list installed modules with `skyloft modules`",
+        )  # fmt: skip
+    blockers = dependents(modules_root, module_id)
+    if blockers:
+        order = " && ".join(f"skyloft module uninstall {m}" for m in blockers)
+        raise InstallError(
+            "uninstall",
+            f"{', '.join(blockers)} require{'s' if len(blockers) == 1 else ''} a contract "
+            f"only '{module_id}' provides",
+            f"remove {'it' if len(blockers) == 1 else 'them'} first: "
+            f"{order} && skyloft module uninstall {module_id}",
+        )
+
+    # Move aside first: the lock is updated next, and a failure there puts the code back.
+    aside = modules_root / f".removing-{module_id}"
+    shutil.rmtree(aside, ignore_errors=True)
+    code.rename(aside)
+    try:
+        lock = Lockfile.load(lock_path)
+        lock.remove(module_id)
+        lock.save(lock_path)
+    except Exception:
+        aside.rename(code)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
+
+    state = module_state_dir(state_root, module_id)
+    if not purge:
+        return UninstallReport(module_id, False, _size(state), state if state.exists() else None)
+
+    shutil.rmtree(state, ignore_errors=True)
+    # Rows only: no key is needed to forget ciphertexts, and none is created.
+    conn = connect(core_db_path(state_root))
+    try:
+        with conn:
+            removed = conn.execute(
+                "DELETE FROM secrets WHERE scope = ?", (secret_scope(module_id),)
+            ).rowcount
+            conn.execute("DELETE FROM settings WHERE scope = ?", (settings_scope(module_id),))
+    finally:
+        conn.close()
+    return UninstallReport(module_id, True, 0, None, removed)

@@ -364,6 +364,37 @@ def module_install(
     typer.echo("  restart the core to mount it (systemctl restart skyloft)")
 
 
+@module_app.command("uninstall")
+def module_uninstall(
+    module_id: str = typer.Argument(..., help="Installed module id"),
+    purge: bool = typer.Option(
+        False, "--purge", help="Also delete its state, settings and scoped secrets"
+    ),
+) -> None:
+    """Remove a module's code. State and secrets are kept unless --purge."""
+    from skyloft.config import Settings
+    from skyloft.core.install import uninstall
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    try:
+        report = uninstall(
+            module_id,
+            modules_root=settings.modules_root,
+            state_root=settings.state_root,
+            lock_path=settings.lock_path,
+            purge=purge,
+        )
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"uninstalled {module_id}")
+    if report.purged:
+        typer.echo(f"  purged its state, settings and {report.secrets_removed} secret(s)")
+    elif report.kept_path is not None:
+        typer.echo(f"  kept {report.kept_path} ({report.kept_bytes} bytes); --purge removes it")
+    typer.echo("  restart the core to unmount it (systemctl restart skyloft)")
+
+
 @trust_app.command("add")
 def trust_add(
     name: str = typer.Argument(..., help="Who the key belongs to"),

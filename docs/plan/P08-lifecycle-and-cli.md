@@ -21,10 +21,11 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: One venv and one DB per module. `core/install.py` + `skyloft module install`; undo stack per
   step; `entry.dependencies` → `modules/<id>/.venv` (appended to `sys.path`).
 
-### P08-04 ⬜ Uninstall transaction and dependent refusal (deps: P08-03)
+### P08-04 ✅ Uninstall transaction and dependent refusal (deps: P08-03)
 - **Do**: refuse if another module requires a provided contract; keep state; `--purge`.
 - **Verify**: uninstall `devices` while a consumer exists prints the exact command to run.
-- **Notes**: Code and state live in different roots by construction.
+- **Notes**: Code and state live in different roots by construction. `uninstall()` in `core/install.py`;
+  refusal prints the full command chain; `--purge` drops state, settings rows and secrets.
 
 ### P08-05 ⬜ Update and rollback (deps: P08-04)
 - **Do**: range check, migration, rollback on failure, lockfile update, restart policy;
