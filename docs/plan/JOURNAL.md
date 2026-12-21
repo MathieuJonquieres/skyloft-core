@@ -399,3 +399,15 @@ Long details live here, never in the step headings. One section per step, same i
 - `RegistryClient`: `registry.json` (relative URLs allowed), newest SDK-compatible release,
   artifacts cached by sha256, last index reused offline.
 - CLI: `module keygen|pack|verify`, `trust add|list`. Ruff: typer calls marked immutable (B008).
+
+## P08-03
+
+- `Installer.install(source)`: source = artifact file or registry id. Steps: verify → unpack
+  (to `modules/.staging-*`) → validate (not installed, SDK range, required contracts present)
+  → venv (only with `entry.dependencies`) → migrate (`state/modules/<id>/data.db`) →
+  healthcheck (import backend + `entry.health`, as at boot) → rename into `modules/` → lock.
+- Each step pushes its undo; any failure unwinds: no module dir, no lock entry, state dir
+  removed or restored from a copy taken before migrating. Tests fail every step.
+- New manifest field `entry.dependencies` (PEP 508). The loader appends the module venv's
+  site-packages to `sys.path` (never prepends: a module cannot shadow core libraries).
+- Loader ignores dot directories in `modules/`. `--dry-run` prints the plan after verifying.

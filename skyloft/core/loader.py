@@ -92,7 +92,7 @@ class ModuleLoader:
         return sorted(
             path
             for path in self.modules_root.iterdir()
-            if path.is_dir() and (path / "module.toml").is_file()
+            if path.is_dir() and not path.name.startswith(".") and (path / "module.toml").is_file()
         )
 
     def _lock(self) -> Lockfile | None:
@@ -435,6 +435,15 @@ class ModuleLoader:
                 f"  hint: the module backend must be a package so relative imports work"
             )
 
+        venv = path / ".venv"
+        if venv.is_dir():
+            # The module's own dependencies (installed by the install transaction). Appended,
+            # so a module can never shadow a library the core itself imports.
+            from skyloft.core.install import site_packages
+
+            libs = str(site_packages(venv))
+            if libs not in sys.path:
+                sys.path.append(libs)
         package = _import_module_package(module_id, path)
         obj: object = package
         full = package.__name__

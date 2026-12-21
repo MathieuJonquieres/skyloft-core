@@ -317,6 +317,53 @@ def module_verify(
     )
 
 
+def _installer(settings):
+    from skyloft.core.artifacts import Keyring, RegistryClient
+    from skyloft.core.install import Installer
+
+    return Installer(
+        modules_root=settings.modules_root,
+        state_root=settings.state_root,
+        lock_path=settings.lock_path,
+        keyring=Keyring.load(settings.trust_path),
+        registry=RegistryClient(settings.registry_url, settings.cache_root / "registry"),
+    )
+
+
+def _allow(trust: str) -> frozenset[str]:
+    if trust not in ("official", "community"):
+        raise _fail(
+            Exception(f"--trust: '{trust}' is not a level\n  hint: official or community"), 2
+        )
+    return frozenset({"official"} if trust == "official" else {"official", "community"})
+
+
+@module_app.command("install")
+def module_install(
+    source: str = typer.Argument(..., help="Registry id, or a .tar.gz artifact file"),
+    version: str | None = typer.Option(None, "--version", help="Exact version (registry only)"),
+    trust: str = typer.Option("official", "--trust", help="Accept: official or community"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Verify and print the plan only"),
+) -> None:
+    """Verify, unpack, migrate, healthcheck, move into modules/ and lock — or nothing."""
+    from skyloft.config import Settings
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    try:
+        report = _installer(settings).install(
+            source, version=version, allow=_allow(trust), dry_run=dry_run
+        )
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    head = f"{report.module} {report.version} ({report.trust}, {report.source})"
+    if report.dry_run:
+        typer.echo(f"would install {head}: " + " → ".join(report.steps))
+        return
+    typer.echo(f"installed {head}")
+    typer.echo("  restart the core to mount it (systemctl restart skyloft)")
+
+
 @trust_app.command("add")
 def trust_add(
     name: str = typer.Argument(..., help="Who the key belongs to"),

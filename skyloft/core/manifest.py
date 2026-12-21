@@ -120,6 +120,20 @@ class EntryInfo(_Strict):
     health: str | None = None
     provider: str | None = None
     compose: str | None = None
+    # PEP 508 requirements, installed into the module's own venv (modules/<id>/.venv).
+    dependencies: list[str] = Field(default_factory=list)
+
+    @field_validator("dependencies")
+    @classmethod
+    def _pep508(cls, value: list[str]) -> list[str]:
+        from packaging.requirements import InvalidRequirement, Requirement
+
+        for item in value:
+            try:
+                Requirement(item)
+            except InvalidRequirement as exc:
+                raise ValueError(f"'{item}' is not a PEP 508 requirement ({exc})") from None
+        return value
 
 
 class Provides(_Strict):
