@@ -20,10 +20,11 @@ React instance and no rebuild when a module is added.
 - **Notes**: A broken bundle blanks its tab only, never the shell. `GET /api/shell/tabs` (role → `allowed`);
   bundle default export = React component; `tabs.js` boundary; Playwright test.
 
-### P03-04 ⬜ UI SDK: hooks and API client (deps: P03-03, P02-03)
+### P03-04 ✅ UI SDK: hooks and API client (deps: P03-03, P02-03)
 - **Do**: `usePrincipal`, `usePermission`, `api`, `useSettings`, toast/dialog primitives.
 - **Verify**: `hello` uses the SDK and a non-owner sees the tab disabled correctly.
-- **Notes**: Modules never import shell internals.
+- **Notes**: Modules never import shell internals. `skyloft-sdk.js` + `/api/shell/{me,permissions,settings}`;
+  Playwright fixture covers it; `hello` adopts it in P03-06.
 
 ### P03-05 ⬜ PWA manifest, offline banner, mobile layout (deps: P03-01)
 - **Do**: installable shell, service worker caching the shell only, safe areas; a new

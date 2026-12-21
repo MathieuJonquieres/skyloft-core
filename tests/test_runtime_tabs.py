@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from skyloft.app import create_app
 from skyloft.core.authz import Principal, Role
-from tests.browser import browser_page, live_server
+from tests.browser import browser_page, live_server, page_expect
 from tests.helpers import MINIMAL, modules_root, settings_for, write_module
 
 SHARED = 'shared = ["react", "react-dom", "@skyloft/sdk"]'
@@ -114,9 +114,7 @@ def test_tabs_load_lazily_and_a_broken_tab_stays_contained(tmp_path: Path) -> No
         page.click("[data-tabs] a[data-tab='notes:list']")
         button = page.wait_for_selector("[data-view] button")
         button.click()
-        page.wait_for_function(
-            "document.querySelector('[data-view] button').textContent === 'list: 1'"
-        )
+        page_expect()(page.locator("[data-view] button")).to_have_text("list: 1")
         # The shell itself survived every failure.
         assert page.inner_text("h1") == "Skyloft"
         assert any(item.endswith("/api/m/notes/ui/index.js") for item in requested)

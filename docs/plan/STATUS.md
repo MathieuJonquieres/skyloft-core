@@ -9,7 +9,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 |---|---|---|---|
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 6/6 | P01 |
-| P03 — Web shell | 🔄 | 3/6 | P02 |
+| P03 — Web shell | 🔄 | 4/6 | P02 |
 | P04 — Data and secrets | ✅ | 5/5 | P02 |
 | P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
@@ -19,26 +19,27 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**42 / 77 steps done.**
+**43 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P03-04 ⬜ UI SDK: hooks and API client — `P03-web-shell.md`
 - P03-05 ⬜ PWA manifest, offline banner, mobile layout — `P03-web-shell.md`
+- P03-06 ⬜ Render the `hello` tab and test it — `P03-web-shell.md`
 - P08-01 ⬜ Lockfile read, write and drift detection — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P08-08 ⬜ Backup CLI — `P08-lifecycle-and-cli.md`
+- P09-01 ⬜ Final public SDK exports and reference — `P09-sdk-and-conformance.md`
 
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P03-06 Render the `hello` tab and test it — waiting on P03-04
 - P08-02 Signed artifacts, trust levels, registry client — waiting on P08-01
 - P08-03 Install transaction — waiting on P08-02
 - P08-04 Uninstall transaction and dependent refusal — waiting on P08-03
 - P08-05 Update and rollback — waiting on P08-04
 - P08-06 `init`, `make`, `doctor` — waiting on P08-05
-- P09-01 Final public SDK exports and reference — waiting on P03-04
 - P09-02 Contract protocols, DTOs and error models — waiting on P09-01
 - P09-03 Conformance kit and fixtures — waiting on P09-02
+- P09-04 `module new` and template repository — waiting on P09-03, P08-05
+- P09-05 `module lint` — waiting on P09-04

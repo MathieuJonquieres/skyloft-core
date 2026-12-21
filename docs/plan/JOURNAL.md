@@ -340,3 +340,12 @@ Long details live here, never in the step headings. One section per step, same i
   per tab (class error boundary); the shell keeps running.
 - Fix: the loader dropped a cached module package whose directory changed (same id reinstalled
   elsewhere), instead of running stale code.
+
+## P03-04
+
+- `@skyloft/sdk` (`skyloft-sdk.js`): `api` (+ `api.module(id)`), `ApiError` carrying the envelope and
+  `requestId`, `usePrincipal`, `usePermission`, `useSettings` (with `save`, operator-only),
+  `toast` (an error shows its request id), `confirm` (native `<dialog>`). One cache per page.
+- `/api/shell/me`, `/api/shell/permissions?name=…`, `/api/shell/settings/{module}` (secret-format
+  fields never returned). Open to any principal; routes keep their own checks.
+- Browser waits use `expect` locators: the shell CSP forbids eval, which `wait_for_function` needs.
