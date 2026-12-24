@@ -4,8 +4,13 @@ name        = "Container fake"
 version     = "1.0.0"
 api         = "1"
 sdk         = "^1.0"
-description = "Test fixture: a container module (runs from P08-07)."
+description = "Test fixture: a container module, proxied by the core at /api/m/container-fake/."
 
 [entry]
-runtime = "container"
-compose = "compose.yaml"
+runtime  = "container"
+compose  = "compose.yaml"
+upstream = "app:8080"
+health   = "/"
+
+[access]
+"container-fake:access" = "member"

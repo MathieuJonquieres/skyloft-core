@@ -101,9 +101,10 @@ health = "/api/tags"
 | `entry.runtime` | yes | `python` (in-process) or `container` |
 | `entry.backend` | if python | reference to the callable `register(ctx)`, e.g. `backend.main:register` |
 | `entry.dependencies` | no | PEP 508 requirements installed into the module's own venv at install time |
-| `entry.health` | no | reference to a no-argument callable; raising marks the module `failed` |
+| `entry.health` | no | python: a no-argument callable, raising marks the module `failed`; container: an HTTP path probed every 30 s, failing shows `degraded` |
 | `entry.provider` | if `provides` | reference to the object implementing the contracts |
 | `entry.compose` | if container | compose fragment, merged into the generated file |
+| `entry.upstream` | if container | `<service>:<port>` in the fragment; the core proxies `/api/m/<id>/…` to it |
 | `provides.contracts` | no | contracts implemented |
 | `requires.contracts` | no | contracts consumed, `name` or `name@^1.0` (accepted range; default `^<current major>.0`); providers are installed first |
 | `requires.skyloft` | no | minimum core version |
@@ -174,7 +175,18 @@ manifest, backend, UI (tab-job), tests on `skyloft.testing.module_client`, CI an
   module code afresh. Lifecycle commands then restart the core themselves under a
   supervisor (systemd, a container with a restart policy), or set `restart_required`
   (shown by `/api/system/info`) when nothing would bring it back.
-- **Container modules** start and stop on their own, without restarting the core (P08-07).
+- **Container modules** start and stop on their own, without restarting the core:
+  `skyloft module start|stop|logs <id>`. While stopped, their API answers 502
+  `module_unavailable` and the rest keeps serving.
+
+## Container modules
+
+The core proxies `/api/m/<id>/…` to `entry.upstream` after its guard: a request needs
+`<id>:access` (role floor in `[access]`, operator-only otherwise). The container gets the
+caller in `X-Skyloft-Principal` (JSON `id`, `name`, `role`), `X-Request-ID` and
+`X-Forwarded-Prefix`; client-sent `X-Skyloft-*` headers are dropped. Bodies stream both
+ways. A container module cannot provide contracts in 1.0. `skyloft make` merges the
+fragment and hardens it (see docs/guides/deploy.md).
 - **Development:** `skyloft serve --reload`, run from the instance directory, restarts the
   process when a file under it changes, modules included. Never in production.
 

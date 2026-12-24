@@ -30,6 +30,7 @@ from skyloft.core.jobs import JobQueue
 from skyloft.core.lockfile import LockError, Lockfile, module_drift
 from skyloft.core.manifest import ModuleManifest, load_manifest
 from skyloft.core.notifications import CoreNotifications
+from skyloft.core.proxy import ContainerProxy, proxy_router, upstream_url
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
 from skyloft.core.scheduler import ScheduleDef, Scheduler
@@ -66,6 +67,7 @@ class ModuleLoader:
         replay: ReplayCache | None = None,
         lock_path: Path | None = None,
         notifications: CoreNotifications | None = None,
+        container_upstreams: dict[str, str] | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -86,6 +88,8 @@ class ModuleLoader:
         self.replay = replay
         self.lock_path = lock_path
         self.notifications = notifications
+        self.container_upstreams = container_upstreams or {}
+        self.proxies: dict[str, ContainerProxy] = {}  # container modules, by id
 
     # -- discovery -------------------------------------------------------
 
@@ -202,16 +206,7 @@ class ModuleLoader:
         module_id = manifest.id
 
         if manifest.is_container:
-            self.registry.add(
-                LoadedModule(
-                    module_id=module_id,
-                    path=path,
-                    manifest=manifest,
-                    state=ModuleState.UNSUPPORTED,
-                    warnings=warnings,
-                    error="container modules are supported from M2; run it in dev mode for now",
-                )
-            )
+            self._load_container(app, path, manifest, warnings)
             return
 
         try:
@@ -336,6 +331,50 @@ class ModuleLoader:
                 )
             )
             log.exception("module '%s' crashed during load", module_id)
+
+    def _load_container(
+        self, app: FastAPI, path: Path, manifest: ModuleManifest, warnings: list[str]
+    ) -> None:
+        """Mount a container module: its UI from modules/<id>, its API through the proxy.
+
+        The container runs on its own (``skyloft make``, ``skyloft module start``); the
+        core neither starts nor waits for it, so it may come up after the core.
+        """
+        module_id = manifest.id
+        try:
+            for contract in manifest.requires.contracts:
+                self.contracts.check(
+                    contract, manifest.requires.versions.get(contract), required_by=module_id
+                )
+            base = upstream_url(module_id, manifest.entry.upstream or "", self.container_upstreams)
+            proxy = ContainerProxy(module_id, base, self.registry.note_error)
+            self.proxies[module_id] = proxy
+            module_state_dir(self.state_root, module_id).mkdir(parents=True, exist_ok=True)
+            self._mount_ui(app, module_id, path, manifest)
+            guard = make_guard(
+                module_id=module_id,
+                authz=self.authz,
+                resolver=self.resolver,
+                sockets=self.sockets,
+                limiter=self.principal_limiter,
+            )
+            app.include_router(
+                proxy_router(proxy),
+                prefix=f"/api/m/{module_id}",
+                dependencies=[Depends(guard)],
+                tags=[f"module:{module_id}"],
+            )
+            if manifest.access:
+                self.authz.grant(manifest.access)
+            self.registry.add(
+                LoadedModule(module_id, path, manifest, ModuleState.OK, warnings=warnings)
+            )
+            log.info("container module '%s' v%s proxied to %s", module_id, manifest.version, base)
+        except SkyloftError as exc:
+            self.registry.add(
+                LoadedModule(module_id, path, manifest, ModuleState.FAILED, str(exc), warnings)
+            )
+            log.error("module '%s' failed:\n%s", module_id, exc)
 
     def _provider_object(self, module_id: str, path: Path, manifest: ModuleManifest) -> object:
         if not manifest.entry.provider:

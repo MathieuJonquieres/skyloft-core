@@ -525,6 +525,54 @@ def module_audit(
         )
 
 
+def _container(module_id: str, action: str, *extra: str, directory: Path | None) -> str:
+    from skyloft.config import Settings
+    from skyloft.deploy import module_compose
+
+    root = (directory or Settings().home).resolve()
+    try:
+        done = module_compose(root, module_id, action, *extra)
+    except SkyloftError as exc:
+        raise _fail(exc, ExitCode.USAGE) from None
+    if done.returncode != 0:
+        raise _fail(Exception(f"docker compose {action}: {(done.stderr or done.stdout).strip()}"))
+    return done.stdout
+
+
+DirOption = typer.Option(None, "--dir", help="Deployment root (default: SKYLOFT_HOME)")
+
+
+@module_app.command("logs")
+def module_logs(
+    module_id: str = typer.Argument(..., help="Container module id"),
+    tail: int = typer.Option(100, "--tail", min=1, help="Lines per container"),
+    directory: Path | None = DirOption,
+) -> None:
+    """The last lines a container module wrote."""
+    typer.echo(_container(module_id, "logs", "--no-color", "--tail", str(tail),
+                          directory=directory), nl=False)  # fmt: skip
+
+
+@module_app.command("start")
+def module_start(
+    module_id: str = typer.Argument(..., help="Container module id"),
+    directory: Path | None = DirOption,
+) -> None:
+    """Start a container module; the core keeps running."""
+    _container(module_id, "start", directory=directory)
+    typer.echo(f"started {module_id}")
+
+
+@module_app.command("stop")
+def module_stop(
+    module_id: str = typer.Argument(..., help="Container module id"),
+    directory: Path | None = DirOption,
+) -> None:
+    """Stop a container module; its API answers 502 until it starts again."""
+    _container(module_id, "stop", directory=directory)
+    typer.echo(f"stopped {module_id}")
+
+
 @module_app.command("keygen")
 def module_keygen(
     out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),

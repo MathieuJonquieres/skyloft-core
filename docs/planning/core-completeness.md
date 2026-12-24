@@ -22,11 +22,12 @@ with the plan step that delivers it after the arrow · **Fixture** = a module un
 - [x] Boot with zero modules.
 - [x] Load order by contract dependency; a missing provider produces the exact install hint. (test_conformance, test_loader)
 - [ ] Container runtime: merge a compose fragment, health gate, logs, stop/start, no host
-      port collision. **Fixture:** `container-fake`. → P08-07
+      port collision. **Fixture:** `container-fake`. Code done (test_container_runtime,
+      test_deploy); the Docker run on the VM → P08-07
 - [x] In-process module isolation: a module crash in a route returns 500 for that module,
       not for the core. **Fixture:** `crash-fake`. (test_error_envelope, test_conformance)
-- [ ] Reload semantics documented and tested: in-process requires restart, container does
-      not. → P02-07
+- [x] Reload semantics documented and tested: in-process requires restart, container does
+      not. (test_startup, test_container_runtime)
 - [x] Startup budget: 50 modules discovered in under 2 s when none is a container. (test_startup)
 
 ## B. Contracts

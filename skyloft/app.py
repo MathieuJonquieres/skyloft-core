@@ -84,6 +84,7 @@ class Runtime:
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
     services: CoreServicesRegistry | None = None
     notifications: CoreNotifications | None = None
+    loader: ModuleLoader | None = None
 
 
 def create_app(
@@ -164,6 +165,7 @@ def create_app(
         replay=ReplayCache(core_db_path(settings.state_root)),
         lock_path=settings.lock_path,
         notifications=notifications,
+        container_upstreams=settings.container_upstreams,
     )
 
     @asynccontextmanager
@@ -171,12 +173,16 @@ def create_app(
         jobs.start()
         scheduler.start()
         release = asyncio.create_task(_release_loop(notifications), name="skyloft-quiet-hours")
+        watch = asyncio.create_task(_watch_containers(loader, registry), name="skyloft-health")
         try:
             yield
         finally:
-            release.cancel()
-            with suppress(asyncio.CancelledError):
-                await release
+            for task in (release, watch):
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+            for proxy in loader.proxies.values():
+                await proxy.aclose()
             await scheduler.stop()
             await jobs.stop()
 
@@ -244,6 +250,7 @@ def create_app(
     loader.load_all(app)
     app.state.skyloft.services = services
     app.state.skyloft.notifications = notifications
+    app.state.skyloft.loader = loader
     try:
         for row in services.bindings():
             if row["state"] == "orphaned":
@@ -272,3 +279,23 @@ async def _release_loop(notifications: CoreNotifications, every: float = 60.0) -
             await asyncio.to_thread(notifications.release_held)
         except Exception:  # a delivery problem must never stop the loop
             log.exception("notifications: releasing held messages failed")
+
+
+async def _watch_containers(loader: ModuleLoader, registry: ModuleRegistry, every: float = 30.0):
+    while True:
+        await probe_containers(loader, registry)
+        await asyncio.sleep(every)
+
+
+async def probe_containers(loader: ModuleLoader, registry: ModuleRegistry) -> None:
+    """Container modules declaring ``entry.health``: probe it; a failure shows as degraded."""
+    for module_id, proxy in loader.proxies.items():
+        module = registry.get(module_id)
+        path = module.manifest.entry.health if module and module.manifest else None
+        if not path:
+            continue
+        problem = await proxy.healthy(path)
+        if problem:
+            registry.note_error(module_id, "health", problem)
+        elif module.last_error and module.last_error["where"] in ("health", "upstream"):
+            module.last_error = None  # it answers again

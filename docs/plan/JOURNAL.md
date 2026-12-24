@@ -704,3 +704,19 @@ Long details live here, never in the step headings. One section per step, same i
 - Doctor: `docker` and `compose` checks (containers running, none unhealthy) when the
   home holds `compose.yml`. Release workflow lowercases the image owner.
 - Remaining: the run on the VM from a pristine snapshot (step Verify).
+
+## P08-07
+
+- `core/proxy.py`: container modules are mounted like in-process ones (UI bundle, guard)
+  but their API is proxied to `entry.upstream` (`<service>:<port>` →
+  `http://mod-<id>-<service>:<port>`, or `container_upstreams` in settings for dev and
+  tests). Permission `<id>:access`; principal, request id and prefix sent as headers,
+  client `X-Skyloft-*` dropped; bodies stream both ways; one pooled httpx client per
+  event loop. Down container: 502 `module_unavailable` with the commands, `degraded`.
+- Manifest: `entry.upstream` required for containers; `entry.health` is an HTTP path
+  there (probed every 30 s by the lifespan; recovery clears the error); containers cannot
+  provide contracts in 1.0. `httpx` becomes a core dependency.
+- CLI `skyloft module start|stop|logs <id>`: `docker compose` on the module's services
+  only (found by the `org.skyloft.module` label `make` writes).
+- Tests: a local server stands in for the container; Docker through a fake runner. The
+  real run of `container-fake` on the VM remains.

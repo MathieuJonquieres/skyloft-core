@@ -45,8 +45,8 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Do**: merge compose fragment, health gate, logs, stop/start, no host port collision.
 - **Verify**: `container-fake` fixture starts, serves, stops, restarts.
 - **Notes**: May need nested virtualization; with VBS active on the host this can fail — see
-  the fallbacks in [environments.md](../planning/environments.md). Fragment merge and
-  hardening done in `make`; start/stop/logs per module and the Docker run remain.
+  the fallbacks in [environments.md](../planning/environments.md). Code done: proxy,
+  health probe, start/stop/logs, hardened fragments. The Docker run on the VM remains.
 
 ### P08-08 ✅ Backup CLI (deps: P04-04)
 - **Do**: `backup now/list/verify`, `restore <snapshot>`.
