@@ -21,10 +21,11 @@ working on every 1.x, and a module can be added without editing the core.
 - **Notes**: Additive-only minors; breaking change = major. `test_compat.py`,
   [compatibility policy](../guides/compatibility.md); errors name the side to upgrade.
 
-### P10-04 ⬜ Release artifacts and clean repository (deps: P10-02, P10-03)
+### P10-04 🔄 Release artifacts and clean repository (deps: P10-02, P10-03)
 - **Do**: images, `skyloft-registry` seed, CONTRIBUTING, authoring guide published.
 - **Verify**: no personal data or secret in git history; registry serves `hello`.
-- **Notes**: The registry starts with one module, by design.
+- **Notes**: Registry serves `hello` (tested), image + release workflow, tree clean. Open:
+  history rewrite (author email, one old path) and the official key, both owner decisions.
 
 ### P10-05 ⬜ Tag `v1.0.0` and outside-author trial (deps: P10-04)
 - **Do**: tag, release notes, a third party builds and installs a module from the docs.

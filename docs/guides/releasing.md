@@ -1,0 +1,41 @@
+# Releasing the core
+
+## Once: the official signing key
+
+Generate it on a trusted machine, never in CI:
+
+```sh
+skyloft module keygen --out official.key
+```
+
+1. Add the printed public key to `skyloft/trust/official.keys` as
+   `skyloft-project <public key>` and commit it. Artifacts signed with it install as
+   `official`.
+2. Store the private key as the repository secret `SKYLOFT_OFFICIAL_KEY`, keep an offline
+   copy, then delete `official.key`.
+
+## Each release
+
+1. `docs/plan/STATUS.md` has nothing in progress for the release; CI is green on `main`.
+2. Bump `version` in `pyproject.toml` (and `SDK_VERSION` in `skyloft/__init__.py` if the
+   SDK changed: minor for additions, major for removals).
+3. `uv run python scripts/scan_personal_data.py --history` is clean.
+4. Tag `vX.Y.Z` and push the tag. `.github/workflows/release.yml` then:
+   - runs the tests and the personal-data scan;
+   - builds the wheel and sdist;
+   - packs `hello` with the official key and publishes it into a static registry
+     (`registry.tar.gz`);
+   - pushes `ghcr.io/<owner>/skyloft:<tag>`;
+   - attaches everything to the GitHub release.
+5. Unpack `registry.tar.gz` into the registry repository and push it. Its
+   `registry.json` URL is the core's default `registry_url`.
+
+## A static registry by hand
+
+```sh
+uv run skyloft module pack modules/hello --key official.key --out dist
+uv run skyloft registry publish dist/hello-0.1.0.tar.gz --dir registry
+python -m http.server --directory registry 8080   # SKYLOFT_REGISTRY_URL=http://127.0.0.1:8080/registry.json
+```
+
+Published versions are immutable: the same version with other bytes is refused.

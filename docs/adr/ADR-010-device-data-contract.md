@@ -30,7 +30,7 @@ the machine. It is a property of the thing that talks to it.
 
 | Layer | Nature | Owner | Example |
 |---|---|---|---|
-| **Identity** | declared, human intent | the operator, via the core | "a machine `gpu-host` exists, reachable at `192.168.1.20`, SSH as `mathi`" |
+| **Identity** | declared, human intent | the operator, via the core | "a machine `gpu-host` exists, reachable at `192.168.1.20`, SSH as `operator`" |
 | **Facts** | observed, transient | providers (`devices.inventory`) | reachable, latency, effective Tailscale IP, GPU model, VRAM |
 | **Endpoints** | derived, per consumer | contracts (`services.registry`) | `http://192.168.1.20:11434` for the `ai` module on this server |
 

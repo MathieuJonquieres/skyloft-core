@@ -5,7 +5,7 @@ Read this first. It is the contract for any session working in this repository.
 ## What this is
 
 The distributable line: a **core** plus installable **modules**. The private v1 instance
-lives at `C:\<user>\workspace\Skyloft` and **must never be modified** from here.
+lives in a separate private checkout and **must never be modified** from here.
 
 ## Environment: the VM is the server
 
