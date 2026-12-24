@@ -61,6 +61,7 @@ server.
 | [Cloud drive](docs/planning/drive.md) | Upload, browse, share, recover: the Google-Drive-like module |
 | [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Authoring guide](docs/guides/authoring.md) | From an empty folder to a signed module release |
+| [Upgrade guide](docs/guides/upgrade.md) | Upgrade the core, roll it back from the pre-upgrade snapshot |
 | [Module format](docs/planning/module-format.md) | `module.toml`, layout, packaging |
 | [Machine configuration](docs/planning/machines-config.md) | `machines.toml`, address resolution |
 | [Accounts and permissions](docs/planning/accounts-and-permissions.md) | Roles, guests, shared dashboard (P11) |

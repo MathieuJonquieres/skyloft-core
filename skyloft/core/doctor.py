@@ -1,8 +1,9 @@
 """``skyloft doctor``: checks an instance from the outside, as a browser would see it.
 
 Each check returns a :class:`Check`; the worst level decides the exit code (0 clean,
-1 warnings, 2 errors) so a script can gate on it. P07-06 brings the transport check;
-P08-06 adds the rest.
+1 warnings, 2 errors) so a script can gate on it. P07-06 brings the transport check.
+Run on the instance's own machine, it also reads the state: schema against the code and
+the lockfile against ``modules/`` (P10-01). P08-06 adds the deployment checks.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -77,6 +79,58 @@ def check_transport(url: str, fetch: Fetch | None = None) -> Check:
     return Check("transport", "ok", f"{parts.scheme.upper()}, secure context")
 
 
-def run(url: str, fetch: Fetch | None = None) -> tuple[list[Check], int]:
+def check_schema(state_root: Path) -> Check:
+    from skyloft.core.upgrade import core_schema
+
+    schema = core_schema(state_root)
+    if schema is None or schema.current == 0:
+        return Check(
+            "schema", "warn", f"no core database under {state_root}",
+            hint="start the core once: skyloft serve",
+        )  # fmt: skip
+    if schema.ahead:
+        return Check(
+            "schema", "error",
+            f"database at {schema.current:04d}, this code knows up to {schema.target:04d}",
+            hint="reinstall the newer Skyloft, or `skyloft restore` the pre-upgrade snapshot",
+        )  # fmt: skip
+    if schema.pending:
+        return Check(
+            "schema", "warn",
+            f"database at {schema.current:04d}, the next start migrates to {schema.target:04d}",
+            hint="restart the core; a snapshot is taken before migrating",
+        )  # fmt: skip
+    return Check("schema", "ok", f"core schema {schema.current:04d}, current")
+
+
+def check_lock(lock_path: Path, modules_root: Path) -> Check:
+    from skyloft.core.lockfile import LockError, Lockfile, drift
+
+    try:
+        lock = Lockfile.load(lock_path)
+    except LockError as exc:
+        return Check("lockfile", "error", str(exc).splitlines()[0], hint="skyloft lock")
+    found = drift(lock, modules_root)
+    if found:
+        return Check(
+            "lockfile", "warn", f"{len(found)} difference(s) between {lock_path.name} and modules/",
+            hint="reinstall the module, or `skyloft lock` to accept the change",
+            details=[str(item) for item in found],
+        )  # fmt: skip
+    return Check("lockfile", "ok", f"{len(lock.modules)} module(s), no drift")
+
+
+def run(
+    url: str,
+    fetch: Fetch | None = None,
+    *,
+    state_root: Path | None = None,
+    lock_path: Path | None = None,
+    modules_root: Path | None = None,
+) -> tuple[list[Check], int]:
     checks = [check_transport(url, fetch)]
+    if state_root is not None and state_root.is_dir():
+        checks.append(check_schema(state_root))
+        if lock_path is not None and modules_root is not None:
+            checks.append(check_lock(lock_path, modules_root))
     return checks, max(EXIT[check.level] for check in checks)

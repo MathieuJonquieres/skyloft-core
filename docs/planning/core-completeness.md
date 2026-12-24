@@ -194,8 +194,8 @@ pagination where relevant).
 
 - [ ] `api` major check at load with an actionable message.
 - [ ] SDK range check at load (caret ranges translated); unsatisfiable range refuses.
-- [ ] Upgrade test: instance with modules on N boots on N+1, state intact, `doctor` clean.
-- [ ] Downgrade test and documented procedure.
+- [x] Upgrade test: instance with modules on N boots on N+1, state intact, `doctor` clean.
+- [x] Downgrade test and documented procedure.
 - [ ] Deprecation policy: warning for one minor, removal at the next major.
 - [ ] Core supports N and N-1 API majors simultaneously.
 

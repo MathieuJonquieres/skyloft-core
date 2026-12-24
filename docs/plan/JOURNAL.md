@@ -521,3 +521,16 @@ Long details live here, never in the step headings. One section per step, same i
   every `from skyloft.sdk|testing import …` name exists.
 - Lint gains a warning for a `@permission` with no floor in `[access]` (owner only).
 - Gate section K ticked. The real acceptance (an outside author, no question) is P10-05.
+
+## P10-01
+
+- `core/upgrade.py`: `core_schema(state)` (current vs target), `snapshot_before_upgrade`
+  called by `create_app` and the CLI before `migrate_core`: an existing database with
+  pending migrations is archived first, manifest `reason = "pre-upgrade 0010→0011"`
+  (shown by `backup list`). Fresh and current instances take no snapshot.
+- Doctor reads the local state when present: `schema` (ok / pending warn / ahead error
+  with the restore hint) and `lockfile` (drift warn with details).
+- `test_upgrade.py`: N = this code, N+1 = this code plus a migration (monkeypatched dir).
+  Module with rows, secret, settings, job run, lock; N→N+1 intact + doctor clean; N refuses
+  N+1's database, doctor exit 2; restore the pre-upgrade snapshot; N intact + clean.
+- `docs/guides/upgrade.md`: upgrade and rollback procedure.

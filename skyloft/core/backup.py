@@ -142,8 +142,13 @@ def restore_test_due(
 # -- snapshot ---------------------------------------------------------------
 
 
-def snapshot(state_root: Path, dest_dir: Path, *, include_key: bool = False) -> Snapshot:
-    """Write a consistent archive of ``state_root`` into ``dest_dir``."""
+def snapshot(
+    state_root: Path, dest_dir: Path, *, include_key: bool = False, reason: str | None = None
+) -> Snapshot:
+    """Write a consistent archive of ``state_root`` into ``dest_dir``.
+
+    ``reason`` is recorded in the archive manifest (e.g. ``pre-upgrade 0010→0011``).
+    """
     if not state_root.is_dir():
         raise BackupError(str(state_root), "state directory does not exist", "start the core once")
     if dest_dir.resolve().is_relative_to(state_root.resolve()):
@@ -190,6 +195,7 @@ def snapshot(state_root: Path, dest_dir: Path, *, include_key: bool = False) -> 
             "schemas": schemas,
             "files": files,
             "key_included": include_key,
+            "reason": reason,
         }
         partial = final.with_suffix(".partial")
         with tarfile.open(partial, "w:gz") as tar:
