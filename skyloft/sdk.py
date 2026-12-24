@@ -41,6 +41,7 @@ from skyloft.core.errors import (
 from skyloft.core.guard import WS_FORBIDDEN, WS_REVOKED
 from skyloft.core.http import stream_response
 from skyloft.core.jobs import JobError, JobRun
+from skyloft.core.outbound import UnsafeUrl, check_url
 from skyloft.core.storage import BlobDeleter, ModuleStorage, QuotaExceeded, Usage
 from skyloft.core.uploads import ModuleUploads, Upload, UploadError
 from skyloft.core.webhooks import ModuleWebhooks, WebhookRefused, sign
@@ -76,6 +77,7 @@ __all__ = [
     "SecretScopeError",
     "SecretUnavailable",
     "ServicesRegistry",
+    "UnsafeUrl",
     "Upload",
     "UploadError",
     "Usage",
@@ -83,6 +85,7 @@ __all__ = [
     "WebSocketDisconnect",
     "WebhookRefused",
     "caller_from",
+    "check_url",
     "contracts",
     "permission",
     "sign",

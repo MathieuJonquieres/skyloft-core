@@ -534,3 +534,17 @@ Long details live here, never in the step headings. One section per step, same i
   Module with rows, secret, settings, job run, lock; N→N+1 intact + doctor clean; N refuses
   N+1's database, doctor exit 2; restore the pre-upgrade snapshot; N intact + clean.
 - `docs/guides/upgrade.md`: upgrade and rollback procedure.
+
+## P10-02
+
+- `docs/security/threat-model.md`: 38 threats in six groups (untrusted module, authority
+  and stolen credentials, upload and traversal, SSRF, exfiltration, supply chain), each
+  with a test reference or an accepted limit (in-process code, same-origin module UIs,
+  `trusted` mode, registry redirects). `test_threat_model.py` checks every reference.
+- SSRF: `artifact_url_problem` — a registry index may only point at its own origin or a
+  public https host; refused before any request. SDK gains `check_url` / `UnsafeUrl`
+  (`core/outbound.py`): resolves, refuses non-public addresses unless allowed by host or
+  network, returns the checked addresses (pin them against rebinding).
+- New tests: upload claim outside the module state, hostile upload file name.
+- CI: `pip-audit` over `uv export --frozen` (no known vulnerabilities at the time of writing).
+- Gate M ticked except container hardening (P08-07).

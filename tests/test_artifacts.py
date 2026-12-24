@@ -18,6 +18,7 @@ from skyloft.core.artifacts import (
     Keyring,
     RegistryClient,
     add_trusted_key,
+    artifact_url_problem,
     extract,
     pack,
     sha256_file,
@@ -216,3 +217,52 @@ def test_cli_keygen_pack_verify_trust(tmp_path, monkeypatch) -> None:
     ok = runner.invoke(cli, ["module", "verify", str(built), "--trust", "community"])
     assert ok.exit_code == 0 and "demo 0.1.0: community, signed by" in ok.output
     assert runner.invoke(cli, ["module", "verify", str(built)]).exit_code == 1  # not official
+
+
+@pytest.mark.parametrize(
+    ("url", "refused"),
+    [
+        ("https://reg.example/demo.tar.gz", None),  # same origin
+        ("https://cdn.example.org/demo.tar.gz", None),  # public https host
+        ("https://93.184.215.14/demo.tar.gz", None),  # public IP literal
+        ("http://cdn.example.org/demo.tar.gz", "scheme 'http'"),
+        ("file:///etc/passwd", "scheme 'file'"),
+        ("https://169.254.169.254/latest/meta-data", "not public"),
+        ("https://127.0.0.1:8000/api/system/info", "not public"),
+        ("https://10.0.0.5/demo.tar.gz", "not public"),
+        ("https://[::1]/demo.tar.gz", "not public"),
+        ("https://localhost/demo.tar.gz", "is local"),
+        ("https://nas.local/demo.tar.gz", "is local"),
+    ],
+)
+def test_a_registry_index_cannot_aim_the_core_at_internal_addresses(
+    url: str, refused: str | None
+) -> None:
+    problem = artifact_url_problem("https://reg.example/registry.json", url)
+    assert (problem is None) if refused is None else (refused in (problem or ""))
+
+
+def test_download_refuses_before_any_request(tmp_path) -> None:
+    calls: list[str] = []
+    index = {
+        "modules": {
+            "demo": {
+                "versions": {
+                    "0.1.0": {
+                        "url": "http://169.254.169.254/x.tar.gz",
+                        "sha256": "0" * 64,
+                        "sdk": "^1.0",
+                    }
+                }
+            }
+        }
+    }
+
+    def fetch(url: str) -> bytes:
+        calls.append(url)
+        return json.dumps(index).encode()
+
+    client = RegistryClient("https://reg.example/registry.json", tmp_path / "cache", fetch)
+    with pytest.raises(ArtifactError, match="refused: scheme 'http'"):
+        client.download(client.resolve("demo"))
+    assert calls == ["https://reg.example/registry.json"]
