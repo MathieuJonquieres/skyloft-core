@@ -670,3 +670,18 @@ Long details live here, never in the step headings. One section per step, same i
   `/api/system/modules` gives `health` (ok/degraded/failed) and `last_error`.
 - Shell views `#/system` (modules, recent jobs with cancel, schedules; live) and
   `#/notifications` (inbox, actions, reply, mark read; unread badge live).
+
+## P08-09
+
+- `skyloft/exit_codes.py`: `ExitCode` OK 0, FAILED 1, USAGE 2, CORE_RUNNING 3 (restore and
+  `secret rotate-key` now exit 3 when the core runs). An AST test forbids bare integers
+  in `typer.Exit`/`_fail`; another compares the table in docs/guides/cli.md to the enum.
+- `--json` on every read command (doctor, modules, module info/audit/lint/verify, secret
+  list, backup list, lock --check, trust list, version); typer completion enabled.
+- `skyloft module info <id>` (state, health, last error, manifest summary, lock entry,
+  state size) and `skyloft module audit <id> [--since] [--action] [--limit]`.
+- `serve --reload` refused without `SKYLOFT_DEV=1` (exit 2, hint).
+- Doctor host checks: port (free vs taken), clock floor, permissions (state not
+  group/other-writable, key 600), disk (1 GiB warn, 256 MiB error), backup age (7 days),
+  failed modules with one sentence and the fixing command; loaded only once the schema
+  check is clean. `migrate_core` creates `state/` as 0700 and drops group/other write.

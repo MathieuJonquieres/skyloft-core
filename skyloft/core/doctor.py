@@ -3,16 +3,24 @@
 Each check returns a :class:`Check`; the worst level decides the exit code (0 clean,
 1 warnings, 2 errors) so a script can gate on it. P07-06 brings the transport check.
 Run on the instance's own machine, it also reads the state: schema against the code and
-the lockfile against ``modules/`` (P10-01). P08-06 adds the deployment checks.
+the lockfile against ``modules/`` (P10-01), then the host checks that need no Docker:
+port, permissions, clock, disk, backup age and failed modules with the command that fixes
+them (P08-09). P08-06 adds the Docker and Compose checks.
 """
 
 from __future__ import annotations
 
+import errno
 import json
+import os
+import shutil
+import socket
+import stat
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -38,6 +46,9 @@ class Check:
         if self.hint:
             lines.append(f"  hint: {self.hint}")
         return "\n".join(lines)
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
 
 
 def fetch_json(url: str, timeout: float = 5.0) -> dict[str, object]:
@@ -168,6 +179,114 @@ def check_lock(lock_path: Path, modules_root: Path) -> Check:
     return Check("lockfile", "ok", f"{len(lock.modules)} module(s), no drift")
 
 
+CLOCK_FLOOR = datetime(2026, 1, 1, tzinfo=UTC)  # no instance of this core predates it
+DISK_WARN = 1024**3
+DISK_ERROR = 256 * 1024**2
+BACKUP_MAX_AGE = timedelta(days=7)
+
+
+def check_port(host: str, port: int, serving: bool) -> Check:
+    """When the core does not answer, is the port free for it or taken by something else?"""
+    if serving:
+        return Check("port", "ok", f"{host}:{port} answers")
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+        try:
+            probe.bind((host, port))
+        except OSError as exc:
+            if exc.errno == errno.EADDRINUSE:
+                return Check(
+                    "port", "error", f"{host}:{port} is taken by another program",
+                    hint=f"find it with `ss -ltnp 'sport = :{port}'`, or set SKYLOFT_PORT",
+                )  # fmt: skip
+            return Check("port", "error", f"cannot bind {host}:{port}: {exc.strerror}",
+                         hint="check SKYLOFT_HOST: it must be an address of this machine")  # fmt: skip
+    return Check("port", "warn", f"{host}:{port} is free: the core is not running",
+                 hint="start it: systemctl start skyloft (or skyloft serve)")  # fmt: skip
+
+
+def check_permissions(state_root: Path) -> Check:
+    problems: list[str] = []
+    if not os.access(state_root, os.W_OK):
+        return Check("permissions", "error", f"{state_root} is not writable by this user",
+                     hint=f"run as the instance user, or chown -R it {state_root}")  # fmt: skip
+    mode = state_root.stat().st_mode
+    if mode & (stat.S_IWGRP | stat.S_IWOTH):
+        problems.append(f"{state_root} is writable by group or others")
+    key = state_root / "secrets.key"
+    if key.exists() and key.stat().st_mode & 0o077:
+        return Check("permissions", "error", f"{key} is readable by other users",
+                     hint=f"chmod 600 {key}")  # fmt: skip
+    if problems:
+        return Check("permissions", "warn", problems[0], hint=f"chmod go-w {state_root}")
+    return Check("permissions", "ok", "state is private to the instance user")
+
+
+def check_clock(now: datetime | None = None) -> Check:
+    now = now or datetime.now(UTC)
+    if now < CLOCK_FLOOR:
+        return Check(
+            "clock", "error", f"the system clock says {now:%Y-%m-%d}, before this core existed",
+            hint="enable time sync: timedatectl set-ntp true (signatures and expiry need it)",
+        )  # fmt: skip
+    return Check("clock", "ok", f"{now:%Y-%m-%d %H:%M} UTC")
+
+
+def check_disk(path: Path, usage: Callable[[Path], object] = shutil.disk_usage) -> Check:
+    free = usage(path).free  # type: ignore[attr-defined]
+    text = f"{free / 1024**3:.1f} GiB free on {path}"
+    if free < DISK_ERROR:
+        return Check("disk", "error", text, hint="free space: skyloft gc, prune old backups")
+    if free < DISK_WARN:
+        return Check("disk", "warn", text, hint="skyloft gc; skyloft backup now --keep 5")
+    return Check("disk", "ok", text)
+
+
+def check_backups(backup_root: Path, now: datetime | None = None) -> Check:
+    from skyloft.core.backup import list_snapshots
+
+    snapshots = list_snapshots(backup_root) if backup_root.is_dir() else []
+    if not snapshots:
+        return Check("backup", "warn", "no snapshot yet", hint="skyloft backup now")
+    now = now or datetime.now(UTC)
+    taken = datetime.fromtimestamp(snapshots[-1].stat().st_mtime, UTC)
+    age = now - taken
+    text = f"latest {snapshots[-1].name}, {age.days} day(s) old"
+    if age > BACKUP_MAX_AGE:
+        return Check("backup", "warn", text, hint="skyloft backup now (and schedule it)")
+    return Check("backup", "ok", text)
+
+
+def explain_failure(module: dict[str, object]) -> tuple[str, str]:
+    """One sentence on why a module failed, and the command that fixes it."""
+    module_id = str(module["id"])
+    text = str(module.get("error") or "failed to load")
+    first = text.splitlines()[0]
+    hint = next(
+        (line.split("hint:", 1)[1].strip() for line in text.splitlines() if "hint:" in line),
+        None,
+    )
+    if module.get("state") == "unsupported":
+        return first, hint or f"skyloft module update {module_id}"
+    return first, hint or (
+        f"skyloft module lint modules/{module_id}, then skyloft module update {module_id} "
+        f"(or skyloft module uninstall {module_id})"
+    )
+
+
+def check_modules(modules: list[dict[str, object]]) -> Check:
+    failed = [m for m in modules if m.get("state") != "ok"]
+    if not failed:
+        return Check("modules", "ok", f"{len(modules)} module(s) loaded")
+    details = []
+    for module in failed:
+        sentence, fix = explain_failure(module)
+        details.append(f"{module['id']}: {sentence} → {fix}")
+    return Check(
+        "modules", "error", f"{len(failed)} of {len(modules)} module(s) failed to load",
+        hint="each line ends with the command that fixes it", details=details,
+    )  # fmt: skip
+
+
 def run(
     url: str,
     fetch: Fetch | None = None,
@@ -175,10 +294,18 @@ def run(
     state_root: Path | None = None,
     lock_path: Path | None = None,
     modules_root: Path | None = None,
+    host: tuple[str, int] | None = None,
+    backup_root: Path | None = None,
+    modules: Callable[[], list[dict[str, object]]] | None = None,
+    now: datetime | None = None,
 ) -> tuple[list[Check], int]:
     checks = [check_transport(url, fetch)]
+    if host is not None:
+        checks.append(check_port(*host, serving=checks[0].level != "error"))
+    checks.append(check_clock(now))
     if state_root is not None and state_root.is_dir():
-        checks.append(check_schema(state_root))
+        schema = check_schema(state_root)
+        checks.append(schema)
         if (state_root / "core.db").exists():
             checks.append(check_secrets(state_root))
         if lock_path is not None and modules_root is not None:
@@ -186,4 +313,16 @@ def run(
             machines = lock_path.parent / "machines.toml"
             if machines.is_file():
                 checks.append(check_services(machines, modules_root))
+        checks.append(check_permissions(state_root))
+        checks.append(check_disk(state_root))
+        if backup_root is not None:
+            checks.append(check_backups(backup_root, now))
+        # Loading modules migrates the schema: only once the schema check is clean.
+        if modules is not None and schema.level == "ok":
+            try:
+                checks.append(check_modules(modules()))
+            except Exception as exc:  # the doctor reports, it never crashes
+                first = (str(exc).splitlines() or [type(exc).__name__])[0]
+                checks.append(Check("modules", "error", f"could not load the modules: {first}",
+                                    hint="skyloft modules shows each module's state"))  # fmt: skip
     return checks, max(EXIT[check.level] for check in checks)
