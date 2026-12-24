@@ -95,12 +95,12 @@ pagination where relevant).
 - [x] SSE endpoint with heartbeat, reconnect (`Last-Event-ID`), and role-filtered events. (test_sse)
 - [x] WebSocket support for interactive streams (terminal, CRDT), with the same guard. (test_websocket)
 - [x] Jobs: enqueue, retry with backoff, timeout, cancellation, idempotency key. (test_jobs)
-- [ ] Scheduler: cron, interval and one-shot `run_at`, persisted across restarts, visible
-      in the UI. → P03-07
+- [x] Scheduler: cron, interval and one-shot `run_at`, persisted across restarts, visible
+      in the UI. (test_system_page)
 - [x] Notifications: a message carries a deep link (tab + object) and optional actions
       such as reply; quiet hours are enforced by the core, not by each module.
       (test_notifications)
-- [ ] Job events reach the UI (queued, running, failed, done) without polling. → P03-07
+- [x] Job events reach the UI (queued, running, failed, done) without polling. (test_system_page)
 - [x] A job survives a core restart and resumes or fails with a reason, never disappears. (test_jobs)
 
 ## F. HTTP surface
@@ -128,15 +128,15 @@ pagination where relevant).
 - [x] Runtime tab registry from `/api/system/modules`; group, order, icon, audience. (test_runtime_tabs (served at /api/shell/tabs))
 - [x] Per-tab error boundary and loading state; a broken bundle cannot blank the shell. (test_runtime_tabs)
 - [x] Lazy ESM loading and code splitting per tab; a tab is fetched on first open. (test_runtime_tabs)
-- [ ] UI SDK: `usePrincipal`, `usePermission`, `api` client (base URL, errors, retries),
-      `useEvent`, `useJob`, `useSettings`, toast/dialog primitives. → P03-07
-- [ ] Design tokens and layout primitives so modules look native without importing the
-      shell's internals. → P03-07
-- [ ] Mobile-first: navigation, touch targets, safe areas, upload from camera roll. → P03-07
+- [x] UI SDK: `usePrincipal`, `usePermission`, `api` client (base URL, errors, retries),
+      `useEvent`, `useJob`, `useSettings`, toast/dialog primitives. (test_system_page)
+- [x] Design tokens and layout primitives so modules look native without importing the
+      shell's internals. (test_system_page)
+- [x] Mobile-first: navigation, touch targets, safe areas, upload from camera roll. (test_system_page)
 - [x] PWA manifest + service worker caching the shell only; offline banner. (test_pwa)
 - [x] A new shell build is detected and a reload is offered, never swapped silently. (test_pwa)
-- [ ] Audience filtering: a guest never receives the bundle of a tab they cannot open. → P03-07
-- [ ] Theme (light/dark) and accessibility baseline (focus, labels, contrast). → P03-07
+- [x] Audience filtering: a guest never receives the bundle of a tab they cannot open. (test_system_page)
+- [x] Theme (light/dark) and accessibility baseline (focus, labels, contrast). (test_system_page)
 
 ## H. CLI and deployment
 
@@ -176,7 +176,7 @@ pagination where relevant).
 
 - [x] Structured logs with module id, request id, principal, duration. (test_request_ids, test_observability)
 - [x] `/api/health` (liveness) and `/api/system/ready` (readiness: DB, modules, jobs). (test_api, test_observability)
-- [ ] Per-module health and last error surfaced in `/api/system/modules` and the UI. → P03-07
+- [x] Per-module health and last error surfaced in `/api/system/modules` and the UI. (test_system_page)
 - [x] Audit log queryable by principal, module, action, date; export as JSON. (test_audit)
 - [x] Metrics endpoint (counters, gauges) optional and off by default, no telemetry. (test_observability)
 - [ ] Doctor explains a failed module in one sentence plus the command to fix it. → P08-09

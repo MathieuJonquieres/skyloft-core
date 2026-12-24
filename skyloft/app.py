@@ -40,7 +40,7 @@ from skyloft.core.envelope import install as install_error_envelope
 from skyloft.core.errors import SkyloftError
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
-from skyloft.core.jobs import JobQueue
+from skyloft.core.jobs import OWN_JOBS, JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.logs import configure_logging, request_id_middleware
 from skyloft.core.metrics import Metrics
@@ -118,7 +118,9 @@ def create_app(
     resolver = principal_resolver or trusted_resolver
     # Lifecycle from the shell is for admins; the CLI on the host stays the operator's.
     with suppress(NotImplementedError):  # a custom authorizer decides on its own
-        authorizer.grant({"core:modules.update": Role.ADMIN, NOTIFY_PERMISSION: Role.GUEST})
+        authorizer.grant(
+            {"core:modules.update": Role.ADMIN, NOTIFY_PERMISSION: Role.GUEST, OWN_JOBS: Role.GUEST}
+        )
     registry = ModuleRegistry()
     services = CoreServicesRegistry(
         settings.machines_path,
@@ -140,6 +142,7 @@ def create_app(
     )
     principal_limiter = RateLimiter(settings.principal_rate_per_minute)
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
+    jobs.on_failure = lambda module, message: registry.note_error(module, "job", message)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
     loader = ModuleLoader(
         modules_root=settings.modules_root,
@@ -223,10 +226,8 @@ def create_app(
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
     app.include_router(shell_router)  # tabs for whoever asks, filtered by role
-    app.include_router(uploads_router)
-    app.include_router(
-        notifications_router
-    )  # each principal reads its own inbox  # per-module permission checked in the handler
+    app.include_router(uploads_router)  # per-module permission checked in the handler
+    app.include_router(notifications_router)  # each principal reads its own inbox
     core_guard = make_guard(
         module_id="core",
         authz=authorizer,

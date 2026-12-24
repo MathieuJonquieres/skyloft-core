@@ -27,7 +27,8 @@ FROZEN_PY = {
 }  # fmt: skip
 FROZEN_JS = {
     "SDK_VERSION", "ApiError", "api", "usePrincipal", "usePermission", "useSettings", "toast",
-    "confirm",
+    "confirm", "subscribe", "useEvent", "useJob", "pickFile", "upload", "Stack", "Row", "Card",
+    "Button", "Field", "getTheme", "setTheme",
 }  # fmt: skip
 
 

@@ -133,6 +133,12 @@ def install(app: FastAPI) -> None:
             log.exception("unhandled error in %s on %s %s", where, request.method, request.url.path)
         finally:
             request_id_var.reset(token)
+        if match:
+            runtime = getattr(request.app.state, "skyloft", None)
+            if runtime is not None:
+                runtime.registry.note_error(
+                    match["module"], "route", f"{type(exc).__name__}: {exc}".strip()
+                )
         return envelope(
             request, 500, "internal_error", f"unexpected error in {where}",
             "the request id finds the traceback in the server log",
