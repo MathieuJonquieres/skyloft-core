@@ -8,6 +8,7 @@ A Skyloft module (`{{id}}`), scaffolded with `skyloft module new --template {{te
 uv sync                        # skyloft itself, pytest and ruff
 uv run pytest                  # boots a core with this module only
 uv run ruff check .
+uv run skyloft module lint .   # manifest, SDK range, contracts, imports, size
 ```
 
 Imports come from `skyloft.sdk` only, and a module never imports another module: talk to

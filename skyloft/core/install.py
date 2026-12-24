@@ -125,6 +125,19 @@ def _healthcheck(module_id: str, path: Path, manifest: ModuleManifest) -> None:
             del sys.modules[name]  # the staged copy must not shadow the installed one later
 
 
+def _lint(staged: Path) -> None:
+    """The author's linter, run again on what is about to be installed: errors block."""
+    from skyloft.lint import lint_module
+
+    report = lint_module(staged)
+    if report.errors:
+        raise InstallError(
+            "validate",
+            f"{len(report.errors)} lint error(s)\n" + "\n".join(f.render() for f in report.errors),
+            "the module author must fix these (`skyloft module lint`)",
+        )
+
+
 class Installer:
     def __init__(
         self,
@@ -242,6 +255,7 @@ class Installer:
             on_disk, _ = load_manifest(staged / "module.toml")
             if on_disk.id != manifest.id:
                 raise SkyloftError(f"module.toml id '{on_disk.id}' changed while unpacking")
+            _lint(staged)
             report.steps.append(step)
 
             if manifest.entry.dependencies:
@@ -365,6 +379,8 @@ class Installer:
         step = "unpack"
         try:
             staged = extract(verified, staging / module_id)
+            step = "validate"
+            _lint(staged)
             report.steps += ["verify", "unpack", "validate"]
             if manifest.entry.dependencies:
                 step = "venv"

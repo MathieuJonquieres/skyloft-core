@@ -277,6 +277,25 @@ def module_new(
     typer.echo(f"  next: cd {made.root} && uv sync && uv run pytest")
 
 
+@module_app.command("lint")
+def module_lint(
+    directory: Path = typer.Argument(Path("."), help="Module source directory"),
+    strict: bool = typer.Option(False, "--strict", help="Fail on warnings too"),
+) -> None:
+    """Check a module before it ships: manifest, SDK, contracts, UI, imports, size."""
+    from skyloft.lint import lint_module
+
+    report = lint_module(directory)
+    if report.findings:
+        typer.echo(report.render(), err=True)
+    failed = report.errors or (strict and report.warnings)
+    summary = f"{len(report.errors)} error(s), {len(report.warnings)} warning(s)"
+    if failed:
+        typer.echo(summary, err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{directory}: ok ({summary})")
+
+
 @module_app.command("keygen")
 def module_keygen(
     out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),

@@ -158,6 +158,12 @@ devices-0.1.0.tar.zst
 Left out by `pack`: caches and venvs anywhere, the author's top-level `dist/`, `tests/`,
 `.github/`, `.gitignore`, `pyproject.toml`, `uv.lock`, and every `*.key` / `*.pem` file.
 
+`skyloft module lint [dir] [--strict]` checks the manifest, the SDK range (must admit
+this core, must have an upper bound), contracts and their versions, the UI (no bundled
+React, imports only from the import map or relative), backend imports (`skyloft.sdk` and
+`skyloft.contracts` only, never `modules.*`, never above the module root) and sizes
+(10 MB per file, 25 MB total). Install and update run it again; an error blocks.
+
 A new repository comes from `skyloft module new <id> [--template minimal|tab-job]`: the
 manifest, backend, UI (tab-job), tests on `skyloft.testing.module_client`, CI and README.
 
