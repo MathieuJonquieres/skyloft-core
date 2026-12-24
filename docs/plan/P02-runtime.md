@@ -32,3 +32,9 @@ because of one. Delivered as M1a.
 - **Do**: 36 tests covering manifest, loader and permission seam.
 - **Verify**: `uv run pytest` and `uv run ruff check .`.
 - **Notes**: This is the baseline every later part must keep green.
+
+### P02-07 ⬜ Startup budget and reload semantics (deps: P02-06)
+- **Do**: 50 in-process modules discovered and mounted under 2 s; document and test that
+  an in-process change needs a restart (`restart_required`), a container one does not.
+- **Verify**: a timed test with 50 generated modules; restart flag test.
+- **Notes**: Gate A. The container half is checked again in P08-07.

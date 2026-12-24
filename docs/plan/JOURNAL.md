@@ -575,3 +575,15 @@ Long details live here, never in the step headings. One section per step, same i
   installs `hello` as official and it boots.
 - Open: `--history` still reports the author email on 55 commits and the old path in one
   commit: rewriting public history and creating the official key are owner decisions.
+
+## Gate audit (2026-12-24)
+
+- `core-completeness.md` had most boxes unticked although P02–P09 shipped them. Each item
+  was checked against the code and tests: 79 ticked with the proving test files in
+  brackets, 33 open, each pointing at the step that delivers it.
+- Real gaps found: the core implementations of `services.registry` and
+  `notifications.transport`, `ctx.principal`, user-scoped secrets, `useEvent`/`useJob`,
+  design tokens, audience-filtered bundles, readiness/metrics, principal in logs, CLI
+  `--json`/completion/exit codes, doctor local checks, startup budget.
+- New steps: P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-09, P08-10; P10-05 now
+  waits on all of them. Releasing guide gains key rotation and offline installs.
