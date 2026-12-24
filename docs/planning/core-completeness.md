@@ -27,7 +27,7 @@ with the plan step that delivers it after the arrow · **Fixture** = a module un
       not for the core. **Fixture:** `crash-fake`. (test_error_envelope, test_conformance)
 - [ ] Reload semantics documented and tested: in-process requires restart, container does
       not. → P02-07
-- [ ] Startup budget: 50 modules discovered in under 2 s when none is a container. → P02-07
+- [x] Startup budget: 50 modules discovered in under 2 s when none is a container. (test_startup)
 
 ## B. Contracts
 

@@ -148,6 +148,10 @@ class ModuleLoader:
                 ]
             pending.append((path, manifest, warnings))
 
+        # Fresh code on every boot (see forget_module_code).
+        for _, manifest, _ in pending:
+            forget_module_code(manifest.id)
+
         # Providers must register before consumers: load in rounds, then let the rest fail
         # with an error naming the contract that is missing.
         provided = set(self.contracts.available())
@@ -485,20 +489,35 @@ def _instantiate(provider: object, contract: str) -> object:
     return provider() if callable(provider) else provider
 
 
+def _package_name(module_id: str) -> str:
+    return f"skyloft_mod_{module_id.replace('-', '_')}"
+
+
+def forget_module_code(module_id: str) -> None:
+    """Drop a module's imported code, so the next import reads its files again.
+
+    Called once per module at every boot: a process that builds a second app (an in-place
+    restart, the tests) must never run what an earlier boot imported.
+    """
+    name = _package_name(module_id)
+    for key in [k for k in sys.modules if k == name or k.startswith(f"{name}.")]:
+        del sys.modules[key]
+    importlib.invalidate_caches()
+
+
 def _import_module_package(module_id: str, module_dir: Path) -> ModuleType:
     """Expose the module directory as a package so ``backend.main`` resolves normally.
 
     The package name is derived from the module id, so two modules can never collide in
     ``sys.modules`` even when both have a ``backend`` package.
     """
-    name = f"skyloft_mod_{module_id.replace('-', '_')}"
+    name = _package_name(module_id)
     cached = sys.modules.get(name)
     if cached is not None:
         if list(getattr(cached, "__path__", [])) == [str(module_dir)]:
             return cached
         # Same id, other directory (reinstalled elsewhere): never run the stale code.
-        for key in [k for k in sys.modules if k == name or k.startswith(f"{name}.")]:
-            del sys.modules[key]
+        forget_module_code(module_id)
 
     package = ModuleType(name)
     package.__path__ = [str(module_dir)]

@@ -587,3 +587,14 @@ Long details live here, never in the step headings. One section per step, same i
   `--json`/completion/exit codes, doctor local checks, startup budget.
 - New steps: P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-09, P08-10; P10-05 now
   waits on all of them. Releasing guide gains key rotation and offline installs.
+
+## P02-07
+
+- `test_startup.py`: 50 generated in-process modules boot in under 2 s (measured after a
+  warm-up app so imports of the core are not counted); a module added or edited while
+  running is invisible until the restart, then served.
+- Loader: `forget_module_code(id)` at the start of every boot, so a second app in the same
+  process (in-place restart, tests) never runs code imported earlier. Lint now also
+  catches imports of the internal `skyloft_mod_*` packages.
+- `module-format.md`: "Reload semantics" replaces the stale `skyloft dev` paragraph. The
+  gate item on reload stays open for the container half (P08-07).

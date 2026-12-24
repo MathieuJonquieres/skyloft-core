@@ -295,7 +295,7 @@ def _py_import(name: str, level: int, depth: int) -> tuple[str, str] | None:
         name == allowed or name.startswith(allowed + ".") for allowed in ALLOWED_SKYLOFT
     ):
         return ("core internals are not part of the SDK", "import it from skyloft.sdk")
-    if top == "modules" or top.startswith("skyloft_module_"):
+    if top == "modules" or top.startswith(("skyloft_mod_", "skyloft_module_")):
         return ("modules never import other modules", "require a contract in module.toml")
     return None
 

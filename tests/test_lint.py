@@ -137,6 +137,7 @@ def test_ui_entry_missing(tmp_path: Path) -> None:
         ("import skyloft.app", "core internals"),
         ("from skyloft import config", "core internals"),
         ("from modules.hello.backend import main", "modules never import other modules"),
+        ("import skyloft_mod_hello.backend.main", "modules never import other modules"),
         ("from ... import something", "climbs out of the module"),
     ],
 )
