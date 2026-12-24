@@ -62,6 +62,7 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
 - **`permission(name: 'str') -> 'Callable[[F], F]'`** (function): Declare the permission an endpoint requires.
 - **`Principal`** (class): The identity attached to a request. Exactly one per request, always.
 - **`QuotaExceeded`** (class): Writing ``incoming`` bytes would exceed the module's quota for that space.
+- **`Request`** (class): The incoming HTTP request (FastAPI); pass it to caller_from().
 - **`Role`** (class): Principal roles, lowest to highest: guest, member, admin, owner.
 - **`SDK_VERSION`** (value)
 - **`SecretScopeError`** (class): The module asked for a secret outside its declared ``[permissions] secrets``.

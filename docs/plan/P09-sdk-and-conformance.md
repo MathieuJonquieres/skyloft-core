@@ -15,10 +15,11 @@ behave like real modules — before any real module exists.
 - **Notes**: New capability later = new contract, never a semantic change. `skyloft/contracts/` (12
   contracts), `name@range` refs, `Caller` + central redaction; reference lists them.
 
-### P09-03 ⬜ Conformance kit and fixtures (deps: P09-02, P05-04, P07-01)
+### P09-03 ✅ Conformance kit and fixtures (deps: P09-02, P05-04, P07-01)
 - **Do**: fake devices/ai/chat/container/crash modules; happy path, down, timeout, partial.
 - **Verify**: every contract and lifecycle transition runs in CI.
-- **Notes**: Fixtures live in `tests/fixtures/`, never ship.
+- **Notes**: Fixtures live in `tests/fixtures/`, never ship. `skyloft.testing` kit (ships for authors);
+  `.github/workflows/ci.yml` runs every check.
 
 ### P09-04 ⬜ `module new` and template repository (deps: P09-03, P08-05)
 - **Do**: scaffold manifest, backend, UI, tests, CI, README, signing.

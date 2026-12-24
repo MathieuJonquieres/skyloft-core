@@ -1,0 +1,17 @@
+[module]
+id          = "fake-chat"
+name        = "Fake chat"
+version     = "1.0.0"
+api         = "1"
+sdk         = "^1.0"
+description = "Test fixture: consumes ai.inference."
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"
+
+[requires]
+contracts = ["ai.inference@^1.0"]
+
+[access]
+"fake-chat:ask" = "member"

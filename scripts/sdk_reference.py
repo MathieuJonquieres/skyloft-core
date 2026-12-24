@@ -27,6 +27,7 @@ EXTERNAL = {
     "APIRouter": "FastAPI router a module's register() returns; mounted under /api/m/<id>.",
     "HTTPException": "FastAPI HTTP error; rendered in the core's error envelope.",
     "WebSocket": "Starlette WebSocket, for routes under the module guard.",
+    "Request": "The incoming HTTP request (FastAPI); pass it to caller_from().",
     "WebSocketDisconnect": "Raised when the client closes a WebSocket.",
 }
 

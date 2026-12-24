@@ -259,10 +259,15 @@ class ModuleLoader:
                     tags=[f"module:{module_id}"],
                 )
 
+            provider = None
             for contract in manifest.provides.contracts:
+                if provider is None:  # one instance serves every contract of the module
+                    provider = _instantiate(
+                        self._provider_object(module_id, path, manifest), contract
+                    )
                 self.contracts.provide(
                     contract,
-                    self._provider_object(module_id, path, manifest),
+                    provider,
                     source=module_id,
                     version=manifest.provides.versions.get(contract),
                 )
@@ -463,6 +468,21 @@ class ModuleLoader:
                 )
             obj = getattr(obj, attr)
         return obj
+
+
+def _instantiate(provider: object, contract: str) -> object:
+    """``entry.provider`` may name an instance or a factory: call a factory once.
+
+    A provider object that already implements the contract's Protocol is used as is.
+    """
+    from skyloft.contracts import CONTRACTS
+
+    if isinstance(provider, type):
+        return provider()  # a class has the Protocol's attributes too: instantiate it
+    spec = CONTRACTS.get(contract)
+    if spec is not None and isinstance(provider, spec.protocol):
+        return provider
+    return provider() if callable(provider) else provider
 
 
 def _import_module_package(module_id: str, module_dir: Path) -> ModuleType:

@@ -15,29 +15,30 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
 | P07 — HTTP surface | ✅ | 6/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | 🔄 | 6/8 | P02, P04, P07 |
-| P09 — SDK and conformance | 🔄 | 2/6 | P03, P05, P06, P07, P08 |
+| P09 — SDK and conformance | 🔄 | 3/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**53 / 77 steps done.**
+**54 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
-- P09-03 ⬜ Conformance kit and fixtures — `P09-sdk-and-conformance.md`
+- P09-04 ⬜ `module new` and template repository — `P09-sdk-and-conformance.md`
+- P10-01 ⬜ Upgrade and downgrade proof — `P10-freeze-1.0.md`
 - P10-02 ⬜ Security pass and threat model — `P10-freeze-1.0.md`
 
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P09-04 `module new` and template repository — waiting on P09-03
 - P09-05 `module lint` — waiting on P09-04
 - P09-06 Authoring guide — waiting on P09-04, P09-05
-- P10-01 Upgrade and downgrade proof — waiting on P09-03
 - P10-03 Compatibility policy enforced by tests — waiting on P10-01
 - P10-04 Release artifacts and clean repository — waiting on P10-02, P10-03
 - P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
+- P20-03 `storage-s3` — first remote backend — waiting on P20-02
+- P20-04 `ai` + `voice` — waiting on P20-01

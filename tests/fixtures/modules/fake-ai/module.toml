@@ -1,0 +1,21 @@
+[module]
+id          = "fake-ai"
+name        = "Fake AI"
+version     = "1.0.0"
+api         = "1"
+sdk         = "^1.0"
+description = "Test fixture: one model per reachable machine, consumes devices.inventory."
+
+[entry]
+runtime  = "python"
+backend  = "backend.main:register"
+provider = "backend.main:provider"
+
+[provides]
+contracts = ["ai.inference@1.0"]
+
+[requires]
+contracts = ["devices.inventory@^1.0"]
+
+[access]
+"fake-ai:read" = "guest"

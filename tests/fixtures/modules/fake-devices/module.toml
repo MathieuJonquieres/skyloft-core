@@ -1,0 +1,16 @@
+[module]
+id          = "fake-devices"
+name        = "Fake devices"
+version     = "1.0.0"
+api         = "1"
+sdk         = "^1.0"
+description = "Test fixture: an inventory with selectable failure modes."
+
+[entry]
+runtime  = "python"
+backend  = "backend.main:register"
+provider = "backend.main:Inventory"
+
+[provides]
+contracts = ["devices.inventory@1.0"]
+

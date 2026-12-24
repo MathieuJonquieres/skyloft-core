@@ -1,0 +1,11 @@
+[module]
+id          = "crash"
+name        = "Crash"
+version     = "1.0.0"
+api         = "1"
+sdk         = "^1.0"
+description = "Test fixture: fails at register."
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"

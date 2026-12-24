@@ -20,7 +20,7 @@ FROZEN_PY = {
     "BlobDeleter", "Caller", "ContractCallError", "ContractUnavailable",
     "ContractVersionMismatch", "caller_from", "contracts", "DeviceFacts", "DevicesInventory", "Endpoint",
     "Forbidden", "HTTPException", "JobError", "JobRun", "Machine", "ModuleContext",
-    "ModuleStorage", "ModuleUploads", "ModuleWebhooks", "Principal", "QuotaExceeded", "Role",
+    "ModuleStorage", "ModuleUploads", "ModuleWebhooks", "Principal", "QuotaExceeded", "Request", "Role",
     "SecretScopeError", "SecretUnavailable", "ServicesRegistry", "Upload", "UploadError",
     "Usage", "WebSocket", "WebSocketDisconnect", "WebhookRefused", "permission", "sign",
     "stream_response",
