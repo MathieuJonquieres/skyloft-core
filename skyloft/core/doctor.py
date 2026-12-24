@@ -103,6 +103,26 @@ def check_schema(state_root: Path) -> Check:
     return Check("schema", "ok", f"core schema {schema.current:04d}, current")
 
 
+def check_secrets(state_root: Path) -> Check:
+    from skyloft.core.db import core_db_path
+    from skyloft.core.secrets import expiring_secrets
+
+    due = expiring_secrets(core_db_path(state_root))
+    if not due:
+        return Check("secrets", "ok", "no secret expired or expiring within 14 days")
+    expired = [info for info in due if info.expired()]
+    details = [
+        f"{info.scope}/{info.name}: {'expired' if info.expired() else 'expires'} {info.expires_at}"
+        for info in due
+    ]
+    return Check(
+        "secrets", "error" if expired else "warn",
+        f"{len(expired)} expired, {len(due) - len(expired)} expiring soon",
+        hint="skyloft secret set <name> --module <id> --expires <date> (docs/guides/secrets.md)",
+        details=details,
+    )  # fmt: skip
+
+
 def check_lock(lock_path: Path, modules_root: Path) -> Check:
     from skyloft.core.lockfile import LockError, Lockfile, drift
 
@@ -131,6 +151,8 @@ def run(
     checks = [check_transport(url, fetch)]
     if state_root is not None and state_root.is_dir():
         checks.append(check_schema(state_root))
+        if (state_root / "core.db").exists():
+            checks.append(check_secrets(state_root))
         if lock_path is not None and modules_root is not None:
             checks.append(check_lock(lock_path, modules_root))
     return checks, max(EXIT[check.level] for check in checks)

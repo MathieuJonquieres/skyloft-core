@@ -61,8 +61,12 @@ optional module installed later. So:
   or a key that may be the owner's id;
 - settings and secrets have an instance-level value; per-user preferences are extra.
 
-The principal is still there when you need it: `caller_from(request).principal` gives
-`id`, `name` and `role`. Treat the id as an opaque string.
+The principal is still there when you need it: `ctx.principal` during a request or a
+socket (or `caller_from(request)` for the network too) gives `id`, `name` and `role`.
+Treat the id as an opaque string. A job remembers who queued it: check permissions for
+that principal with `ctx.require("<id>:write", job.principal)`; a denial fails the job
+without retry. Personal tokens go through `ctx.set_user_secret` / `ctx.user_secret`
+([secrets guide](secrets.md)).
 
 ```python
 from skyloft.sdk import Request, caller_from, permission

@@ -26,7 +26,7 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
 - **`Forbidden`** (class): The principal lacks a permission (rendered as 403).
 - **`HTTPException`** (class): FastAPI HTTP error; rendered in the core's error envelope.
 - **`JobError`** (class): A job cannot be queued or run (unknown kind, bad payload).
-- **`JobRun`** (class): What a handler sees: its payload, the attempt number and a cancel flag.
+- **`JobRun`** (class): What a handler sees: payload, attempt, a cancel flag, and who queued the job.
   - `cancel_requested` (property)
   - `progress(self, percent: 'float', message: 'str | None' = None) -> 'None'`: Report progress (0-100). Stored, and pushed to the UI as ``core.job.progress``.
 - **`Machine`** (class): A machine of the inventory, as ``devices.inventory`` returns it.
@@ -37,15 +37,19 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
   - `enqueue(self, kind: 'str', payload: 'dict[str, Any] | None' = None, *, idempotency_key: 'str | None' = None, delay: 'timedelta | None' = None) -> 'str'`: Queue one of this module's jobs; returns the job id.
   - `file_response(self, relative: 'str | Path', *, filename: 'str | None' = None, inline: 'bool' = True, media_type: 'str | None' = None) -> 'FileResponse'`: Serve a file of this module's state directory, with Range (video seek, resume).
   - `job(self, kind: 'str') -> 'Callable[[F], F]'`: Register the handler of a job kind declared in ``[[jobs]]`` of the manifest.
+  - `principal` (property): Who is calling, inside a request or a socket; ``None`` elsewhere (use job.principal).
   - `publish(self, topic: 'str', data: 'dict[str, Any] | None' = None, *, permission: 'str | None' = None, to: 'str | None' = None) -> 'int'`: Publish ``<module>.<name>`` to the principals allowed ``permission``.
+  - `require(self, permission: 'str', principal: 'Principal | None' = None) -> 'Principal'`: Raise ``Forbidden`` unless ``principal`` (default: the caller) holds ``permission``.
   - `schedule_cron(self, schedule_id: 'str', job: 'str', expression: 'str', tz: 'str' = 'UTC', payload: 'dict[str, Any] | None' = None) -> 'None'`
   - `schedule_every(self, schedule_id: 'str', job: 'str', every: 'timedelta', payload: 'dict[str, Any] | None' = None) -> 'None'`
   - `schedule_once(self, schedule_id: 'str', job: 'str', run_at: 'datetime', payload: 'dict[str, Any] | None' = None) -> 'None'`: Run ``job`` once at ``run_at`` (aware). Same id again replaces it.
   - `secret(self, name: 'str') -> 'str'`: Read one of this module's secrets.
+  - `set_user_secret(self, name: 'str', value: 'str', principal: 'Principal | None' = None, *, expires_at: 'datetime | None' = None) -> 'None'`: Store the calling user's value (e.g. a token pasted in the module's tab).
   - `settings` (property): This module's effective settings (stored value, else default). Read fresh each time.
   - `storage` (property): Quota accounting and blob references for this module (see ``core.storage``).
   - `unschedule(self, schedule_id: 'str') -> 'bool'`
   - `uploads` (property): Complete resumable uploads addressed to this module, to claim into its state.
+  - `user_secret(self, name: 'str', principal: 'Principal | None' = None) -> 'str'`: Read a secret of the calling user (a personal token), for this module.
   - `webhooks` (property): Signature checks for webhooks received on this module's ``[public]`` routes.
 - **`ModuleStorage`** (class): ``ctx.storage``: the same hooks with the module id fixed.
   - `add(self, space: 'str', delta: 'int') -> 'None'`
