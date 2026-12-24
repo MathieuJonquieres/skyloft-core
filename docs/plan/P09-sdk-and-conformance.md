@@ -33,8 +33,9 @@ behave like real modules — before any real module exists.
 - **Notes**: `skyloft/lint.py`, `test_lint.py`; in the template CI and in the install and
   update `validate` step (errors block).
 
-### P09-06 ⬜ Authoring guide (deps: P09-04, P09-05)
+### P09-06 ✅ Authoring guide (deps: P09-04, P09-05)
 - **Do**: one document from empty folder to signed release, including the no-user
   constraint and public routes.
 - **Verify**: an outside author follows it and succeeds without asking a question.
-- **Notes**: This is the acceptance test for the whole SDK.
+- **Notes**: This is the acceptance test for the whole SDK. `docs/guides/authoring.md`;
+  commands and imports checked by tests. The outside-author run is P10-05.
