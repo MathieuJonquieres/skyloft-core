@@ -609,3 +609,17 @@ Long details live here, never in the step headings. One section per step, same i
   by state (`JobQueue.counts()`); 404 with a hint when off.
 - `core/current.py`: `principal_var`, set by the guard and the core routes; every log
   record carries `principal_id`, printed as `principal=` (text) or `"principal"` (JSON).
+
+## P06-05
+
+- `ctx.principal` (request-scoped `principal_var`), `ctx.require(perm, principal=None)`
+  for jobs and sockets. Jobs store who queued them (migration 0011, `JobRun.principal`,
+  `principal` in job listings); a `Forbidden` in a job fails it at once, no retry.
+- User secrets: `ctx.user_secret` / `ctx.set_user_secret`, scope
+  `user:<id>:module:<id>`, the module scope in `trusted` mode or without a principal;
+  names still limited to `[permissions] secrets`.
+- Secret audit rows carry the requesting principal (system otherwise).
+- `SecretStore.rekey` (one transaction, all or nothing) and `skyloft secret rotate-key`
+  (key staged in `secrets.key.next`, core must be stopped, refused for an env key).
+- Doctor `secrets` check without the key: expired → error, within 14 days → warn.
+- `docs/guides/secrets.md`; authoring guide updated.

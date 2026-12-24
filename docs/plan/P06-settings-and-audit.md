@@ -27,8 +27,9 @@ is attributable.
 - **Notes**: The UI shows the id in the error toast (P07-05 envelope). Done in
   `skyloft/core/logs.py`; `SKYLOFT_LOG_FORMAT=json` for collectors.
 
-### P06-05 ⬜ Principal in handlers, per-user secrets, secret expiry (deps: P06-04, P04-02)
+### P06-05 ✅ Principal in handlers, per-user secrets, secret expiry (deps: P06-04, P04-02)
 - **Do**: `ctx.principal` during a request; user-scoped secrets with instance fallback in
   `trusted` mode; `authz.require` from jobs and sockets; expiry in doctor; rotation guide.
 - **Verify**: tests for each, including a job checking a permission.
-- **Notes**: Gate C and D.
+- **Notes**: Gate C and D. `test_principal_secrets.py`, [secrets guide](../guides/secrets.md);
+  a job remembers its principal; `skyloft secret rotate-key`.

@@ -26,8 +26,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from skyloft.core.authz import Principal, Role
 from skyloft.core.db import connect
-from skyloft.core.errors import SkyloftError
+from skyloft.core.errors import Forbidden, SkyloftError
 from skyloft.core.events import EventBus
 from skyloft.core.logs import module_var, request_id_var
 
@@ -72,7 +73,10 @@ class JobSpec:
 
 @dataclass(slots=True)
 class JobRun:
-    """What a handler sees: its payload, the attempt number and a cancel flag."""
+    """What a handler sees: payload, attempt, a cancel flag, and who queued the job.
+
+    Check a permission for that principal with ``ctx.require(perm, job.principal)``.
+    """
 
     id: str
     module: str
@@ -80,6 +84,7 @@ class JobRun:
     payload: dict[str, Any]
     attempt: int
     _queue: JobQueue = field(repr=False)
+    principal: Principal | None = None  # who queued it; None for the core or a schedule
 
     @property
     def cancel_requested(self) -> bool:
@@ -128,6 +133,7 @@ class JobQueue:
         *,
         idempotency_key: str | None = None,
         delay: timedelta | None = None,
+        principal: Principal | None = None,
     ) -> str:
         """Store a job and return its id. Same idempotency key → same job, not a new one."""
         spec = self._specs.get((module, kind))
@@ -151,8 +157,8 @@ class JobQueue:
                     return row["id"]
             conn.execute(
                 "INSERT INTO jobs (id, module, kind, payload, max_attempts, timeout_s, "
-                "idempotency_key, run_after, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "idempotency_key, run_after, created_at, updated_at, principal) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     job_id,
                     module,
@@ -164,6 +170,7 @@ class JobQueue:
                     _iso(now + (delay or timedelta())),
                     _iso(now),
                     _iso(now),
+                    _principal_json(principal),
                 ),
             )
         finally:
@@ -311,6 +318,7 @@ class JobQueue:
             payload=json.loads(job["payload"]),
             attempt=job["attempts"],
             _queue=self,
+            principal=_principal_from(job.get("principal")),
         )
         try:
             if inspect.iscoroutinefunction(spec.handler):
@@ -324,6 +332,9 @@ class JobQueue:
             self._finish(job["id"], CANCELLED, error="cancelled while running")
         except TimeoutError:
             self._retry_or_fail(job, f"timed out after {job['timeout_s']:g} s")
+        except Forbidden as exc:  # a denial does not heal with time: fail, never retry
+            log.warning("job %s (%s/%s) refused: %s", job["id"], job["module"], job["kind"], exc)
+            self._finish(job["id"], FAILED, error=f"Forbidden: {exc}")
         except Exception as exc:
             log.warning("job %s (%s/%s) failed: %s", job["id"], job["module"], job["kind"], exc)
             self._retry_or_fail(job, f"{type(exc).__name__}: {exc}")
@@ -450,9 +461,31 @@ class JobQueue:
         self._wake = None
 
 
+def _principal_json(principal: Principal | None) -> str | None:
+    if principal is None:
+        return None
+    return json.dumps(
+        {
+            "id": principal.id,
+            "name": principal.name,
+            "role": str(principal.role),
+            "auth": principal.auth,
+        }
+    )
+
+
+def _principal_from(raw: str | dict[str, Any] | None) -> Principal | None:
+    if not raw:
+        return None
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    return Principal(id=data["id"], name=data["name"], role=Role(data["role"]), auth=data["auth"])
+
+
 def _public(row: Any) -> dict[str, Any]:
     job = dict(row)
     job["payload"] = json.loads(job["payload"])
     job["result"] = json.loads(job["result"]) if job["result"] is not None else None
     job["cancel_requested"] = bool(job["cancel_requested"])
+    if job.get("principal"):
+        job["principal"] = json.loads(job["principal"])
     return job

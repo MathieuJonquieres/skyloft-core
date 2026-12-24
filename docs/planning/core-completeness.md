@@ -63,13 +63,13 @@ pagination where relevant).
 - [x] `[access]` role floors in `module.toml`, registered at load.
 - [x] `/api/system/*` operator-only; `/api/health` public.
 - [x] `trusted` mode resolver: synthetic owner, no user record, no login.
-- [ ] `ctx.principal` available inside a handler without reading `request.state` manually. → P06-05
+- [x] `ctx.principal` available inside a handler without reading `request.state` manually. (test_principal_secrets)
 - [x] Fact visibility: a DTO field can be marked for a minimum role and is stripped by the
       core, not by the module (guest sees `up`, never an address or an SSH user). (test_contracts_versioned)
-- [ ] Per-user secrets: `secret()` resolves to the user scope when `accounts` is active,
-      falls back to the instance scope in `trusted` mode. → P06-05
-- [ ] `authz.require(principal, permission)` usable from a job or a websocket, not only a
-      route. → P06-05
+- [x] Per-user secrets: `secret()` resolves to the user scope when `accounts` is active,
+      falls back to the instance scope in `trusted` mode. (test_principal_secrets)
+- [x] `authz.require(principal, permission)` usable from a job or a websocket, not only a
+      route. (test_principal_secrets)
 - [x] Sessions and CSRF story defined for cookie-based auth (P11 depends on it). (ADR-012 §7, accounts-and-permissions)
 - [x] Audit records the principal for every mutating route and every secret access. (test_audit)
 
@@ -78,11 +78,11 @@ pagination where relevant).
 - [x] Core SQLite: WAL, foreign keys, busy timeout, one connection per request scope. (test_db)
 - [x] Transactional migration runner: ordered, idempotent, fails closed, records version. (test_db)
 - [x] One database per module, created on install, backed up by the core engine. (test_module_db, test_backup)
-- [ ] Secret store: encrypted at rest, master key from env or `state/secrets.key` (0600),
-      per-module namespace, scope patterns enforced, rotation documented. → P06-05
+- [x] Secret store: encrypted at rest, master key from env or `state/secrets.key` (0600),
+      per-module namespace, scope patterns enforced, rotation documented. (test_secrets, test_principal_secrets; docs/guides/secrets.md)
 - [x] Secret access is audited; listing returns names and metadata, never values. (test_audit, test_secrets)
-- [ ] Secrets may carry an expiry date; the core warns ahead of it (UI, notification,
-      `doctor`) and documents the rotation path. → P06-05
+- [x] Secrets may carry an expiry date; the core warns ahead of it (UI, notification,
+      `doctor`) and documents the rotation path. (test_secrets, test_principal_secrets)
 - [x] Backups: consistent snapshot of core DB + module DBs + state dirs, with a manifest of
       schema versions; restore refuses a future schema it cannot migrate. (test_backup)
 - [x] The last successful restore test is recorded; a reminder fires when it is too old. (test_backup)

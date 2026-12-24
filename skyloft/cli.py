@@ -195,6 +195,23 @@ def secret_list(
         typer.echo(f"{info.scope:<20} {info.name:<28} expires {info.expires_at or '-'}{mark}")
 
 
+@secret_app.command("rotate-key")
+def secret_rotate_key() -> None:
+    """Re-encrypt every secret under a new master key (core stopped). Back up first."""
+    from skyloft.config import Settings
+    from skyloft.core.secrets import rotate_master_key
+
+    settings = Settings()
+    if _core_running(settings):
+        raise _fail(Exception("the core is running: stop it first\n  hint: systemctl stop skyloft"))
+    try:
+        count = rotate_master_key(settings.state_root)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"{count} secret(s) re-encrypted; new key in {settings.state_root / 'secrets.key'}")
+    typer.echo("  back it up apart from the instance: snapshots leave it out by default")
+
+
 @secret_app.command("rm")
 def secret_rm(name: str, module: str | None = ModuleOption) -> None:
     """Delete a secret."""

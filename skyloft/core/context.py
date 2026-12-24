@@ -13,16 +13,23 @@ from typing import Any, TypeVar
 
 from starlette.responses import FileResponse
 
-from skyloft.core.authz import Authorizer
+from skyloft.core.authz import Authorizer, Principal
 from skyloft.core.contracts import ContractRegistry
+from skyloft.core.current import principal_var
 from skyloft.core.db import MODULE_DB, connect
-from skyloft.core.errors import ManifestError, SecretScopeError, SecretUnavailable, SkyloftError
+from skyloft.core.errors import (
+    Forbidden,
+    ManifestError,
+    SecretScopeError,
+    SecretUnavailable,
+    SkyloftError,
+)
 from skyloft.core.events import EventBus
 from skyloft.core.http import file_response
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
 from skyloft.core.scheduler import ScheduleDef, Scheduler
-from skyloft.core.secrets import SecretStore, module_scope
+from skyloft.core.secrets import SecretStore, module_scope, user_scope
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.settings import module_scope as settings_scope
 from skyloft.core.storage import ModuleStorage, Storage
@@ -100,8 +107,30 @@ class ModuleContext:
                 "no job queue is configured\n  hint: start the module through the core"
             )
         return self.jobs.enqueue(
-            self.module_id, kind, payload, idempotency_key=idempotency_key, delay=delay
+            self.module_id,
+            kind,
+            payload,
+            idempotency_key=idempotency_key,
+            delay=delay,
+            principal=principal_var.get(),  # the job remembers who asked (job.principal)
         )
+
+    @property
+    def principal(self) -> Principal | None:
+        """Who is calling, inside a request or a socket; ``None`` elsewhere (use job.principal)."""
+        return principal_var.get()
+
+    def require(self, permission: str, principal: Principal | None = None) -> Principal:
+        """Raise ``Forbidden`` unless ``principal`` (default: the caller) holds ``permission``.
+
+        For jobs (``ctx.require(perm, job.principal)``) and sockets, where no route decorator
+        applies. Returns the principal that was checked.
+        """
+        who = principal or self.principal
+        if who is None:
+            raise Forbidden(permission, "nobody")
+        self.authz.require(who, permission)
+        return who
 
     @property
     def db_path(self) -> Path:
@@ -250,3 +279,35 @@ class ModuleContext:
                 f"  hint: start the module through the core (create_app), not by hand"
             )
         return self.secrets.get(module_scope(self.module_id), name)
+
+    def _user_scope(self, name: str, principal: Principal | None) -> str:
+        allowed = self.manifest.permissions.secrets
+        if not _in_scope(name, allowed):
+            raise SecretScopeError(self.module_id, name, allowed)
+        if self.secrets is None:
+            raise SecretUnavailable(
+                f"secret '{name}' is in scope but no secret store is configured.\n"
+                f"  hint: start the module through the core (create_app), not by hand"
+            )
+        who = principal or self.principal
+        return user_scope(self.module_id, who)
+
+    def user_secret(self, name: str, principal: Principal | None = None) -> str:
+        """Read a secret of the calling user (a personal token), for this module.
+
+        With ``accounts`` each user has their own value. In ``trusted`` mode, and for a job
+        queued by the core, it is the module's instance secret: the same as ``secret()``.
+        """
+        return self.secrets.get(self._user_scope(name, principal), name)  # type: ignore[union-attr]
+
+    def set_user_secret(
+        self,
+        name: str,
+        value: str,
+        principal: Principal | None = None,
+        *,
+        expires_at: datetime | None = None,
+    ) -> None:
+        """Store the calling user's value (e.g. a token pasted in the module's tab)."""
+        scope = self._user_scope(name, principal)
+        self.secrets.set(scope, name, value, expires_at=expires_at)  # type: ignore[union-attr]
