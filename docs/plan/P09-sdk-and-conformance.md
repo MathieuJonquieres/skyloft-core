@@ -27,10 +27,11 @@ behave like real modules — before any real module exists.
 - **Notes**: Templates `minimal` and `tab-job` in `skyloft/templates`; `test_scaffold.py`
   runs their own tests, packs, installs. `pack` drops dev files and keys.
 
-### P09-05 ⬜ `module lint` (deps: P09-04)
+### P09-05 ✅ `module lint` (deps: P09-04)
 - **Do**: manifest, SDK range, unknown contracts, bundled React, forbidden imports, size.
 - **Verify**: each violation has a test and an actionable message.
-- **Notes**: Runs in the template CI and before install.
+- **Notes**: `skyloft/lint.py`, `test_lint.py`; in the template CI and in the install and
+  update `validate` step (errors block).
 
 ### P09-06 ⬜ Authoring guide (deps: P09-04, P09-05)
 - **Do**: one document from empty folder to signed release, including the no-user

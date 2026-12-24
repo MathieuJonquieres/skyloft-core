@@ -498,3 +498,16 @@ Long details live here, never in the step headings. One section per step, same i
 - `test_scaffold.py`: each template passes its own pytest, ruff and format; packs signed,
   installs as community, boots. Bad id/template/non-empty target refused with a hint.
 - Fix: `modules/hello/ui/dist/` was ignored by `dist/` in `.gitignore` and never committed.
+
+## P09-05
+
+- `skyloft/lint.py`: `lint_module(dir) -> LintReport` (errors, warnings); findings render
+  as `level: path: field: message` + `hint:`. CLI `skyloft module lint [dir] [--strict]`.
+- Rules: manifest parse; SDK admits this core and has an upper bound; contracts known, a
+  provided version equal to the core's, a required range admitting it; UI without React
+  internals markers and with only import-map, relative or own `/api/m/<id>/` imports;
+  backend AST imports limited to `skyloft.sdk` / `skyloft.contracts`, no `modules.*`, no
+  relative import above the root; 10 MB per file, 25 MB total (warning above 5 MB).
+- Lint walks the packed file set (`artifacts.files_to_pack`), so `tests/` may import core
+  internals. Installer runs it on the staged tree in install and update (`validate`).
+- Template CI and README gain the lint step.

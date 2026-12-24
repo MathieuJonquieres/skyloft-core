@@ -160,7 +160,8 @@ DEV_ONLY = frozenset(
 SECRET_SUFFIXES = (".key", ".pem")
 
 
-def _files(module_dir: Path) -> list[Path]:
+def files_to_pack(module_dir: Path) -> list[Path]:
+    """What `pack` puts in the artifact, in order."""
     out = []
     for path in sorted(module_dir.rglob("*")):
         relative = path.relative_to(module_dir)
@@ -178,7 +179,7 @@ def pack(module_dir: Path, out_dir: Path, private_key: Ed25519PrivateKey | None)
     """Build ``<id>-<version>.tar.gz`` with checksums and, given a key, a signature."""
     text = (module_dir / "module.toml").read_text(encoding="utf-8")
     manifest = parse_manifest_text(text, module_dir / "module.toml")
-    files = _files(module_dir)
+    files = files_to_pack(module_dir)
     lines = [
         f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(module_dir).as_posix()}"
         for p in files
