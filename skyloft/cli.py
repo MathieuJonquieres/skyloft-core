@@ -107,6 +107,7 @@ def doctor(
         host=(settings.host, settings.port),
         backup_root=settings.backup_root,
         modules=loaded if settings.modules_root.is_dir() else None,
+        deployment=settings.home,
     )
     if as_json:
         _echo_json({"exit_code": code, "checks": [check.to_dict() for check in checks]})
@@ -114,6 +115,59 @@ def doctor(
         for check in checks:
             typer.echo(check.render())
     raise typer.Exit(code)
+
+
+@app.command("init")
+def init_command(
+    hostname: str = typer.Option(..., "--hostname", help="Final name the browser uses"),
+    name: str = typer.Option("home", "--name", help="Instance name, kebab-case"),
+    port: int = typer.Option(8000, "--port", help="Core port, published on 127.0.0.1"),
+    proxy: str = typer.Option("caddy", "--proxy", help="caddy (HTTPS) or none"),
+    backups: str = typer.Option("backups", "--backups", help="Local backup target"),
+    remote: str | None = typer.Option(None, "--remote", help="Offsite backup target"),
+    change_hostname: bool = typer.Option(
+        False, "--change-hostname", help="Accept a new hostname (signs passkeys out)"
+    ),
+    directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
+) -> None:
+    """Create a deployment root: skyloft.toml, machines.toml, modules/, state/."""
+    from skyloft.deploy import init_instance
+
+    try:
+        report = init_instance(
+            directory, name=name, hostname=hostname, port=port, proxy=proxy,
+            backups=backups, remote=remote, change_hostname=change_hostname,
+        )  # fmt: skip
+    except SkyloftError as exc:
+        raise _fail(exc, ExitCode.USAGE) from None
+    for item in report.written:
+        typer.echo(f"wrote {item}")
+    for item in report.kept:
+        typer.echo(f"kept  {item}")
+    for warning in report.warnings:
+        typer.echo(f"warning: {warning}", err=True)
+    typer.echo(f"  next: cd {directory} && skyloft make")
+
+
+@app.command("make")
+def make_command(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print the plan, change nothing"),
+    directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
+    gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
+) -> None:
+    """Preflight, generate Compose, pull, start, health gate, print the URL. Idempotent."""
+    from skyloft.deploy import make
+
+    try:
+        report = make(directory.resolve(), dry_run=dry_run, gate_seconds=gate)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    for step in report.steps:
+        typer.echo(step)
+    if report.dry_run:
+        typer.echo("dry run: nothing written or started")
+        return
+    typer.echo(f"Skyloft is up: {report.url}")
 
 
 @app.command("modules")

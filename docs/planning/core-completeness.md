@@ -141,12 +141,12 @@ pagination where relevant).
 ## H. CLI and deployment
 
 - [ ] `skyloft init`: instance name, hostname, paths, optional remote, writes
-      `skyloft.toml`. → P08-06
+      `skyloft.toml`. Code done (test_deploy); VM run → P08-06
 - [ ] `skyloft make`: idempotent, `--dry-run`, generates Compose, builds, starts, health
-      gate, prints the URL. → P08-06
+      gate, prints the URL. Code done against a fake Docker (test_deploy); VM run → P08-06
 - [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
       disk space, backup age, module state — one line per check, exit code meaningful.
-      Host checks done (test_cli); Docker, Compose, HTTPS → P08-06
+      Host and Docker checks done (test_cli, test_deploy); VM run → P08-06
 - [x] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev. (test_cli)
 - [x] `skyloft module install/uninstall/update/list/info/audit`, `--dry-run`, `--purge`,
       `--trust`. (test_cli)
@@ -159,7 +159,8 @@ pagination where relevant).
 ## I. Lifecycle and distribution
 
 - [x] Presence = installed; no enable flag anywhere.
-- [ ] `skyloft.lock` written on install, committed, read on `make`; drift detected. → P08-06
+- [ ] `skyloft.lock` written on install, committed, read on `make`; drift detected.
+      Code done (test_lockfile, test_deploy); VM run → P08-06
 - [x] Artifact verification: sha256 + Ed25519, trust levels (`official`, `community`,
       `--trust`), key rotation documented. (test_artifacts; key rotation in releasing.md)
 - [x] Install transaction: verify → unpack to temp → validate manifest → venv → migrate →
@@ -213,8 +214,8 @@ pagination where relevant).
 - [x] Secrets never logged, never returned by an API, never in an error message.
 - [x] Dependency audit in CI; pinned lockfile.
 - [x] Public routes rate limited and replay-protected.
-- [ ] Container modules run non-root, read-only root where possible, no host network by
-      default. → P08-07
+- [x] Container modules run non-root, read-only root where possible, no host network by
+      default. (test_deploy: fragments hardened or refused)
 
 ## Deliberately out of scope for 1.0
 

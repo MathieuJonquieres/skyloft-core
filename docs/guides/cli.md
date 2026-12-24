@@ -7,6 +7,8 @@ the commands, the read commands that take `--json`, completion and the exit code
 
 | Command | What it does |
 |---|---|
+| `skyloft init --hostname <name>` | Write a deployment root (`skyloft.toml`); see deploy.md. |
+| `skyloft make [--dry-run]` | Preflight, generate Compose, pull, start, health gate. |
 | `skyloft serve [--host] [--port]` | Start the core. `--reload` only with `SKYLOFT_DEV=1`. |
 | `skyloft doctor [--url] [--json]` | Check the instance and its host, one line per check. |
 | `skyloft modules [--json]` | Discovered modules, state and errors. |
@@ -55,4 +57,5 @@ Stable from 1.0 (`skyloft/exit_codes.py`):
 `clock`, `schema`, `secrets` (expiry), `lockfile` (drift), `services` (when
 `machines.toml` exists), `permissions` (state private, key `600`), `disk`, `backup`
 (age of the latest snapshot), `modules` (each failed module with one sentence and the
-command that fixes it). Docker and Compose checks come with `skyloft make`.
+command that fixes it), and once `skyloft make` deployed the root: `docker`, `compose`
+(every container running and not unhealthy).
