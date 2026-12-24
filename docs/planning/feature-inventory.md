@@ -32,6 +32,11 @@ plumbing or out of scope.
 | Remote file backends: S3, WebDAV, Drive | modules `storage-s3`, `storage-webdav`, `storage-gdrive` | provides `files.backend` |
 | Sync: CRDT documents | module `sync` | requires `files.storage` |
 | Play: Parsec launch, desktop switch | module `play` | requires `devices.inventory` |
+| Docker: containers, images, logs | module `docker` | — (host Docker socket, container runtime) |
+| Runner: local CI jobs, rerun jobs refused by the forge | module `runner` | requires `vcs.remote`, `projects.workspace` |
+| Android: server emulator, install a project build | module `android` | requires `projects.workspace` |
+| Gateway: public APIs of projects, per-project keys and rights, access log, app storage | module `gateway` | requires `projects.workspace`, `files.storage` |
+| Network: machines and public funnels of the private network | module `network` | requires `devices.inventory` |
 | Accounts: login, roles, shared dashboard | module `accounts` (P11) | provides `auth.provider` |
 
 ## v1 delta up to 2026-12-18
@@ -49,6 +54,22 @@ v1 kept moving after this inventory was written. What it changes here:
   update are core: they are listed in [core-completeness](core-completeness.md).
 - Sleep was dropped from the devices actions; shutdown and OS switch replace it.
 - Abandoned in v1, not carried over: semantic cache, in-app call screen.
+
+## v1 delta up to 2026-12-24
+
+- New hub tabs map to new modules: `docker`, `runner`, `android`, `gateway`, `network`
+  (rows above). None needs a new core concern.
+- Gateway keys (copy, rotate, never forwarded to the project) use the scoped secret store;
+  its access log is a module table, not the core audit.
+- Skills and repository tabs (Markdown reader) belong to `agents` and `projects`.
+- Chat additions (Markdown, attachments of any type, context size, message time, compact
+  phone layout, per-agent credit caps) belong to `chat` and `agents`.
+- Project colour, pin and hide are per-user preferences of `projects` (core settings).
+- Opening external links on a chosen PC is a `devices` action.
+- Server memory per service and project is read through `services.registry` by
+  `devices`; the core only reports its own process.
+- Thin themed scrollbars: done in the shell stylesheet.
+- No mention of an assistant in generated commits, PRs or releases: an `agents` setting.
 
 ## Decided: the Sky phone app stays outside
 

@@ -160,3 +160,9 @@ p {
   min-height: 2.75rem;
   margin-inline-start: 0.5rem;
 }
+
+/* Thin scrollbars that follow the theme. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, CanvasText 30%, transparent) transparent;
+}
