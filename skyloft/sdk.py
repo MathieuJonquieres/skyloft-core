@@ -17,7 +17,7 @@ from __future__ import annotations
 import warnings
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 
 from skyloft import SDK_VERSION, contracts
 from skyloft.contracts import Caller, ContractCallError, ContractVersionMismatch, caller_from
@@ -71,6 +71,7 @@ __all__ = [
     "ModuleWebhooks",
     "Principal",
     "QuotaExceeded",
+    "Request",
     "Role",
     "SecretScopeError",
     "SecretUnavailable",

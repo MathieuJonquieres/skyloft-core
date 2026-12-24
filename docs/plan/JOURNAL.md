@@ -468,3 +468,19 @@ Long details live here, never in the step headings. One section per step, same i
 - SDK: `contracts`, `Caller`, `ContractCallError`, `ContractVersionMismatch`, `caller_from`
   added (minor); reference gains a contracts section. `core/contracts.py` re-exports the
   device/service DTOs for existing imports.
+
+## P09-03
+
+- `tests/fixtures/modules/`: `fake-devices` (modes happy/down/timeout/partial via
+  `FAKE_DEVICES_MODE`), `fake-ai` (ai.inference over devices.inventory, probes with a
+  0.3 s budget and reports `degraded`), `fake-chat` (consumer), `crash` (register raises),
+  `container-fake` (unsupported until P08-07).
+- `skyloft/testing.py`: `check_provider` / `assert_conforms` — structural checks for every
+  contract (Protocol, parameter names), behavioural checks for devices.inventory and
+  ai.inference (DTO types, documented error codes, stream ends with `done`).
+- `test_conformance.py`: the three-module stack in each mode, crash/unsupported states, a
+  consumer without provider, the kit catching leaks, and absent → installed → running →
+  updated → rolled back → uninstall refused → uninstalled.
+- Loader fix: `entry.provider` may name a class (instantiated) or a factory (called once).
+- SDK: `Request` exported (modules need it for `caller_from`).
+- CI: `.github/workflows/ci.yml` (ruff, plan, asset hashes, SDK reference, Chromium, pytest).

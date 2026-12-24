@@ -1,0 +1,11 @@
+[module]
+id          = "container-fake"
+name        = "Container fake"
+version     = "1.0.0"
+api         = "1"
+sdk         = "^1.0"
+description = "Test fixture: a container module (runs from P08-07)."
+
+[entry]
+runtime = "container"
+compose = "compose.yaml"
