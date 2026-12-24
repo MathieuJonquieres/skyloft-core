@@ -438,3 +438,50 @@ class RegistryClient:
         partial.write_bytes(data)
         partial.replace(target)
         return target  # verify_artifact checks the sha256 against the release
+
+
+# -- registry publishing ----------------------------------------------------------
+
+REGISTRY_INDEX = "registry.json"
+
+
+def publish(
+    artifact: Path, registry_dir: Path, keyring: Keyring, *, allow_unsigned: bool = False
+) -> Release:
+    """Add a verified artifact to a static registry directory (``registry.json`` + files).
+
+    The directory is what a web server or a git host serves as-is. Releases are immutable:
+    the same version with other bytes is refused.
+    """
+    verified = verify_artifact(artifact, keyring, allow=frozenset({"official", "community"}))
+    if verified.signer is None and not allow_unsigned:
+        raise ArtifactError(
+            artifact, "unsigned: a registry only serves signed releases",
+            "pack it with --key (or pass --allow-unsigned for a private test registry)",
+        )  # fmt: skip
+    manifest = verified.manifest
+    relative = f"{manifest.id}/{manifest.id}-{manifest.version}.tar.gz"
+    index_path = registry_dir / REGISTRY_INDEX
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {}
+    versions = (
+        index.setdefault("modules", {}).setdefault(manifest.id, {}).setdefault("versions", {})
+    )
+    existing = versions.get(manifest.version)
+    if existing and existing["sha256"] != verified.sha256:
+        raise ArtifactError(
+            artifact, f"{manifest.id} {manifest.version} is already published with other bytes",
+            "releases are immutable: bump the version in module.toml",
+        )  # fmt: skip
+    target = registry_dir / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(artifact.read_bytes())
+    versions[manifest.version] = {
+        "url": relative,
+        "sha256": verified.sha256,
+        "sdk": manifest.module.sdk,
+    }
+    index.setdefault("format", 1)
+    partial = index_path.with_suffix(".partial")
+    partial.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    partial.replace(index_path)
+    return Release(manifest.id, manifest.version, relative, verified.sha256, manifest.module.sdk)

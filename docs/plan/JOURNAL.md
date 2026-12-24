@@ -558,3 +558,20 @@ Long details live here, never in the step headings. One section per step, same i
   the core serves; a module ahead of the core asks to upgrade Skyloft; API majors under a
   monkeypatched core API 2 and 3; deprecations end at the next major and leave `__all__`.
 - `docs/guides/compatibility.md`. Gate section L complete.
+
+## P10-04
+
+- `skyloft registry publish <artifact> --dir registry` (`artifacts.publish`): verifies,
+  requires a signature (unless `--allow-unsigned`), copies to `<id>/<id>-<v>.tar.gz`,
+  updates `registry.json`; a published version is immutable.
+- `Dockerfile` (python:3.13-slim, `uv sync --frozen --no-dev`, uid 10001, `/data` volume,
+  healthcheck) + `.dockerignore`; CI job builds it and polls `/api/health`.
+- `.github/workflows/release.yml` on `v*`: tests, scan, wheel/sdist, hello packed with
+  `SKYLOFT_OFFICIAL_KEY` into a seed registry, image to GHCR, GitHub release.
+- `scripts/scan_personal_data.py` (tree in CI, `--history` before a release); never
+  prints the match. Tree cleaned (private checkout path in AGENTS.md, a user name in
+  ADR-010).
+- `CONTRIBUTING.md`, `docs/guides/releasing.md`. `test_release.py`: registry over HTTP
+  installs `hello` as official and it boots.
+- Open: `--history` still reports the author email on 55 commits and the old path in one
+  commit: rewriting public history and creating the official key are owner decisions.

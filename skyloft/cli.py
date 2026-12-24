@@ -483,6 +483,34 @@ def module_uninstall(
     typer.echo("  restart the core to unmount it (systemctl restart skyloft)")
 
 
+registry_app = typer.Typer(no_args_is_help=True, help="Build a static module registry.")
+app.add_typer(registry_app, name="registry")
+
+
+@registry_app.command("publish")
+def registry_publish(
+    artifact: Path = typer.Argument(..., help="Signed artifact (.tar.gz)"),
+    directory: Path = typer.Option(Path("registry"), "--dir", help="Registry directory"),
+    allow_unsigned: bool = typer.Option(
+        False, "--allow-unsigned", help="Accept an unsigned artifact (test registries only)"
+    ),
+) -> None:
+    """Verify an artifact and add it to registry.json; serve the directory as-is."""
+    from skyloft.config import Settings
+    from skyloft.core.artifacts import Keyring, publish
+
+    try:
+        release = publish(
+            artifact,
+            directory,
+            Keyring.load(Settings().trust_path),
+            allow_unsigned=allow_unsigned,
+        )
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"published {release.module} {release.version} → {directory / release.url}")
+
+
 @trust_app.command("add")
 def trust_add(
     name: str = typer.Argument(..., help="Who the key belongs to"),
