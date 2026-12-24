@@ -145,13 +145,14 @@ pagination where relevant).
 - [ ] `skyloft make`: idempotent, `--dry-run`, generates Compose, builds, starts, health
       gate, prints the URL. → P08-06
 - [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
-      disk space, backup age, module state — one line per check, exit code meaningful. → P08-09, P08-06
-- [ ] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev. → P08-09
-- [ ] `skyloft module install/uninstall/update/list/info/audit`, `--dry-run`, `--purge`,
-      `--trust`. → P08-09
+      disk space, backup age, module state — one line per check, exit code meaningful.
+      Host checks done (test_cli); Docker, Compose, HTTPS → P08-06
+- [x] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev. (test_cli)
+- [x] `skyloft module install/uninstall/update/list/info/audit`, `--dry-run`, `--purge`,
+      `--trust`. (test_cli)
 - [x] `skyloft backup now/list/verify`, `skyloft restore <snapshot>`. (test_backup_cli)
-- [ ] Shell completion and `--json` on every read command. → P08-09
-- [ ] Exit codes documented and stable. → P08-09
+- [x] Shell completion and `--json` on every read command. (test_cli)
+- [x] Exit codes documented and stable. (test_cli)
 - [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
       health gate and rollback; the browser never gets a shell on the host. → P08-10
 
@@ -179,7 +180,7 @@ pagination where relevant).
 - [x] Per-module health and last error surfaced in `/api/system/modules` and the UI. (test_system_page)
 - [x] Audit log queryable by principal, module, action, date; export as JSON. (test_audit)
 - [x] Metrics endpoint (counters, gauges) optional and off by default, no telemetry. (test_observability)
-- [ ] Doctor explains a failed module in one sentence plus the command to fix it. → P08-09
+- [x] Doctor explains a failed module in one sentence plus the command to fix it. (test_cli)
 
 ## K. Authoring and conformance
 

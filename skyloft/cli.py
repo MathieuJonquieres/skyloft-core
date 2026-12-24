@@ -1,7 +1,7 @@
-"""Command line entry point.
+"""Command line entry point: ``skyloft``.
 
-M1 ships the minimum needed to run and inspect an instance. Install/uninstall/update
-arrive with M3; the command names are already reserved here.
+Every read command takes ``--json``; exit codes are :class:`skyloft.exit_codes.ExitCode`
+(see docs/guides/cli.md). ``skyloft --install-completion`` sets up shell completion.
 """
 
 from __future__ import annotations
@@ -12,9 +12,10 @@ import typer
 
 from skyloft import __version__
 from skyloft.core.errors import SkyloftError
+from skyloft.exit_codes import ExitCode
 
 app = typer.Typer(
-    add_completion=False,
+    add_completion=True,
     no_args_is_help=True,
     help="Skyloft core: serve an instance and inspect its modules.",
 )
@@ -32,14 +33,25 @@ def _migrate_or_exit(settings) -> None:
         migrate_core(settings.state_root)
     except SkyloftError as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(1) from None
+        raise typer.Exit(ExitCode.FAILED) from None
+
+
+def _echo_json(data: object) -> None:
+    import json
+
+    typer.echo(json.dumps(data, indent=2, default=str))
+
+
+JsonOption = typer.Option(False, "--json", help="Machine-readable output")
 
 
 @app.command()
 def serve(
     host: str | None = typer.Option(None, help="Bind address (default: from settings)"),
     port: int | None = typer.Option(None, help="Bind port (default: from settings)"),
-    reload: bool = typer.Option(False, "--reload", help="Auto-reload on code changes (dev)"),
+    reload: bool = typer.Option(
+        False, "--reload", help="Auto-reload on code changes (dev mode only)"
+    ),
 ) -> None:
     """Start the core."""
     import uvicorn
@@ -47,6 +59,14 @@ def serve(
     from skyloft.config import Settings
 
     settings = Settings()
+    if reload and not settings.dev:
+        raise _fail(
+            Exception(
+                "--reload: only in dev mode (it re-imports code on every save)\n"
+                "  hint: SKYLOFT_DEV=1 skyloft serve --reload, never on a real instance"
+            ),
+            ExitCode.USAGE,
+        )
     _migrate_or_exit(settings)
     uvicorn.run(
         "skyloft.app:create_app",
@@ -64,29 +84,40 @@ def doctor(
     url: str | None = typer.Option(
         None, "--url", help="Address the browser uses (default: http://host:port)"
     ),
+    as_json: bool = JsonOption,
 ) -> None:
-    """Check the instance as a browser sees it. Exit 0 clean, 1 warnings, 2 errors."""
+    """Check the instance and its host. Exit 0 clean, 1 warnings, 2 errors."""
     from skyloft.config import Settings
     from skyloft.core.doctor import run
 
     settings = Settings()
     if url is None:
         url = f"http://{settings.host}:{settings.port}"
+
+    def loaded() -> list[dict[str, object]]:
+        from skyloft.app import create_app
+
+        return [m.to_dict() for m in create_app(settings).state.skyloft.registry.all()]
+
     checks, code = run(
         url,
         state_root=settings.state_root,
         lock_path=settings.lock_path,
         modules_root=settings.modules_root,
+        host=(settings.host, settings.port),
+        backup_root=settings.backup_root,
+        modules=loaded if settings.modules_root.is_dir() else None,
     )
-    for check in checks:
-        typer.echo(check.render())
+    if as_json:
+        _echo_json({"exit_code": code, "checks": [check.to_dict() for check in checks]})
+    else:
+        for check in checks:
+            typer.echo(check.render())
     raise typer.Exit(code)
 
 
 @app.command("modules")
-def modules_command(
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
-) -> None:
+def modules_command(as_json: bool = JsonOption) -> None:
     """List discovered modules and their state."""
     import json
 
@@ -131,7 +162,7 @@ def _secret_store():
         return SecretStore.open(settings.state_root)
     except SkyloftError as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(1) from None
+        raise typer.Exit(ExitCode.FAILED) from None
 
 
 def _scope(module: str | None) -> str:
@@ -160,7 +191,7 @@ def secret_set(
             expires_at = datetime.fromisoformat(expires)
         except ValueError:
             typer.echo(f"--expires: '{expires}' is not ISO 8601\n  hint: use YYYY-MM-DD", err=True)
-            raise typer.Exit(2) from None
+            raise typer.Exit(ExitCode.USAGE) from None
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=UTC)
     if stdin:
@@ -169,16 +200,13 @@ def secret_set(
         value = typer.prompt("value", hide_input=True, confirmation_prompt=True)
     if not value:
         typer.echo("value: empty\n  hint: a secret cannot be empty", err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(ExitCode.USAGE)
     _secret_store().set(_scope(module), name, value, expires_at=expires_at)
     typer.echo(f"secret '{name}' stored in scope '{_scope(module)}'")
 
 
 @secret_app.command("list")
-def secret_list(
-    module: str | None = ModuleOption,
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
-) -> None:
+def secret_list(module: str | None = ModuleOption, as_json: bool = JsonOption) -> None:
     """List secret names and dates. Values are never shown."""
     import json
     from dataclasses import asdict
@@ -203,7 +231,10 @@ def secret_rotate_key() -> None:
 
     settings = Settings()
     if _core_running(settings):
-        raise _fail(Exception("the core is running: stop it first\n  hint: systemctl stop skyloft"))
+        raise _fail(
+            Exception("the core is running: stop it first\n  hint: systemctl stop skyloft"),
+            ExitCode.CORE_RUNNING,
+        )
     try:
         count = rotate_master_key(settings.state_root)
     except SkyloftError as exc:
@@ -217,7 +248,7 @@ def secret_rm(name: str, module: str | None = ModuleOption) -> None:
     """Delete a secret."""
     if not _secret_store().delete(_scope(module), name):
         typer.echo(f"secret '{name}' is not set in scope '{_scope(module)}'", err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(ExitCode.FAILED)
     typer.echo(f"secret '{name}' deleted")
 
 
@@ -251,6 +282,7 @@ def lock_command(
     check: bool = typer.Option(
         False, "--check", help="Only compare skyloft.lock with modules/; exit 1 on drift"
     ),
+    as_json: bool = typer.Option(False, "--json", help="With --check: machine-readable"),
 ) -> None:
     """Record what modules/ holds in skyloft.lock, or check that they still agree."""
     from skyloft.config import Settings
@@ -263,13 +295,23 @@ def lock_command(
         except LockError as exc:
             raise _fail(exc) from None
         found = drift(lock, settings.modules_root)
+        if as_json:
+            _echo_json(
+                {
+                    "modules": len(lock.modules),
+                    "drift": [
+                        {"module": d.module, "kind": d.kind, "message": d.message} for d in found
+                    ],
+                }
+            )
+            raise typer.Exit(ExitCode.FAILED if found else ExitCode.OK)
         for item in found:
             typer.echo(f"drift: {item}", err=True)
         if found:
             typer.echo(
                 "  hint: reinstall the module, or `skyloft lock` to accept the change", err=True
             )
-            raise typer.Exit(1)
+            raise typer.Exit(ExitCode.FAILED)
         typer.echo(f"{settings.lock_path.name}: {len(lock.modules)} module(s), no drift")
         return
     lock, skipped = lock_current(settings.modules_root)
@@ -279,7 +321,7 @@ def lock_command(
     typer.echo(f"{settings.lock_path}: {len(lock.modules)} module(s) locked")
 
 
-module_app = typer.Typer(no_args_is_help=True, help="Build and check module artifacts.")
+module_app = typer.Typer(no_args_is_help=True, help="Install, inspect, build and check modules.")
 app.add_typer(module_app, name="module")
 trust_app = typer.Typer(no_args_is_help=True, help="Keys this instance trusts.")
 app.add_typer(trust_app, name="trust")
@@ -307,19 +349,126 @@ def module_new(
 def module_lint(
     directory: Path = typer.Argument(Path("."), help="Module source directory"),
     strict: bool = typer.Option(False, "--strict", help="Fail on warnings too"),
+    as_json: bool = JsonOption,
 ) -> None:
     """Check a module before it ships: manifest, SDK, contracts, UI, imports, size."""
+    from dataclasses import asdict
+
     from skyloft.lint import lint_module
 
     report = lint_module(directory)
+    failed = report.errors or (strict and report.warnings)
+    if as_json:
+        _echo_json({"findings": [asdict(f) for f in report.findings], "ok": not failed})
+        raise typer.Exit(ExitCode.FAILED if failed else ExitCode.OK)
     if report.findings:
         typer.echo(report.render(), err=True)
-    failed = report.errors or (strict and report.warnings)
     summary = f"{len(report.errors)} error(s), {len(report.warnings)} warning(s)"
     if failed:
         typer.echo(summary, err=True)
-        raise typer.Exit(1)
+        raise typer.Exit(ExitCode.FAILED)
     typer.echo(f"{directory}: ok ({summary})")
+
+
+def _module_info(settings, module_id: str) -> dict[str, object]:
+    from skyloft.app import create_app
+    from skyloft.core.db import module_state_dir
+    from skyloft.core.lockfile import LockError, Lockfile
+
+    runtime = create_app(settings).state.skyloft
+    module = runtime.registry.get(module_id)
+    if module is None:
+        raise _fail(
+            Exception(f"module '{module_id}' is not installed\n  hint: skyloft modules lists them"),
+            ExitCode.USAGE,
+        )
+    info = module.to_dict()
+    manifest = module.manifest
+    if manifest is not None:
+        info |= {
+            "name": manifest.module.name,
+            "description": manifest.module.description,
+            "api": str(manifest.module.api),
+            "sdk": manifest.module.sdk,
+            "permissions": manifest.permissions.model_dump(),
+            "access": {name: str(role) for name, role in manifest.access.items()},
+            "jobs": [job.id for job in manifest.jobs],
+            "schedules": [schedule.id for schedule in manifest.schedules],
+            "services": [service.id for service in manifest.services],
+            "public_paths": list(manifest.public.paths),
+        }
+    try:
+        entry = Lockfile.load(settings.lock_path).modules.get(module_id)
+    except LockError:
+        entry = None
+    info["lock"] = entry.to_dict() if entry else None
+    state = module_state_dir(settings.state_root, module_id)
+    info["state_bytes"] = (
+        sum(p.stat().st_size for p in state.rglob("*") if p.is_file()) if state.is_dir() else 0
+    )
+    return info
+
+
+@module_app.command("info")
+def module_info(
+    module_id: str = typer.Argument(..., help="Installed module id"),
+    as_json: bool = JsonOption,
+) -> None:
+    """Everything about one installed module: state, manifest, lock entry, state size."""
+    from skyloft.config import Settings
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    info = _module_info(settings, module_id)
+    if as_json:
+        _echo_json(info)
+        return
+    typer.echo(f"{info['id']} {info['version'] or '-'}  {info['state']} ({info['health']})")
+    for key in ("name", "description", "error"):
+        if info.get(key):
+            typer.echo(f"  {key}: {info[key]}")
+    if info.get("last_error"):
+        last = info["last_error"]
+        typer.echo(f"  last error: {last['where']} at {last['at']}: {last['message']}")
+    for key in ("provides", "requires", "jobs", "schedules", "services", "public_paths"):
+        if info.get(key):
+            typer.echo(f"  {key}: {', '.join(info[key])}")
+    if info.get("access"):
+        typer.echo("  access: " + ", ".join(f"{k}={v}" for k, v in info["access"].items()))
+    lock = info["lock"]
+    typer.echo(f"  lock: {lock['source']} {lock['version']}" if lock else "  lock: not locked")
+    typer.echo(f"  state: {info['state_bytes']} bytes")
+
+
+@module_app.command("audit")
+def module_audit(
+    module_id: str = typer.Argument(..., help="Module id (installed or not)"),
+    since: str | None = typer.Option(None, "--since", help="ISO date or datetime"),
+    action: str | None = typer.Option(None, "--action", help="Action prefix, e.g. secret."),
+    limit: int = typer.Option(50, "--limit", min=1, max=1000),
+    as_json: bool = JsonOption,
+) -> None:
+    """The audit log of one module, newest first (who did what, outcome)."""
+    from skyloft.config import Settings
+    from skyloft.core.audit import AuditLog
+    from skyloft.core.db import core_db_path
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    rows = AuditLog(core_db_path(settings.state_root)).query(
+        module=module_id, action=action, since=since, limit=limit
+    )
+    if as_json:
+        _echo_json(rows)
+        return
+    if not rows:
+        typer.echo(f"no audit entries for '{module_id}'")
+        return
+    for row in rows:
+        typer.echo(
+            f"{row['at']}  {row.get('principal') or '-':<16} {row['action']:<28} "
+            f"{row.get('outcome') or ''} {row.get('target') or ''}".rstrip()
+        )
 
 
 @module_app.command("keygen")
@@ -361,6 +510,7 @@ def module_verify(
     artifact: Path = typer.Argument(..., help="Artifact file"),
     sha256: str | None = typer.Option(None, "--sha256", help="Expected sha256 (from a registry)"),
     trust: str = typer.Option("official", "--trust", help="Accept: official or community"),
+    as_json: bool = JsonOption,
 ) -> None:
     """Check an artifact (hashes, signature, manifest) without installing anything."""
     from skyloft.config import Settings
@@ -373,6 +523,17 @@ def module_verify(
         )
     except SkyloftError as exc:
         raise _fail(exc) from None
+    if as_json:
+        _echo_json(
+            {
+                "module": verified.manifest.id,
+                "version": verified.manifest.version,
+                "trust": verified.trust,
+                "signer": verified.signer,
+                "files": len(verified.files),
+            }
+        )
+        return
     signer = f"signed by {verified.signer}" if verified.signer else "unsigned"
     typer.echo(
         f"{verified.manifest.id} {verified.manifest.version}: {verified.trust}, {signer}, "
@@ -396,7 +557,8 @@ def _installer(settings):
 def _allow(trust: str) -> frozenset[str]:
     if trust not in ("official", "community"):
         raise _fail(
-            Exception(f"--trust: '{trust}' is not a level\n  hint: official or community"), 2
+            Exception(f"--trust: '{trust}' is not a level\n  hint: official or community"),
+            ExitCode.USAGE,
         )
     return frozenset({"official"} if trust == "official" else {"official", "community"})
 
@@ -545,12 +707,20 @@ def trust_add(
 
 
 @trust_app.command("list")
-def trust_list() -> None:
+def trust_list(as_json: bool = JsonOption) -> None:
     """Keys that can sign installable modules, with their level."""
     from skyloft.config import Settings
     from skyloft.core.artifacts import Keyring
 
     ring = Keyring.load(Settings().trust_path)
+    if as_json:
+        _echo_json(
+            [
+                {"id": kid, "level": level, "name": name}
+                for kid, (_, level, name) in sorted(ring.keys.items())
+            ]
+        )
+        return
     if not ring.keys:
         typer.echo("no trusted keys (official list empty, trust.toml absent)")
     for kid, (_, level, name) in sorted(ring.keys.items(), key=lambda item: item[1][1:]):
@@ -564,7 +734,7 @@ backup_app = typer.Typer(
 app.add_typer(backup_app, name="backup")
 
 
-def _fail(exc: Exception, code: int = 1) -> typer.Exit:
+def _fail(exc: Exception, code: ExitCode = ExitCode.FAILED) -> typer.Exit:
     typer.echo(str(exc), err=True)
     return typer.Exit(code)
 
@@ -600,7 +770,8 @@ def _snapshot_path(settings, name: str | None) -> Path:
             if option.exists():
                 return option
         raise _fail(
-            BackupError(name, "no such snapshot", "list them with `skyloft backup list`"), 2
+            BackupError(name, "no such snapshot", "list them with `skyloft backup list`"),
+            ExitCode.USAGE,
         )
     return candidate
 
@@ -630,9 +801,7 @@ def backup_now(
 
 
 @backup_app.command("list")
-def backup_list(
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable output"),
-) -> None:
+def backup_list(as_json: bool = JsonOption) -> None:
     """List snapshots, oldest first."""
     import json
 
@@ -711,10 +880,11 @@ def restore(
                 f"{settings.host}:{settings.port}",
                 "the core is running; restoring would swap open databases",
                 "stop it (systemctl stop skyloft) and run the restore again",
-            )
+            ),
+            ExitCode.CORE_RUNNING,
         )
     if not yes and not typer.confirm(f"Replace {settings.state_root} with {archive.name}?"):
-        raise typer.Exit(1)
+        raise typer.Exit(ExitCode.FAILED)
     try:
         previous = restore_state(archive, settings.state_root, modules_root=settings.modules_root)
     except BackupError as exc:
@@ -725,8 +895,13 @@ def restore(
 
 
 @app.command()
-def version() -> None:
+def version(as_json: bool = JsonOption) -> None:
     """Print the core version."""
+    from skyloft import MODULE_API, SDK_VERSION
+
+    if as_json:
+        _echo_json({"version": __version__, "sdk": SDK_VERSION, "module_api": MODULE_API})
+        return
     typer.echo(__version__)
 
 

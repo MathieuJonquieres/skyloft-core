@@ -157,7 +157,8 @@ def test_downgrade_is_refused_then_restored_from_the_pre_upgrade_snapshot(
         fetch=lambda _url: {"scheme": "http"},
         state_root=s.state_root,
     )
-    assert code == 2 and "pre-upgrade snapshot" in checks[1].render()
+    schema = next(check for check in checks if check.name == "schema")
+    assert code == 2 and "pre-upgrade snapshot" in schema.render()
 
     restore(snapshot, s.state_root, modules_root=s.modules_root)
     assert core_schema(s.state_root).current == last

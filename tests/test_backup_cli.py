@@ -92,7 +92,7 @@ def test_restore_refuses_while_the_core_runs(home: Path, monkeypatch) -> None:
     run("backup", "now")
     monkeypatch.setattr("skyloft.cli._core_running", lambda _settings: True)
     result = run("restore", json.loads(run("backup", "list", "--json").output)[0]["id"], "--yes")
-    assert result.exit_code == 1
+    assert result.exit_code == 3  # ExitCode.CORE_RUNNING
     assert "the core is running" in result.output and "hint:" in result.output
 
 

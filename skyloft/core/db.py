@@ -175,6 +175,10 @@ def core_db_path(state_root: Path) -> Path:
 
 def migrate_core(state_root: Path) -> list[int]:
     """Bring the core database to the latest schema. Called once at startup."""
+    state_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    mode = state_root.stat().st_mode & 0o777
+    if mode & 0o022:  # state/ is the core's alone: never writable by group or others
+        state_root.chmod(mode & ~0o022)
     path = core_db_path(state_root)
     conn = connect(path)
     try:
