@@ -139,6 +139,24 @@ ctx.publish("refreshed", {"at": now}, permission="weather:read")  # SSE to the t
 One-shot and dynamic schedules come from code: `ctx.schedule_once`, `ctx.schedule_every`,
 `ctx.schedule_cron`.
 
+Notify a person through the core: require `notifications.transport`, send a
+`Notification` with a shell link and optional actions, and take the answers. The core
+keeps the inbox, delivers live, and holds non-critical messages during quiet hours.
+
+```python
+from skyloft.contracts.notifications import Action, Notification
+
+ctx.contract("notifications.transport").send(
+    Notification(
+        recipient=job.principal,
+        title="Forecast ready",
+        link="#/m/weather/main",
+        actions=(Action("thanks", "Thanks"), Action("note", "Reply", reply=True)),
+    )
+)
+ctx.on_notification_action(lambda answer: ...)  # answer.action, answer.reply
+```
+
 ## 6. Settings and secrets
 
 `settings.json` is a JSON Schema (string, integer, boolean, enum). Read the effective
