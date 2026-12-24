@@ -259,6 +259,24 @@ trust_app = typer.Typer(no_args_is_help=True, help="Keys this instance trusts.")
 app.add_typer(trust_app, name="trust")
 
 
+@module_app.command("new")
+def module_new(
+    module_id: str = typer.Argument(..., help="Module id, kebab-case"),
+    template: str = typer.Option("minimal", "--template", help="minimal or tab-job"),
+    name: str | None = typer.Option(None, "--name", help="Display name (default: from the id)"),
+    directory: Path | None = typer.Option(None, "--dir", help="Target (default: ./<id>)"),
+) -> None:
+    """Scaffold a module repository: manifest, backend, UI, tests, CI, README."""
+    from skyloft.scaffold import new_module
+
+    try:
+        made = new_module(module_id, directory or Path(module_id), template=template, name=name)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"created {made.root} ({len(made.files)} files, template {template})")
+    typer.echo(f"  next: cd {made.root} && uv sync && uv run pytest")
+
+
 @module_app.command("keygen")
 def module_keygen(
     out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),

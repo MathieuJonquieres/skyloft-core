@@ -1,0 +1,23 @@
+"""{{name}} backend. Import from ``skyloft.sdk`` only."""
+
+from __future__ import annotations
+
+from skyloft.sdk import APIRouter, ModuleContext, permission
+
+router = APIRouter()
+
+
+@router.get("/ping")
+@permission("{{id}}:read")
+def ping() -> dict[str, bool]:
+    return {"ok": True}
+
+
+def health() -> None:
+    """Called before mounting. Raise to mark the module failed; the core keeps serving."""
+
+
+def register(ctx: ModuleContext) -> APIRouter:
+    """Called once at boot; the returned router is mounted under /api/m/{{id}}."""
+    ctx.logger.info("{{id}} registered")
+    return router

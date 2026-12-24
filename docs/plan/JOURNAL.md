@@ -484,3 +484,17 @@ Long details live here, never in the step headings. One section per step, same i
 - Loader fix: `entry.provider` may name a class (instantiated) or a factory (called once).
 - SDK: `Request` exported (modules need it for `caller_from`).
 - CI: `.github/workflows/ci.yml` (ruff, plan, asset hashes, SDK reference, Chromium, pytest).
+
+## P09-04
+
+- `skyloft module new <id> [--template minimal|tab-job] [--name] [--dir]` (`skyloft/scaffold.py`):
+  `base` layer (README with signing, CI that packs and signs from a repository secret,
+  dev `pyproject.toml` pulling `skyloft[testing]`, `.gitignore`) plus the template's files.
+  `dot-` path parts become dot files; every template file ends in `.tmpl`.
+- `skyloft.testing.module_client(dir, role=...)`: boots a throwaway core with one module,
+  exposes `client.module` (state, error); jobs run while it is open. New extra `testing`.
+- `pack` leaves out top-level dev entries (`dist`, `tests`, `.github`, `pyproject.toml`, …)
+  and every `*.key` / `*.pem`.
+- `test_scaffold.py`: each template passes its own pytest, ruff and format; packs signed,
+  installs as community, boots. Bad id/template/non-empty target refused with a hint.
+- Fix: `modules/hello/ui/dist/` was ignored by `dist/` in `.gitignore` and never committed.

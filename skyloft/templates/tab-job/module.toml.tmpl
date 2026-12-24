@@ -1,0 +1,40 @@
+[module]
+id          = "{{id}}"
+name        = "{{name}}"
+version     = "{{version}}"
+description = "{{name}}: a tab and a background job."
+license     = "MIT"
+api         = "1"
+sdk         = "{{sdk}}"
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"
+health  = "backend.main:health"
+
+[settings]
+schema = "settings.json" # the core renders the form
+
+[permissions]
+fs = ["state"]
+
+[ui]
+entry  = "ui/dist/index.js"
+shared = ["react", "react-dom", "@skyloft/sdk"]
+tabs   = [
+  { id = "{{id}}", label = "{{name}}", group = "main", icon = "sparkles", order = 50, audience = "member" },
+]
+
+# A job kind and a schedule that queues it every hour.
+[[jobs]]
+id      = "refresh"
+timeout = 60
+
+[[schedules]]
+id    = "hourly"
+job   = "refresh"
+every = 3600
+
+[access]
+"{{id}}:read"  = "member"
+"{{id}}:write" = "member"

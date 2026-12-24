@@ -1,0 +1,22 @@
+"""Boot a core with this module only and call it over HTTP."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from skyloft.testing import module_client
+
+MODULE = Path(__file__).resolve().parents[1]
+
+
+def test_the_module_loads_and_answers() -> None:
+    with module_client(MODULE) as client:
+        assert client.module.state == "ok", client.module.error
+        response = client.get("/api/m/{{id}}/ping")
+        assert response.status_code == 200
+        assert response.json() == {"ok": True}
+
+
+def test_a_guest_is_denied() -> None:
+    with module_client(MODULE, role="guest") as client:
+        assert client.get("/api/m/{{id}}/ping").status_code == 403

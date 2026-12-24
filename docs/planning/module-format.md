@@ -155,6 +155,11 @@ devices-0.1.0.tar.zst
 ```
 
 `skyloft module pack` builds it; `skyloft registry publish` updates `registry.json`.
+Left out by `pack`: caches and venvs anywhere, the author's top-level `dist/`, `tests/`,
+`.github/`, `.gitignore`, `pyproject.toml`, `uv.lock`, and every `*.key` / `*.pem` file.
+
+A new repository comes from `skyloft module new <id> [--template minimal|tab-job]`: the
+manifest, backend, UI (tab-job), tests on `skyloft.testing.module_client`, CI and README.
 
 ## Dev mode
 

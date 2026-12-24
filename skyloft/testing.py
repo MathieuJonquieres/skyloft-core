@@ -12,10 +12,18 @@ Run it in the module's own tests; the template CI does (P09-04).
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable
+import shutil
+import tempfile
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from skyloft.contracts import CONTRACTS, Caller, ContractCallError, ai, devices
 from skyloft.core.authz import Principal, Role
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 OWNER = Caller(Principal(id="conformance", name="Conformance", role=Role.OWNER, auth="test"))
 MISSING_ID = "__skyloft_conformance_missing__"
@@ -127,3 +135,65 @@ def assert_conforms(name: str, impl: object, *, caller: Caller = OWNER) -> None:
 
 def contracts_with_behaviour() -> Iterable[str]:
     return sorted(BEHAVIOUR)
+
+
+# -- module_client -------------------------------------------------------------------
+
+
+@contextmanager
+def module_client(
+    module_dir: str | Path,
+    *,
+    role: str = "owner",
+    overrides: dict[str, object] | None = None,
+) -> Iterator[TestClient]:
+    """Boot a throwaway core with only ``module_dir`` installed; yield an HTTP client.
+
+    Every request is made as a principal of ``role`` (owner, admin, member, guest). The
+    client's ``module`` attribute is the loaded module: check ``module.state == "ok"``
+    first, ``module.error`` says why not. Jobs and schedules run while the block is open.
+    ``overrides`` are extra core settings. Needs ``skyloft[testing]``.
+    """
+    from fastapi.testclient import TestClient
+
+    from skyloft.app import create_app
+    from skyloft.config import Settings
+    from skyloft.core.manifest import parse_manifest_text
+
+    source = Path(module_dir).resolve()
+    manifest = parse_manifest_text(
+        (source / "module.toml").read_text(encoding="utf-8"), source / "module.toml"
+    )
+    principal = Principal(id="module-test", name="Module test", role=Role(role), auth="test")
+    with tempfile.TemporaryDirectory(prefix="skyloft-module-") as tmp:
+        home = Path(tmp)
+        modules = home / "modules"
+        shutil.copytree(source, modules / manifest.id, ignore=_copy_filter(source))
+        settings = Settings(
+            home=home,
+            modules_dir=modules,
+            state_dir=home / "state",
+            log_level="warning",
+            **(overrides or {}),
+        )
+        app = create_app(settings, principal_resolver=lambda _request: principal)
+        with TestClient(app) as client:
+            client.module = app.state.skyloft.registry.get(manifest.id)  # type: ignore[attr-defined]
+            yield client
+
+
+_COPY_SKIP = frozenset(
+    {".venv", ".git", "__pycache__", ".pytest_cache", ".ruff_cache", "node_modules"}
+)
+
+
+def _copy_filter(source: Path) -> Callable[[str, list[str]], set[str]]:
+    """Skip caches everywhere, and the author's own ``dist/`` and ``tests/`` at the top."""
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        skipped = {n for n in names if n in _COPY_SKIP}
+        if Path(directory) == source:
+            skipped |= {n for n in names if n in {"dist", "tests"}}
+        return skipped
+
+    return ignore
