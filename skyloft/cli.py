@@ -23,8 +23,12 @@ app = typer.Typer(
 def _migrate_or_exit(settings) -> None:
     """Run core migrations up front so a failure prints a diagnostic, not a traceback."""
     from skyloft.core.db import migrate_core
+    from skyloft.core.upgrade import snapshot_before_upgrade
 
     try:
+        snap = snapshot_before_upgrade(settings.state_root, settings.backup_root)
+        if snap is not None:
+            typer.echo(f"core upgrade: state archived to {snap.path} first", err=True)
         migrate_core(settings.state_root)
     except SkyloftError as exc:
         typer.echo(str(exc), err=True)
@@ -65,10 +69,15 @@ def doctor(
     from skyloft.config import Settings
     from skyloft.core.doctor import run
 
+    settings = Settings()
     if url is None:
-        settings = Settings()
         url = f"http://{settings.host}:{settings.port}"
-    checks, code = run(url)
+    checks, code = run(
+        url,
+        state_root=settings.state_root,
+        lock_path=settings.lock_path,
+        modules_root=settings.modules_root,
+    )
     for check in checks:
         typer.echo(check.render())
     raise typer.Exit(code)
@@ -597,6 +606,7 @@ def backup_list(
                     "core_version": manifest["core_version"],
                     "files": len(manifest["files"]),
                     "key_included": manifest["key_included"],
+                    "reason": manifest.get("reason"),
                     "bytes": path.stat().st_size,
                     "path": str(path),
                 }
@@ -617,6 +627,7 @@ def backup_list(
         typer.echo(
             f"{row['id']:<28} {row['created_at']:<26} {row['files']:>5} files "
             f"{row['bytes']:>12} B  core {row['core_version']}{key}"
+            + (f"  ({row['reason']})" if row["reason"] else "")
         )
 
 

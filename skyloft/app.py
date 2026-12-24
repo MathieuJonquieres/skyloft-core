@@ -46,6 +46,7 @@ from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.storage import Storage
+from skyloft.core.upgrade import snapshot_before_upgrade
 from skyloft.core.uploads import BodyLimitMiddleware, Uploads
 from skyloft.core.webhooks import ReplayCache
 from skyloft.shell import mount_shell
@@ -84,7 +85,9 @@ def create_app(
     settings = settings or Settings()
     configure_logging(settings.log_level, settings.log_format)
 
-    # Before anything else: a core that cannot migrate its database must not start.
+    # Before anything else: a core that cannot migrate its database must not start, and
+    # one that is about to migrate an existing database archives it first.
+    snapshot_before_upgrade(settings.state_root, settings.backup_root)
     applied = migrate_core(settings.state_root)
     if applied:
         log.info("core database migrated to version %04d", applied[-1])

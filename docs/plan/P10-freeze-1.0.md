@@ -3,10 +3,11 @@
 Goal: prove the interface can be frozen. After this part, a module that works on 1.0 keeps
 working on every 1.x, and a module can be added without editing the core.
 
-### P10-01 ⬜ Upgrade and downgrade proof (deps: P08-05, P09-03)
+### P10-01 ✅ Upgrade and downgrade proof (deps: P08-05, P09-03)
 - **Do**: instance with fixtures on N boots on N+1 with state intact; documented rollback.
 - **Verify**: both directions run in CI and `doctor` is clean after each.
-- **Notes**: An upgrade that cannot be undone is a one-way door.
+- **Notes**: Pre-upgrade snapshot when the schema moves; `test_upgrade.py`;
+  [upgrade guide](../guides/upgrade.md). Doctor gains schema and lockfile checks.
 
 ### P10-02 ⬜ Security pass and threat model (deps: P07-03, P08-03, P09-02)
 - **Do**: untrusted module, stolen token, malicious upload, traversal, SSRF, exfiltration.
