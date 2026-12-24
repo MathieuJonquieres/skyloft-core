@@ -39,3 +39,17 @@ python -m http.server --directory registry 8080   # SKYLOFT_REGISTRY_URL=http://
 ```
 
 Published versions are immutable: the same version with other bytes is refused.
+
+## Rotating the official key
+
+Add the new public key to `skyloft/trust/official.keys` next to the old one and release.
+Sign the following releases with the new key. Remove the old line one major later. A
+compromised key is removed at once, in a patch release, and its artifacts must be
+re-signed.
+
+## Offline installs
+
+The registry client caches the last `registry.json` and every artifact by sha256 under
+`state/cache/`. Without network it resolves from that copy, and a re-install needs no
+download. On an air-gapped host, install from a file:
+`skyloft module install hello-0.1.0.tar.gz`.

@@ -8,35 +8,41 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | Part | Status | Done | Depends on |
 |---|---|---|---|
 | P01 — Specifications | 🔄 | 12/14 | — |
-| P02 — Runtime | ✅ | 6/6 | P01 |
-| P03 — Web shell | ✅ | 6/6 | P02 |
-| P04 — Data and secrets | ✅ | 5/5 | P02 |
-| P05 — Events, jobs and scheduling | ✅ | 6/6 | P02, P04 |
-| P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
-| P07 — HTTP surface | ✅ | 6/6 | P02, P06 |
-| P08 — Lifecycle, CLI and distribution | 🔄 | 6/8 | P02, P04, P07 |
+| P02 — Runtime | 🔄 | 6/7 | P01 |
+| P03 — Web shell | 🔄 | 6/7 | P02, P05 |
+| P04 — Data and secrets | 🔄 | 5/6 | P02, P09 |
+| P05 — Events, jobs and scheduling | 🔄 | 6/7 | P02, P04, P06 |
+| P06 — Settings and audit | 🔄 | 4/5 | P02, P04 |
+| P07 — HTTP surface | 🔄 | 6/7 | P02, P06 |
+| P08 — Lifecycle, CLI and distribution | 🔄 | 6/10 | P02, P04, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
-| P10 — Freeze 1.0 | 🔄 | 3/5 | P07, P08, P09 |
+| P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**60 / 77 steps done.**
+**60 / 85 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
+- P02-07 ⬜ Startup budget and reload semantics — `P02-runtime.md`
+- P04-06 ⬜ Services registry in the core — `P04-data-and-secrets.md`
+- P05-07 ⬜ Core notifications — `P05-events-and-jobs.md`
+- P06-05 ⬜ Principal in handlers, per-user secrets, secret expiry — `P06-settings-and-audit.md`
+- P07-07 ⬜ Readiness, metrics, principal in logs — `P07-http-surface.md`
 - P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
+- P08-09 ⬜ CLI completeness — `P08-lifecycle-and-cli.md`
 - P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`
 
 ## Blocked
 
 - P01-14 Model endpoint exception — waiting on P01-13
-- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04
+- P03-07 UI SDK completion and system page — waiting on P05-07
+- P08-10 Instance update from the shell — waiting on P08-06
+- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-06, P08-07, P08-09, P08-10
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02
 - P20-04 `ai` + `voice` — waiting on P20-01
 - P20-05 `chat` — waiting on P20-02, P20-04
 - P20-06 `backup-restic` — waiting on P10-05
-- P20-07 `github` + `projects` — waiting on P20-02
-- P20-08 `agents` + `ide` — waiting on P20-01, P20-02

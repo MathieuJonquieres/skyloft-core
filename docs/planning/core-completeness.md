@@ -7,7 +7,8 @@ incomplete — add it here, implement it, test it, before 1.0
 and step in [docs/plan/STATUS.md](../plan/STATUS.md); this file says *what*, the tracker
 says *where we are*.
 
-Legend: `[x]` shipped in M1a · `[ ]` required before 1.0 · **Fixture** = a module under
+Legend: `[x]` shipped, with the proving tests in brackets · `[ ]` required before 1.0,
+with the plan step that delivers it after the arrow · **Fixture** = a module under
 `tests/fixtures/`, never shipped.
 
 ## A. Runtime and isolation
@@ -19,14 +20,14 @@ Legend: `[x]` shipped in M1a · `[ ]` required before 1.0 · **Fixture** = a mod
 - [x] Mark a module `failed` with a cause; unmount its routes; keep the rest serving.
 - [x] Refuse two providers of the same contract; keep the first, name both.
 - [x] Boot with zero modules.
-- [ ] Load order by contract dependency; a missing provider produces the exact install hint.
+- [x] Load order by contract dependency; a missing provider produces the exact install hint. (test_conformance, test_loader)
 - [ ] Container runtime: merge a compose fragment, health gate, logs, stop/start, no host
-      port collision. **Fixture:** `container-fake`.
-- [ ] In-process module isolation: a module crash in a route returns 500 for that module,
-      not for the core. **Fixture:** `crash-fake`.
+      port collision. **Fixture:** `container-fake`. → P08-07
+- [x] In-process module isolation: a module crash in a route returns 500 for that module,
+      not for the core. **Fixture:** `crash-fake`. (test_error_envelope, test_conformance)
 - [ ] Reload semantics documented and tested: in-process requires restart, container does
-      not.
-- [ ] Startup budget: 50 modules discovered in under 2 s when none is a container.
+      not. → P02-07
+- [ ] Startup budget: 50 modules discovered in under 2 s when none is a container. → P02-07
 
 ## B. Contracts
 
@@ -36,24 +37,24 @@ pagination where relevant).
 
 | Contract | Direction | Status |
 |---|---|---|
-| `devices.inventory` | provider → core/consumers | protocol + DTOs sketched, fixtures pending |
-| `services.registry` | core → modules | pending |
-| `files.storage` | `drive` → consumers | spec written, protocol pending |
-| `files.backend` | providers → `drive` | spec written, protocol pending |
-| `ai.inference` | provider → consumers | pending |
-| `voice.transcription` / `voice.synthesis` | provider → consumers | pending |
-| `notifications.transport` | core → modules | pending |
-| `backup.target` | providers → core engine | pending |
-| `backup.engine` | core → CLI/modules | pending |
-| `auth.provider` | `accounts` → core | pending (P11) |
+| `devices.inventory` | provider → core/consumers | 1.0: protocol, DTOs, errors, fact visibility; fakes + conformance |
+| `services.registry` | core → modules | 1.0 protocol; core implementation pending (P04-06) |
+| `files.storage` | `drive` → consumers | 1.0 protocol and DTOs; provider is P20-02 |
+| `files.backend` | providers → `drive` | 1.0 protocol and DTOs; provider is P20-03 |
+| `ai.inference` | provider → consumers | 1.0: protocol, DTOs, errors; fake + conformance |
+| `voice.transcription` / `voice.synthesis` | provider → consumers | 1.0 protocol and DTOs |
+| `notifications.transport` | core → modules | 1.0 protocol; core implementation pending (P05-07) |
+| `backup.target` | providers → core engine | 1.0 protocol and DTOs |
+| `backup.engine` | core → CLI/modules | the core engine and CLI (P04-04, P08-08) |
+| `auth.provider` | `accounts` → core | 1.0 protocol; provider is P11 |
 
-- [ ] Contract resolution is caller-aware where the data is (`local|lan|tailnet|public`).
+- [x] Contract resolution is caller-aware where the data is (`local|lan|tailnet|public`). (test_contracts_versioned)
 - [ ] A provider that raises a contract error produces a structured resolution error naming
-      every candidate tried, never a traceback.
-- [ ] Contract version negotiation: a consumer declaring `^1.0` refuses a `2.0` provider
-      with an actionable message.
-- [ ] No module can reach another module except through a contract (proven by a fixture that
-      tries and fails).
+      every candidate tried, never a traceback. → P04-06
+- [x] Contract version negotiation: a consumer declaring `^1.0` refuses a `2.0` provider
+      with an actionable message. (test_contracts_versioned)
+- [x] No module can reach another module except through a contract (proven by a fixture that
+      tries and fails). (test_lint, test_sdk_surface)
 
 ## C. Identity and authorization
 
@@ -62,122 +63,122 @@ pagination where relevant).
 - [x] `[access]` role floors in `module.toml`, registered at load.
 - [x] `/api/system/*` operator-only; `/api/health` public.
 - [x] `trusted` mode resolver: synthetic owner, no user record, no login.
-- [ ] `ctx.principal` available inside a handler without reading `request.state` manually.
-- [ ] Fact visibility: a DTO field can be marked for a minimum role and is stripped by the
-      core, not by the module (guest sees `up`, never an address or an SSH user).
+- [ ] `ctx.principal` available inside a handler without reading `request.state` manually. → P06-05
+- [x] Fact visibility: a DTO field can be marked for a minimum role and is stripped by the
+      core, not by the module (guest sees `up`, never an address or an SSH user). (test_contracts_versioned)
 - [ ] Per-user secrets: `secret()` resolves to the user scope when `accounts` is active,
-      falls back to the instance scope in `trusted` mode.
+      falls back to the instance scope in `trusted` mode. → P06-05
 - [ ] `authz.require(principal, permission)` usable from a job or a websocket, not only a
-      route.
-- [ ] Sessions and CSRF story defined for cookie-based auth (P11 depends on it).
-- [ ] Audit records the principal for every mutating route and every secret access.
+      route. → P06-05
+- [x] Sessions and CSRF story defined for cookie-based auth (P11 depends on it). (ADR-012 §7, accounts-and-permissions)
+- [x] Audit records the principal for every mutating route and every secret access. (test_audit)
 
 ## D. Data
 
-- [ ] Core SQLite: WAL, foreign keys, busy timeout, one connection per request scope.
-- [ ] Transactional migration runner: ordered, idempotent, fails closed, records version.
-- [ ] One database per module, created on install, backed up by the core engine.
+- [x] Core SQLite: WAL, foreign keys, busy timeout, one connection per request scope. (test_db)
+- [x] Transactional migration runner: ordered, idempotent, fails closed, records version. (test_db)
+- [x] One database per module, created on install, backed up by the core engine. (test_module_db, test_backup)
 - [ ] Secret store: encrypted at rest, master key from env or `state/secrets.key` (0600),
-      per-module namespace, scope patterns enforced, rotation documented.
-- [ ] Secret access is audited; listing returns names and metadata, never values.
+      per-module namespace, scope patterns enforced, rotation documented. → P06-05
+- [x] Secret access is audited; listing returns names and metadata, never values. (test_audit, test_secrets)
 - [ ] Secrets may carry an expiry date; the core warns ahead of it (UI, notification,
-      `doctor`) and documents the rotation path.
-- [ ] Backups: consistent snapshot of core DB + module DBs + state dirs, with a manifest of
-      schema versions; restore refuses a future schema it cannot migrate.
-- [ ] The last successful restore test is recorded; a reminder fires when it is too old.
-- [ ] Quota accounting hooks (bytes per space, per module) available to modules.
-- [ ] Garbage collection for orphan blobs and expired jobs, runnable from the CLI.
+      `doctor`) and documents the rotation path. → P06-05
+- [x] Backups: consistent snapshot of core DB + module DBs + state dirs, with a manifest of
+      schema versions; restore refuses a future schema it cannot migrate. (test_backup)
+- [x] The last successful restore test is recorded; a reminder fires when it is too old. (test_backup)
+- [x] Quota accounting hooks (bytes per space, per module) available to modules. (test_storage, test_uploads)
+- [x] Garbage collection for orphan blobs and expired jobs, runnable from the CLI. (test_storage)
 
 ## E. Events, jobs, scheduling
 
-- [ ] Event bus: publish from a module or the core, subscribe per principal/permission.
-- [ ] SSE endpoint with heartbeat, reconnect (`Last-Event-ID`), and role-filtered events.
-- [ ] WebSocket support for interactive streams (terminal, CRDT), with the same guard.
-- [ ] Jobs: enqueue, retry with backoff, timeout, cancellation, idempotency key.
+- [x] Event bus: publish from a module or the core, subscribe per principal/permission. (test_events)
+- [x] SSE endpoint with heartbeat, reconnect (`Last-Event-ID`), and role-filtered events. (test_sse)
+- [x] WebSocket support for interactive streams (terminal, CRDT), with the same guard. (test_websocket)
+- [x] Jobs: enqueue, retry with backoff, timeout, cancellation, idempotency key. (test_jobs)
 - [ ] Scheduler: cron, interval and one-shot `run_at`, persisted across restarts, visible
-      in the UI.
+      in the UI. → P03-07
 - [ ] Notifications: a message carries a deep link (tab + object) and optional actions
-      such as reply; quiet hours are enforced by the core, not by each module.
-- [ ] Job events reach the UI (queued, running, failed, done) without polling.
-- [ ] A job survives a core restart and resumes or fails with a reason, never disappears.
+      such as reply; quiet hours are enforced by the core, not by each module. → P05-07
+- [ ] Job events reach the UI (queued, running, failed, done) without polling. → P03-07
+- [x] A job survives a core restart and resumes or fails with a reason, never disappears. (test_jobs)
 
 ## F. HTTP surface
 
 - [x] One origin, `/api/system/*`, `/api/m/<id>`, OpenAPI at `/api/docs`.
-- [ ] Streaming responses and `Range` requests pass through the guard unchanged (video
-      seek, large downloads).
-- [ ] Upload limits, chunked bodies and timeouts configured centrally, not per module.
-- [ ] Public route declaration (`[public] paths`) mounted without the guard; the module
-      validates its own token; the core applies rate limiting and size limits.
-- [ ] Webhook signature helper (HMAC + timestamp + replay window) in the SDK.
-- [ ] Structured error envelope `{code, message, hint?, request_id}` for every 4xx/5xx.
-- [ ] Request id propagated to logs, audit and the UI error toast.
-- [ ] Reverse-proxy awareness: `X-Forwarded-Proto/Host`, correct absolute URLs, HTTPS
-      detection for secure-context warnings.
-- [ ] CORS off by default; no wildcard.
-- [ ] Static assets for modules served from the module namespace with cache headers and
-      immutable hashing.
-- [ ] Rate limiting per principal and per public token, with a documented default.
+- [x] Streaming responses and `Range` requests pass through the guard unchanged (video
+      seek, large downloads). (test_streaming)
+- [x] Upload limits, chunked bodies and timeouts configured centrally, not per module. (test_uploads)
+- [x] Public route declaration (`[public] paths`) mounted without the guard; the module
+      validates its own token; the core applies rate limiting and size limits. (test_public_routes)
+- [x] Webhook signature helper (HMAC + timestamp + replay window) in the SDK. (test_webhooks)
+- [x] Structured error envelope `{code, message, hint?, request_id}` for every 4xx/5xx. (test_error_envelope)
+- [x] Request id propagated to logs, audit and the UI error toast. (test_request_ids, test_ui_sdk)
+- [x] Reverse-proxy awareness: `X-Forwarded-Proto/Host`, correct absolute URLs, HTTPS
+      detection for secure-context warnings. (test_edge)
+- [x] CORS off by default; no wildcard. (test_edge)
+- [x] Static assets for modules served from the module namespace with cache headers and
+      immutable hashing. (test_edge)
+- [x] Rate limiting per principal and per public token, with a documented default. (test_public_routes)
 
 ## G. Web shell and UI SDK
 
-- [ ] Shell served by the core, same origin, no build step at install time.
-- [ ] Import map pinning `react`, `react-dom`, `@skyloft/sdk`; one React instance enforced.
-- [ ] Runtime tab registry from `/api/system/modules`; group, order, icon, audience.
-- [ ] Per-tab error boundary and loading state; a broken bundle cannot blank the shell.
-- [ ] Lazy ESM loading and code splitting per tab; a tab is fetched on first open.
+- [x] Shell served by the core, same origin, no build step at install time. (test_shell)
+- [x] Import map pinning `react`, `react-dom`, `@skyloft/sdk`; one React instance enforced. (test_import_map)
+- [x] Runtime tab registry from `/api/system/modules`; group, order, icon, audience. (test_runtime_tabs (served at /api/shell/tabs))
+- [x] Per-tab error boundary and loading state; a broken bundle cannot blank the shell. (test_runtime_tabs)
+- [x] Lazy ESM loading and code splitting per tab; a tab is fetched on first open. (test_runtime_tabs)
 - [ ] UI SDK: `usePrincipal`, `usePermission`, `api` client (base URL, errors, retries),
-      `useEvent`, `useJob`, `useSettings`, toast/dialog primitives.
+      `useEvent`, `useJob`, `useSettings`, toast/dialog primitives. → P03-07
 - [ ] Design tokens and layout primitives so modules look native without importing the
-      shell's internals.
-- [ ] Mobile-first: navigation, touch targets, safe areas, upload from camera roll.
-- [ ] PWA manifest + service worker caching the shell only; offline banner.
-- [ ] A new shell build is detected and a reload is offered, never swapped silently.
-- [ ] Audience filtering: a guest never receives the bundle of a tab they cannot open.
-- [ ] Theme (light/dark) and accessibility baseline (focus, labels, contrast).
+      shell's internals. → P03-07
+- [ ] Mobile-first: navigation, touch targets, safe areas, upload from camera roll. → P03-07
+- [x] PWA manifest + service worker caching the shell only; offline banner. (test_pwa)
+- [x] A new shell build is detected and a reload is offered, never swapped silently. (test_pwa)
+- [ ] Audience filtering: a guest never receives the bundle of a tab they cannot open. → P03-07
+- [ ] Theme (light/dark) and accessibility baseline (focus, labels, contrast). → P03-07
 
 ## H. CLI and deployment
 
 - [ ] `skyloft init`: instance name, hostname, paths, optional remote, writes
-      `skyloft.toml`.
+      `skyloft.toml`. → P08-06
 - [ ] `skyloft make`: idempotent, `--dry-run`, generates Compose, builds, starts, health
-      gate, prints the URL.
+      gate, prints the URL. → P08-06
 - [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
-      disk space, backup age, module state — one line per check, exit code meaningful.
-- [ ] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev.
+      disk space, backup age, module state — one line per check, exit code meaningful. → P08-09, P08-06
+- [ ] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev. → P08-09
 - [ ] `skyloft module install/uninstall/update/list/info/audit`, `--dry-run`, `--purge`,
-      `--trust`.
-- [ ] `skyloft backup now/list/verify`, `skyloft restore <snapshot>`.
-- [ ] Shell completion and `--json` on every read command.
-- [ ] Exit codes documented and stable.
+      `--trust`. → P08-09
+- [x] `skyloft backup now/list/verify`, `skyloft restore <snapshot>`. (test_backup_cli)
+- [ ] Shell completion and `--json` on every read command. → P08-09
+- [ ] Exit codes documented and stable. → P08-09
 - [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
-      health gate and rollback; the browser never gets a shell on the host.
+      health gate and rollback; the browser never gets a shell on the host. → P08-10
 
 ## I. Lifecycle and distribution
 
 - [x] Presence = installed; no enable flag anywhere.
-- [ ] `skyloft.lock` written on install, committed, read on `make`; drift detected.
-- [ ] Artifact verification: sha256 + Ed25519, trust levels (`official`, `community`,
-      `--trust`), key rotation documented.
-- [ ] Install transaction: verify → unpack to temp → validate manifest → venv → migrate →
-      atomic move → register; failure leaves no partial module.
-- [ ] Uninstall transaction: refuse if another module requires a provided contract; keep
-      state by default; `--purge` explicit; restart only what is needed.
-- [ ] Update: version range check, migration, rollback on failure, lockfile update.
-- [ ] Code/state separation enforced: deleting `modules/<id>/` never deletes
-      `state/modules/<id>/`.
+- [ ] `skyloft.lock` written on install, committed, read on `make`; drift detected. → P08-06
+- [x] Artifact verification: sha256 + Ed25519, trust levels (`official`, `community`,
+      `--trust`), key rotation documented. (test_artifacts; key rotation in releasing.md)
+- [x] Install transaction: verify → unpack to temp → validate manifest → venv → migrate →
+      atomic move → register; failure leaves no partial module. (test_install)
+- [x] Uninstall transaction: refuse if another module requires a provided contract; keep
+      state by default; `--purge` explicit; restart only what is needed. (test_uninstall)
+- [x] Update: version range check, migration, rollback on failure, lockfile update. (test_update)
+- [x] Code/state separation enforced: deleting `modules/<id>/` never deletes
+      `state/modules/<id>/`. (test_uninstall, test_module_db)
 - [ ] Orphan detection: a service binding or contract requirement with no provider is shown,
-      never silently dropped.
-- [ ] Registry client with a local cache and a documented offline mode.
+      never silently dropped. → P04-06
+- [x] Registry client with a local cache and a documented offline mode. (test_artifacts; offline mode in releasing.md)
 
 ## J. Observability and audit
 
-- [ ] Structured logs with module id, request id, principal, duration.
-- [ ] `/api/health` (liveness) and `/api/system/ready` (readiness: DB, modules, jobs).
-- [ ] Per-module health and last error surfaced in `/api/system/modules` and the UI.
-- [ ] Audit log queryable by principal, module, action, date; export as JSON.
-- [ ] Metrics endpoint (counters, gauges) optional and off by default, no telemetry.
-- [ ] Doctor explains a failed module in one sentence plus the command to fix it.
+- [ ] Structured logs with module id, request id, principal, duration. → P07-07
+- [ ] `/api/health` (liveness) and `/api/system/ready` (readiness: DB, modules, jobs). → P07-07
+- [ ] Per-module health and last error surfaced in `/api/system/modules` and the UI. → P03-07
+- [x] Audit log queryable by principal, module, action, date; export as JSON. (test_audit)
+- [ ] Metrics endpoint (counters, gauges) optional and off by default, no telemetry. → P07-07
+- [ ] Doctor explains a failed module in one sentence plus the command to fix it. → P08-09
 
 ## K. Authoring and conformance
 
@@ -211,7 +212,7 @@ pagination where relevant).
 - [x] Dependency audit in CI; pinned lockfile.
 - [x] Public routes rate limited and replay-protected.
 - [ ] Container modules run non-root, read-only root where possible, no host network by
-      default.
+      default. → P08-07
 
 ## Deliberately out of scope for 1.0
 

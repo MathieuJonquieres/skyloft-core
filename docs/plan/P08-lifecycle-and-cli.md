@@ -51,3 +51,16 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Verify**: `verify` restores the latest snapshot and compares hashes.
 - **Notes**: Restore is a product feature, not a runbook. `backup now [--keep] [--include-key]`, `list`,
   `verify [id]` (restore drill); `restore` refuses while the core answers on its port.
+
+### P08-09 ⬜ CLI completeness (deps: P08-05, P10-01)
+- **Do**: `module info/audit`, `--json` on every read command, shell completion,
+  documented exit codes, doctor checks that need no Docker (ports, permissions, clock,
+  disk, backup age, failed modules with the fixing command), `--reload` dev only.
+- **Verify**: each command has a test; exit codes table tested against the code.
+- **Notes**: Gate H and J. Docker checks stay in P08-06.
+
+### P08-10 ⬜ Instance update from the shell (deps: P08-06)
+- **Do**: admin-only update of the core from the browser: same transaction as the CLI,
+  health gate and rollback, no shell access on the host.
+- **Verify**: on the VM, update then forced rollback from the UI.
+- **Notes**: Gate H. Depends on how `make` installs the core.

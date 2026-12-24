@@ -27,7 +27,7 @@ working on every 1.x, and a module can be added without editing the core.
 - **Notes**: Registry serves `hello` (tested), image + release workflow, tree clean. Open:
   history rewrite (author email, one old path) and the official key, both owner decisions.
 
-### P10-05 ⬜ Tag `v1.0.0` and outside-author trial (deps: P10-04)
+### P10-05 ⬜ Tag `v1.0.0` and outside-author trial (deps: P10-04, P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-06, P08-07, P08-09, P08-10)
 - **Do**: tag, release notes, a third party builds and installs a module from the docs.
 - **Verify**: their module works, `doctor` is clean, no core patch was needed.
 - **Notes**: The core is now frozen; modules start at P20.
