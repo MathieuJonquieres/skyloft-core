@@ -9,10 +9,11 @@ working on every 1.x, and a module can be added without editing the core.
 - **Notes**: Pre-upgrade snapshot when the schema moves; `test_upgrade.py`;
   [upgrade guide](../guides/upgrade.md). Doctor gains schema and lockfile checks.
 
-### P10-02 ⬜ Security pass and threat model (deps: P07-03, P08-03, P09-02)
+### P10-02 ✅ Security pass and threat model (deps: P07-03, P08-03, P09-02)
 - **Do**: untrusted module, stolen token, malicious upload, traversal, SSRF, exfiltration.
 - **Verify**: every threat has a test or a documented, accepted limit.
-- **Notes**: Dependency audit and pinned lockfile in CI.
+- **Notes**: [threat model](../security/threat-model.md) checked by `test_threat_model.py`;
+  SDK `check_url`, registry URL guard, `pip-audit` in CI.
 
 ### P10-03 ⬜ Compatibility policy enforced by tests (deps: P10-01)
 - **Do**: `api` major check, SDK range check, N and N-1 majors, deprecation warning.

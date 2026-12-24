@@ -201,15 +201,15 @@ pagination where relevant).
 
 ## M. Security baseline
 
-- [ ] Threat model written: untrusted module, untrusted network, stolen token, malicious
+- [x] Threat model written: untrusted module, untrusted network, stolen token, malicious
       upload, path traversal, SSRF from a module, secret exfiltration.
-- [ ] Path traversal impossible in every file API (drive, static assets, state dirs).
-- [ ] SSRF guard available to modules (deny link-local, loopback unless declared).
-- [ ] Upload: MIME sniffing, size limit, filename sanitisation, no execution from the
+- [x] Path traversal impossible in every file API (drive, static assets, state dirs).
+- [x] SSRF guard available to modules (deny link-local, loopback unless declared).
+- [x] Upload: MIME sniffing, size limit, filename sanitisation, no execution from the
       upload directory.
-- [ ] Secrets never logged, never returned by an API, never in an error message.
-- [ ] Dependency audit in CI; pinned lockfile.
-- [ ] Public routes rate limited and replay-protected.
+- [x] Secrets never logged, never returned by an API, never in an error message.
+- [x] Dependency audit in CI; pinned lockfile.
+- [x] Public routes rate limited and replay-protected.
 - [ ] Container modules run non-root, read-only root where possible, no host network by
       default.
 

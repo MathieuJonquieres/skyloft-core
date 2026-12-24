@@ -26,6 +26,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import ipaddress
 import json
 import tarfile
 import tomllib
@@ -34,6 +35,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Literal
+from urllib.parse import urlsplit
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -328,6 +330,30 @@ def http_fetch(url: str) -> bytes:
         return response.read()
 
 
+def artifact_url_problem(registry_url: str, url: str) -> str | None:
+    """Why a registry index may not send the core to ``url`` (SSRF), or ``None``.
+
+    The index is remote data: a compromised registry must not make the core request an
+    internal address. Same origin as the registry is fine (the operator chose it); anything
+    else must be https to a host name or a public IP literal.
+    """
+    reg, art = urlsplit(registry_url), urlsplit(url)
+    if (art.scheme, art.netloc) == (reg.scheme, reg.netloc):
+        return None
+    if art.scheme != "https":
+        return f"scheme '{art.scheme}' on another host than the registry"
+    host = art.hostname or ""
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return f"host '{host}' is local"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    if not ip.is_global:
+        return f"address {ip} is not public"
+    return None
+
+
 @dataclass(frozen=True)
 class Release:
     module: str
@@ -400,6 +426,12 @@ class RegistryClient:
         target = self.cache_dir / "artifacts" / f"{release.sha256}.tar.gz"
         if target.is_file() and sha256_file(target) == release.sha256:
             return target
+        problem = artifact_url_problem(self.url, release.url)
+        if problem:
+            raise ArtifactError(
+                release.url, f"refused: {problem}",
+                "a registry may point at its own host, or at a public https host",
+            )  # fmt: skip
         target.parent.mkdir(parents=True, exist_ok=True)
         data = self.fetch(release.url)
         partial = target.with_suffix(".partial")

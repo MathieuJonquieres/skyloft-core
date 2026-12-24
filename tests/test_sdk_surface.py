@@ -22,7 +22,7 @@ FROZEN_PY = {
     "Forbidden", "HTTPException", "JobError", "JobRun", "Machine", "ModuleContext",
     "ModuleStorage", "ModuleUploads", "ModuleWebhooks", "Principal", "QuotaExceeded", "Request", "Role",
     "SecretScopeError", "SecretUnavailable", "ServicesRegistry", "Upload", "UploadError",
-    "Usage", "WebSocket", "WebSocketDisconnect", "WebhookRefused", "permission", "sign",
+    "Usage", "UnsafeUrl", "check_url", "WebSocket", "WebSocketDisconnect", "WebhookRefused", "permission", "sign",
     "stream_response",
 }  # fmt: skip
 FROZEN_JS = {

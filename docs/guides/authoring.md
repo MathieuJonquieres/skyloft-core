@@ -100,6 +100,10 @@ def shared(token: str) -> dict:
     return {"file": link.name}
 ```
 
+Before fetching a URL a user gave you (a feed, an avatar, a webhook target), call
+`check_url(url)` from the SDK: it refuses loopback, link-local and private addresses
+unless you pass them in `allow=[...]`, and returns the addresses it checked.
+
 For webhooks, check the signature with `ctx.webhooks` before acting; a replayed delivery
 is refused for you. A pattern listed in `[public]` that no route matches fails the module
 at load, with the exact pattern to use.

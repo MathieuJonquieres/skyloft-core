@@ -208,3 +208,28 @@ def test_incomplete_upload_cannot_be_claimed_and_expires(setup) -> None:
     assert uploads.purge_expired(now=datetime.now(UTC) + timedelta(days=2)) == 1
     assert not (parts / f"{upload['id']}.part").exists()
     assert client.head(f"/api/uploads/{upload['id']}").status_code == 404
+
+
+@pytest.mark.parametrize("dest", ["../core.db", "../../outside.bin", "/etc/skyloft.bin"])
+def test_claim_cannot_leave_the_module_state(setup, dest: str) -> None:
+    from skyloft.core.db import module_state_dir
+    from skyloft.core.uploads import ModuleUploads
+
+    client, app, parts = setup
+    upload = new(client, 3)
+    client.patch(f"/api/uploads/{upload['id']}", content=b"abc", headers={"Upload-Offset": "0"})
+    state = module_state_dir(parts.parent, "drop")
+    uploads = ModuleUploads("drop", state, app.state.skyloft.uploads)
+    with pytest.raises(UploadError) as exc:
+        uploads.claim(upload["id"], dest)
+    assert exc.value.code == "invalid_destination"
+    assert uploads.claim(upload["id"], "files/ok.bin").read_bytes() == b"abc"
+
+
+def test_a_hostile_filename_is_only_metadata(setup) -> None:
+    client, _, parts = setup
+    upload = new(client, 3, filename="../../../etc/passwd")
+    client.patch(f"/api/uploads/{upload['id']}", content=b"abc", headers={"Upload-Offset": "0"})
+    stored = [p for p in parts.rglob("*") if p.is_file()]
+    assert stored and all(p.is_relative_to(parts) for p in stored)
+    assert not any("passwd" in p.name for p in stored)
