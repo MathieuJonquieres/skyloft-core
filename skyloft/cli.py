@@ -36,6 +36,13 @@ def _migrate_or_exit(settings) -> None:
         raise typer.Exit(ExitCode.FAILED) from None
 
 
+def _root(directory: Path | None) -> Path:
+    """``--dir``, else SKYLOFT_HOME, else the deployment root around the current directory."""
+    from skyloft.config import Settings
+
+    return (directory or Settings().home).resolve()
+
+
 def _echo_json(data: object) -> None:
     import json
 
@@ -146,20 +153,22 @@ def init_command(
         typer.echo(f"kept  {item}")
     for warning in report.warnings:
         typer.echo(f"warning: {warning}", err=True)
-    typer.echo(f"  next: cd {directory} && skyloft make")
+    typer.echo(f"  next: cd {directory} && skyloft make   (any skyloft command works from there)")
 
 
 @app.command("make")
 def make_command(
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the plan, change nothing"),
-    directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
     gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
 ) -> None:
     """Preflight, generate Compose, pull, start, health gate, print the URL. Idempotent."""
     from skyloft.deploy import make
 
     try:
-        report = make(directory.resolve(), dry_run=dry_run, gate_seconds=gate)
+        report = make(_root(directory), dry_run=dry_run, gate_seconds=gate)
     except SkyloftError as exc:
         raise _fail(exc) from None
     for step in report.steps:
@@ -176,14 +185,16 @@ def update_command(
     from_request: bool = typer.Option(
         False, "--from-request", help="Take the version an admin requested in the shell"
     ),
-    directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
 ) -> None:
     """Update the core: snapshot, new image, health gate; on failure, everything back."""
     import json
 
     from skyloft.deploy import REQUEST, run_update
 
-    root = directory.resolve()
+    root = _root(directory)
     if from_request:
         path = root / REQUEST
         if not path.is_file():
@@ -559,10 +570,9 @@ def module_audit(
 
 
 def _container(module_id: str, action: str, *extra: str, directory: Path | None) -> str:
-    from skyloft.config import Settings
     from skyloft.deploy import module_compose
 
-    root = (directory or Settings().home).resolve()
+    root = _root(directory)
     try:
         done = module_compose(root, module_id, action, *extra)
     except SkyloftError as exc:

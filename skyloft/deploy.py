@@ -435,7 +435,7 @@ def make(
     for name, text in render_updater_units(root, skyloft_bin).items():
         _write(units / name, text, report, dry_run)
     compose = ["docker", "compose", "-f", COMPOSE]
-    for argv, label in (([*compose, "pull", "--quiet"], "pull"), ([*compose, "up", "-d",
+    for argv, label in (([*compose, "pull", "--quiet", "--ignore-pull-failures"], "pull"), ([*compose, "up", "-d",
                         "--remove-orphans"], "up -d")):  # fmt: skip
         if dry_run:
             report.steps.append(f"would run: {' '.join(argv)}")

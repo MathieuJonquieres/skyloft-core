@@ -17,7 +17,7 @@ from skyloft.core.manifest import KEBAB
 
 TEMPLATES = Path(__file__).parent / "templates"
 CHOICES = ("minimal", "tab-job")
-SKYLOFT_GIT = "https://github.com/MathieuJonquieres/skyloft-core"
+SKYLOFT_GIT = "https://github.com/MathieuJonquieres/Skyloft-Public"
 
 
 class ScaffoldError(SkyloftError):

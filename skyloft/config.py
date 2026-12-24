@@ -1,7 +1,10 @@
 """Runtime configuration.
 
 Every path is derived from ``SKYLOFT_HOME`` so a deployment is relocatable and tests can
-build a throwaway instance.
+build a throwaway instance. Without it, the home is the deployment root around the current
+directory: the nearest parent holding ``skyloft.toml`` (as git finds ``.git``), else the
+current directory. So ``skyloft <command>`` works anywhere inside the root, which holds
+``modules/``, ``state/``, ``skyloft.toml`` and ``skyloft.lock``.
 """
 
 from __future__ import annotations
@@ -10,6 +13,17 @@ from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_MARKER = "skyloft.toml"
+
+
+def find_home(start: Path | None = None) -> Path:
+    """The nearest directory at or above ``start`` holding ``skyloft.toml``, else ``start``."""
+    here = (start or Path.cwd()).resolve()
+    for candidate in (here, *here.parents):
+        if (candidate / ROOT_MARKER).is_file():
+            return candidate
+    return here
 
 
 class Settings(BaseSettings):
@@ -20,7 +34,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    home: Path = Field(default_factory=Path.cwd)
+    home: Path = Field(default_factory=find_home)
     modules_dir: Path | None = None
     state_dir: Path | None = None
     web_dir: Path | None = None

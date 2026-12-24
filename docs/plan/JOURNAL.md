@@ -734,3 +734,11 @@ Long details live here, never in the step headings. One section per step, same i
   commands). Progress in `update-status.json`, shown on the system page (polled while
   running).
 - Threat model rows A10 (no host command from a session) and A11 (container identity).
+
+## Deployment root (no step)
+
+- `Settings.home` defaults to the nearest parent holding `skyloft.toml` (else the
+  current directory): `skyloft <command>` works anywhere inside a root; `SKYLOFT_HOME`
+  and `--dir` still win. `make`, `update` and `module start|stop|logs` use it.
+- `make` pulls with `--ignore-pull-failures`, so a locally built image works before
+  releases exist. Install docs and the scaffold point at the real repository.
