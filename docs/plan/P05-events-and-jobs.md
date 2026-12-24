@@ -40,9 +40,10 @@ building its own queue, websocket or scheduler.
 - **Notes**: Defined once here so no module invents its own progress protocol. `core.job.<state>`
   and `core.job.progress` via `job.progress(pct)`; receivers need `<module>:jobs`. Drive: P20.
 
-### P05-07 ⬜ Core notifications (deps: P05-01, P06-01)
+### P05-07 ✅ Core notifications (deps: P05-01, P06-01)
 - **Do**: `notifications.transport` provided by the core: inbox, live delivery over SSE,
   deep link, actions with reply routed to the sending module, quiet hours in settings.
 - **Verify**: a module notifies, the principal receives it live with its link; a reply
   reaches the module; quiet hours hold non-critical messages.
-- **Notes**: Gate E. External channels (ntfy, web push) come as modules later.
+- **Notes**: Done: `core/notifications.py`, `/api/notifications`, `ctx.on_notification_action`.
+  External channels (ntfy, web push) come as modules later.

@@ -28,6 +28,7 @@ from skyloft.core.events import EventBus
 from skyloft.core.http import file_response
 from skyloft.core.jobs import JobQueue, JobSpec
 from skyloft.core.manifest import ModuleManifest
+from skyloft.core.notifications import Answer, CoreNotifications
 from skyloft.core.scheduler import ScheduleDef, Scheduler
 from skyloft.core.secrets import SecretStore, module_scope, user_scope
 from skyloft.core.settings import SettingsRegistry
@@ -65,6 +66,7 @@ class ModuleContext:
     settings_registry: SettingsRegistry | None = None
     upload_store: Uploads | None = None
     replay: ReplayCache | None = None
+    notifications: CoreNotifications | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -114,6 +116,17 @@ class ModuleContext:
             delay=delay,
             principal=principal_var.get(),  # the job remembers who asked (job.principal)
         )
+
+    def on_notification_action(self, handler: Callable[[Answer], None]) -> None:
+        """Receive the answers to this module's notification actions (``Answer``).
+
+        Called in the user's request: raise ``ApiError`` to refuse an answer.
+        """
+        if self.notifications is None:
+            raise SkyloftError(
+                "no notification transport is configured\n  hint: start the module through the core"
+            )
+        self.notifications.on_action(self.module_id, handler)
 
     @property
     def principal(self) -> Principal | None:

@@ -636,3 +636,18 @@ Long details live here, never in the step headings. One section per step, same i
   with `tried` (address, kind, port, reason). UDP: first candidate, no probe.
 - Orphaned bindings: logged at boot, listed by `/api/system/services` and the doctor
   `services` check (warn); a broken file is an error there, never a crash.
+
+## P05-07
+
+- Migration 0012: `notifications` table (recipient, sending module, link, actions JSON,
+  held, delivered/read/answered timestamps).
+- `core/notifications.py`: `CoreNotifications` provided as `notifications.transport`.
+  `send` validates (title, level, shell-only link, kebab unique action ids), stores in the
+  inbox and publishes `core.notification` to the recipient only; non-critical messages
+  are held during quiet hours (`quiet_hours_start/end` + `timezone` instance settings,
+  windows may cross midnight) and released by a 60 s loop in the lifespan.
+- `Action(id, label, reply)` added to the contract; answers go to the sending module's
+  `ctx.on_notification_action` handler (`Answer`), codes `not_found`, `invalid_action`,
+  `reply_required`, `already_answered`, `no_handler`.
+- API: `GET /api/notifications[?unread=true]`, `POST …/{id}/read`,
+  `POST …/{id}/actions/{action}` — every principal sees only its own inbox.

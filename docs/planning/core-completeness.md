@@ -43,7 +43,7 @@ pagination where relevant).
 | `files.backend` | providers → `drive` | 1.0 protocol and DTOs; provider is P20-03 |
 | `ai.inference` | provider → consumers | 1.0: protocol, DTOs, errors; fake + conformance |
 | `voice.transcription` / `voice.synthesis` | provider → consumers | 1.0 protocol and DTOs |
-| `notifications.transport` | core → modules | 1.0 protocol; core implementation pending (P05-07) |
+| `notifications.transport` | core → modules | 1.0 protocol; provided by the core (inbox, SSE, actions, quiet hours) |
 | `backup.target` | providers → core engine | 1.0 protocol and DTOs |
 | `backup.engine` | core → CLI/modules | the core engine and CLI (P04-04, P08-08) |
 | `auth.provider` | `accounts` → core | 1.0 protocol; provider is P11 |
@@ -97,8 +97,9 @@ pagination where relevant).
 - [x] Jobs: enqueue, retry with backoff, timeout, cancellation, idempotency key. (test_jobs)
 - [ ] Scheduler: cron, interval and one-shot `run_at`, persisted across restarts, visible
       in the UI. → P03-07
-- [ ] Notifications: a message carries a deep link (tab + object) and optional actions
-      such as reply; quiet hours are enforced by the core, not by each module. → P05-07
+- [x] Notifications: a message carries a deep link (tab + object) and optional actions
+      such as reply; quiet hours are enforced by the core, not by each module.
+      (test_notifications)
 - [ ] Job events reach the UI (queued, running, failed, done) without polling. → P03-07
 - [x] A job survives a core restart and resumes or fails with a reason, never disappears. (test_jobs)
 

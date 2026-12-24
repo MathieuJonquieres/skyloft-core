@@ -37,6 +37,7 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
   - `enqueue(self, kind: 'str', payload: 'dict[str, Any] | None' = None, *, idempotency_key: 'str | None' = None, delay: 'timedelta | None' = None) -> 'str'`: Queue one of this module's jobs; returns the job id.
   - `file_response(self, relative: 'str | Path', *, filename: 'str | None' = None, inline: 'bool' = True, media_type: 'str | None' = None) -> 'FileResponse'`: Serve a file of this module's state directory, with Range (video seek, resume).
   - `job(self, kind: 'str') -> 'Callable[[F], F]'`: Register the handler of a job kind declared in ``[[jobs]]`` of the manifest.
+  - `on_notification_action(self, handler: 'Callable[[Answer], None]') -> 'None'`: Receive the answers to this module's notification actions (``Answer``).
   - `principal` (property): Who is calling, inside a request or a socket; ``None`` elsewhere (use job.principal).
   - `publish(self, topic: 'str', data: 'dict[str, Any] | None' = None, *, permission: 'str | None' = None, to: 'str | None' = None) -> 'int'`: Publish ``<module>.<name>`` to the principals allowed ``permission``.
   - `require(self, permission: 'str', principal: 'Principal | None' = None) -> 'Principal'`: Raise ``Forbidden`` unless ``principal`` (default: the caller) holds ``permission``.
@@ -155,8 +156,8 @@ means the current version. Methods taking a `caller` get the `Caller` the core d
 
 `contracts.notifications.NotificationsTransport`:
 - `send(self, notification: 'Notification') -> 'Delivery'`
-- DTOs: `Delivery`, `Notification`
-- Error codes: ``unknown_recipient``, ``no_channel`` (recipient has none configured)
+- DTOs: `Action`, `Delivery`, `Notification`
+- Error codes: ``unknown_recipient``, ``no_channel`` (recipient has none configured), ``invalid_notification`` (a link outside the shell, a bad action)
 
 ### `projects.workspace` 1.0 — project workspaces (provided by module)
 

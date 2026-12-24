@@ -6,6 +6,7 @@ the only place a module gets mounted.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -18,6 +19,7 @@ from fastapi import Depends, FastAPI
 from skyloft import __version__
 from skyloft.api.events import router as events_router
 from skyloft.api.health import router as health_router
+from skyloft.api.notifications import router as notifications_router
 from skyloft.api.shell import router as shell_router
 from skyloft.api.system import router as system_router
 from skyloft.api.uploads import router as uploads_router
@@ -42,6 +44,8 @@ from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.logs import configure_logging, request_id_middleware
 from skyloft.core.metrics import Metrics
+from skyloft.core.notifications import PERMISSION as NOTIFY_PERMISSION
+from skyloft.core.notifications import CoreNotifications
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
@@ -79,6 +83,7 @@ class Runtime:
     restart_required: str | None = None  # why the core must restart (module lifecycle)
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
     services: CoreServicesRegistry | None = None
+    notifications: CoreNotifications | None = None
 
 
 def create_app(
@@ -113,7 +118,7 @@ def create_app(
     resolver = principal_resolver or trusted_resolver
     # Lifecycle from the shell is for admins; the CLI on the host stays the operator's.
     with suppress(NotImplementedError):  # a custom authorizer decides on its own
-        authorizer.grant({"core:modules.update": Role.ADMIN})
+        authorizer.grant({"core:modules.update": Role.ADMIN, NOTIFY_PERMISSION: Role.GUEST})
     registry = ModuleRegistry()
     services = CoreServicesRegistry(
         settings.machines_path,
@@ -124,6 +129,8 @@ def create_app(
     sockets = SocketRegistry()
     storage = Storage(core_db_path(settings.state_root))
     settings_registry = SettingsRegistry(core_db_path(settings.state_root))
+    notifications = CoreNotifications(core_db_path(settings.state_root), events, settings_registry)
+    contracts.provide("notifications.transport", notifications, source="core")
     uploads = Uploads(
         core_db_path(settings.state_root),
         settings.state_root / "uploads",
@@ -153,15 +160,20 @@ def create_app(
         principal_limiter=principal_limiter,
         replay=ReplayCache(core_db_path(settings.state_root)),
         lock_path=settings.lock_path,
+        notifications=notifications,
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         jobs.start()
         scheduler.start()
+        release = asyncio.create_task(_release_loop(notifications), name="skyloft-quiet-hours")
         try:
             yield
         finally:
+            release.cancel()
+            with suppress(asyncio.CancelledError):
+                await release
             await scheduler.stop()
             await jobs.stop()
 
@@ -211,7 +223,10 @@ def create_app(
     # Open to every principal: the bus filters each event for the one connected.
     app.include_router(events_router)
     app.include_router(shell_router)  # tabs for whoever asks, filtered by role
-    app.include_router(uploads_router)  # per-module permission checked in the handler
+    app.include_router(uploads_router)
+    app.include_router(
+        notifications_router
+    )  # each principal reads its own inbox  # per-module permission checked in the handler
     core_guard = make_guard(
         module_id="core",
         authz=authorizer,
@@ -227,6 +242,7 @@ def create_app(
 
     loader.load_all(app)
     app.state.skyloft.services = services
+    app.state.skyloft.notifications = notifications
     try:
         for row in services.bindings():
             if row["state"] == "orphaned":
@@ -245,3 +261,13 @@ def create_app(
     failed = len(registry.all()) - loaded
     log.info("core ready: %d module(s) loaded, %d not loaded", loaded, failed)
     return app
+
+
+async def _release_loop(notifications: CoreNotifications, every: float = 60.0) -> None:
+    """Deliver what quiet hours held, once a minute."""
+    while True:
+        await asyncio.sleep(every)
+        try:
+            await asyncio.to_thread(notifications.release_held)
+        except Exception:  # a delivery problem must never stop the loop
+            log.exception("notifications: releasing held messages failed")

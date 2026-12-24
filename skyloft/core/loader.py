@@ -29,6 +29,7 @@ from skyloft.core.guard import SocketRegistry, make_guard, make_public_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.lockfile import LockError, Lockfile, module_drift
 from skyloft.core.manifest import ModuleManifest, load_manifest
+from skyloft.core.notifications import CoreNotifications
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import LoadedModule, ModuleRegistry, ModuleState
 from skyloft.core.scheduler import ScheduleDef, Scheduler
@@ -64,6 +65,7 @@ class ModuleLoader:
         principal_limiter: RateLimiter | None = None,
         replay: ReplayCache | None = None,
         lock_path: Path | None = None,
+        notifications: CoreNotifications | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -83,6 +85,7 @@ class ModuleLoader:
         self.principal_limiter = principal_limiter
         self.replay = replay
         self.lock_path = lock_path
+        self.notifications = notifications
 
     # -- discovery -------------------------------------------------------
 
@@ -236,6 +239,7 @@ class ModuleLoader:
                 settings_registry=self.settings,
                 upload_store=self.uploads,
                 replay=self.replay,
+                notifications=self.notifications,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.

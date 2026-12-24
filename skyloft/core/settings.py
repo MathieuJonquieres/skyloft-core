@@ -49,6 +49,8 @@ INSTANCE_SCHEMA: dict[str, Any] = {
         "timezone": {"type": "string", "title": "Time zone", "description": "IANA name, used by schedules and the UI.", "default": "UTC"},
         "restore_test_days": {"type": "integer", "title": "Restore drill reminder (days)", "default": 30, "minimum": 1, "maximum": 365},
         "secret_expiry_warning_days": {"type": "integer", "title": "Warn before a secret expires (days)", "default": 14, "minimum": 1, "maximum": 365},
+        "quiet_hours_start": {"type": "string", "title": "Quiet hours start", "description": "HH:MM in the instance time zone; empty for none. Critical messages still go through.", "default": "", "maxLength": 5},
+        "quiet_hours_end": {"type": "string", "title": "Quiet hours end", "description": "HH:MM; held messages are delivered then.", "default": "", "maxLength": 5},
     },
     "required": ["name", "timezone"],
 }  # fmt: skip
