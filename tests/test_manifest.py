@@ -52,7 +52,8 @@ def test_unsupported_module_api(tmp_path):
     with pytest.raises(ManifestError) as excinfo:
         parse(tmp_path, MINIMAL.replace('api = "1"', 'api = "2"'))
 
-    assert "module API v2 is not supported" in str(excinfo.value)
+    assert "module.api: module API v2 is newer than this core" in str(excinfo.value)
+    assert "hint: upgrade Skyloft" in str(excinfo.value)
 
 
 def test_sdk_range_that_the_core_cannot_satisfy(tmp_path):
