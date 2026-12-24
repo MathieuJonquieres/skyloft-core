@@ -10,7 +10,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 7/7 | P01 |
 | P03 — Web shell | 🔄 | 6/7 | P02, P05 |
-| P04 — Data and secrets | 🔄 | 5/6 | P02, P09 |
+| P04 — Data and secrets | ✅ | 6/6 | P02, P09 |
 | P05 — Events, jobs and scheduling | 🔄 | 6/7 | P02, P04, P06 |
 | P06 — Settings and audit | ✅ | 5/5 | P02, P04 |
 | P07 — HTTP surface | ✅ | 7/7 | P02, P06 |
@@ -19,12 +19,11 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**63 / 85 steps done.**
+**64 / 85 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P04-06 ⬜ Services registry in the core — `P04-data-and-secrets.md`
 - P05-07 ⬜ Core notifications — `P05-events-and-jobs.md`
 - P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
@@ -36,7 +35,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P01-14 Model endpoint exception — waiting on P01-13
 - P03-07 UI SDK completion and system page — waiting on P05-07
 - P08-10 Instance update from the shell — waiting on P08-06
-- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P03-07, P04-06, P05-07, P08-06, P08-07, P08-09, P08-10
+- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P03-07, P05-07, P08-06, P08-07, P08-09, P08-10
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02

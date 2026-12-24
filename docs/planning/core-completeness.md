@@ -38,7 +38,7 @@ pagination where relevant).
 | Contract | Direction | Status |
 |---|---|---|
 | `devices.inventory` | provider → core/consumers | 1.0: protocol, DTOs, errors, fact visibility; fakes + conformance |
-| `services.registry` | core → modules | 1.0 protocol; core implementation pending (P04-06) |
+| `services.registry` | core → modules | 1.0: core provider over `machines.toml`, per-caller, structured errors |
 | `files.storage` | `drive` → consumers | 1.0 protocol and DTOs; provider is P20-02 |
 | `files.backend` | providers → `drive` | 1.0 protocol and DTOs; provider is P20-03 |
 | `ai.inference` | provider → consumers | 1.0: protocol, DTOs, errors; fake + conformance |
@@ -49,8 +49,8 @@ pagination where relevant).
 | `auth.provider` | `accounts` → core | 1.0 protocol; provider is P11 |
 
 - [x] Contract resolution is caller-aware where the data is (`local|lan|tailnet|public`). (test_contracts_versioned)
-- [ ] A provider that raises a contract error produces a structured resolution error naming
-      every candidate tried, never a traceback. → P04-06
+- [x] A provider that raises a contract error produces a structured resolution error naming
+      every candidate tried, never a traceback. (test_services_registry)
 - [x] Contract version negotiation: a consumer declaring `^1.0` refuses a `2.0` provider
       with an actionable message. (test_contracts_versioned)
 - [x] No module can reach another module except through a contract (proven by a fixture that
@@ -167,8 +167,8 @@ pagination where relevant).
 - [x] Update: version range check, migration, rollback on failure, lockfile update. (test_update)
 - [x] Code/state separation enforced: deleting `modules/<id>/` never deletes
       `state/modules/<id>/`. (test_uninstall, test_module_db)
-- [ ] Orphan detection: a service binding or contract requirement with no provider is shown,
-      never silently dropped. → P04-06
+- [x] Orphan detection: a service binding or contract requirement with no provider is shown,
+      never silently dropped. (test_services_registry)
 - [x] Registry client with a local cache and a documented offline mode. (test_artifacts; offline mode in releasing.md)
 
 ## J. Observability and audit

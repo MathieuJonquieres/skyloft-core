@@ -64,6 +64,10 @@ class Settings(BaseSettings):
         return self.home / "skyloft.lock"
 
     @property
+    def machines_path(self) -> Path:
+        return self.home / "machines.toml"
+
+    @property
     def backup_root(self) -> Path:
         return self.backup_dir or self.home / "backups"
 
