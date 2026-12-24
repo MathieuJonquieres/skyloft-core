@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
 from skyloft.core.authz import permission
+from skyloft.core.errors import ApiError
 
 router = APIRouter(tags=["system"])
 
@@ -181,3 +182,12 @@ def update_module(request: Request, module_id: str, body: UpdateRequest) -> dict
 @permission("core:modules.update")
 def rollback_module(request: Request, module_id: str) -> dict[str, object]:
     return _lifecycle(request, lambda inst: inst.rollback(module_id), "rolled back")
+
+
+@router.get("/metrics", include_in_schema=False)
+def metrics(request: Request) -> Response:
+    """Prometheus text, only when ``SKYLOFT_METRICS=true``; 404 otherwise."""
+    runtime = request.app.state.skyloft
+    if runtime.metrics is None:
+        raise ApiError(404, "not_found", "metrics are off", hint="set SKYLOFT_METRICS=true")
+    return Response(runtime.metrics.render(runtime), media_type="text/plain; version=0.0.4")

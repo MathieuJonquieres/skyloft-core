@@ -40,8 +40,9 @@ public share link without owning any of the plumbing.
 - **Notes**: One origin, one Caddy, one auth middleware. `core/edge.py` (trusted proxies, security
   headers, shell CSP); module bundles at `/api/m/<id>/ui/`; `skyloft doctor --url` transport check.
 
-### P07-07 ⬜ Readiness, metrics, principal in logs (deps: P07-05, P06-04)
+### P07-07 ✅ Readiness, metrics, principal in logs (deps: P07-05, P06-04)
 - **Do**: `/api/system/ready` (DB, modules, jobs), optional metrics endpoint off by
   default, principal on every log record.
 - **Verify**: readiness flips on a failed dependency; metrics 404 unless enabled.
-- **Notes**: Gate J. No telemetry, ever.
+- **Notes**: Gate J. No telemetry, ever. `test_observability.py`; `SKYLOFT_METRICS=true`
+  enables Prometheus text at `/api/system/metrics`.

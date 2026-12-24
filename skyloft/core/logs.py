@@ -23,6 +23,8 @@ from collections.abc import Awaitable, Callable
 from starlette.requests import Request
 from starlette.responses import Response
 
+from skyloft.core.current import principal_var
+
 REQUEST_ID_HEADER = "X-Request-ID"
 _SANE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 _MODULE_LOGGER = re.compile(r"^skyloft\.modules\.(?P<module>[a-z][a-z0-9-]*)")
@@ -55,10 +57,17 @@ def _install_record_factory() -> None:
             match = _MODULE_LOGGER.match(record.name)
             module = match["module"] if match else None
         record.module_id = module
+        current = principal_var.get()
+        record.principal_id = current.id if current is not None else None
         return record
 
     logging.setLogRecordFactory(factory)
     _installed = True
+
+
+def _principal(record: logging.LogRecord) -> str | None:
+    """The access line passes ``principal`` explicitly; any other line gets the current one."""
+    return getattr(record, "principal", None) or getattr(record, "principal_id", None)
 
 
 class TextFormatter(logging.Formatter):
@@ -69,6 +78,7 @@ class TextFormatter(logging.Formatter):
             for key, value in (
                 ("request_id", getattr(record, "request_id", None)),
                 ("module", getattr(record, "module_id", None)),
+                ("principal", _principal(record)),
                 ("duration_ms", getattr(record, "duration_ms", None)),
             )
             if value is not None
@@ -90,7 +100,8 @@ class JsonFormatter(logging.Formatter):
             "request_id": getattr(record, "request_id", None),
             "module": getattr(record, "module_id", None),
         }
-        for key in ("duration_ms", "method", "path", "status", "principal"):
+        data["principal"] = _principal(record)
+        for key in ("duration_ms", "method", "path", "status"):
             if hasattr(record, key):
                 data[key] = getattr(record, key)
         if record.exc_info:

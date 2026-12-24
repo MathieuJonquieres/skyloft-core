@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     port: int = 8000
     log_level: str = "info"
     log_format: str = "text"  # or "json": one object per line
+    metrics: bool = False  # /api/system/metrics, Prometheus text; never sent anywhere
     max_body_bytes: int = 10 * 1024**2  # any request body, uploads excepted
     upload_max_bytes: int = 10 * 1024**3  # one resumable upload
     upload_chunk_max_bytes: int = 64 * 1024**2  # one PATCH of an upload

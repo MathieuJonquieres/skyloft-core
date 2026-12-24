@@ -250,6 +250,11 @@ class Scheduler:
 
     # -- lifecycle -------------------------------------------------------
 
+    @property
+    def running(self) -> bool:
+        """The scheduling loop is alive (readiness)."""
+        return self._task is not None and not self._task.done()
+
     async def _loop(self) -> None:
         while True:
             try:

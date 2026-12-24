@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from skyloft.core.current import principal_var
 from skyloft.core.errors import ApiError
 from skyloft.core.uploads import UploadError
 
@@ -24,6 +25,7 @@ def _principal(request: Request, template: str = "/api/uploads/{upload_id}"):
     request.state.route_template = template  # for the audit row
     principal = runtime.resolver(request)
     request.state.principal = principal
+    principal_var.set(principal)
     return runtime, principal
 
 

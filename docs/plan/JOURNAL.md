@@ -598,3 +598,14 @@ Long details live here, never in the step headings. One section per step, same i
   catches imports of the internal `skyloft_mod_*` packages.
 - `module-format.md`: "Reload semantics" replaces the stale `skyloft dev` paragraph. The
   gate item on reload stays open for the container half (P08-07).
+
+## P07-07
+
+- `/api/system/ready` (public, like `/api/health`): database `SELECT 1`, job worker and
+  scheduler loops alive (`running` properties), module counts by state without names;
+  503 when a check fails. A failed module does not make the core unready.
+- `core/metrics.py`: off by default; `SKYLOFT_METRICS=true` counts responses by status
+  class and serves `/api/system/metrics` (operator only) with uptime, modules and jobs
+  by state (`JobQueue.counts()`); 404 with a hint when off.
+- `core/current.py`: `principal_var`, set by the guard and the core routes; every log
+  record carries `principal_id`, printed as `principal=` (text) or `"principal"` (JSON).

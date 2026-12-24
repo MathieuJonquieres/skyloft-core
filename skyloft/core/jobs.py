@@ -199,6 +199,15 @@ class JobQueue:
             )
         return _public(row)
 
+    def counts(self) -> dict[str, int]:
+        """Jobs by state, for metrics and readiness."""
+        conn = connect(self.db_path)
+        try:
+            rows = conn.execute("SELECT state, COUNT(*) AS n FROM jobs GROUP BY state")
+            return {row["state"]: row["n"] for row in rows}
+        finally:
+            conn.close()
+
     def list(self, *, module: str | None = None, state: str | None = None, limit: int = 100):
         query, params = "SELECT * FROM jobs WHERE 1 = 1", []
         if module:
@@ -415,6 +424,11 @@ class JobQueue:
             self._wake.clear()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), timeout=self.poll_interval)
+
+    @property
+    def running(self) -> bool:
+        """The worker loop is alive (readiness)."""
+        return self._worker is not None and not self._worker.done()
 
     def start(self) -> None:
         self._stopping = False
