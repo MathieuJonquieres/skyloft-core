@@ -5,7 +5,7 @@ Each check returns a :class:`Check`; the worst level decides the exit code (0 cl
 Run on the instance's own machine, it also reads the state: schema against the code and
 the lockfile against ``modules/`` (P10-01), then the host checks that need no Docker:
 port, permissions, clock, disk, backup age and failed modules with the command that fixes
-them (P08-09). P08-06 adds the Docker and Compose checks.
+them (P08-09), and Docker, Compose and the containers once `skyloft make` deployed it.
 """
 
 from __future__ import annotations
@@ -287,6 +287,44 @@ def check_modules(modules: list[dict[str, object]]) -> Check:
     )  # fmt: skip
 
 
+def check_docker(root: Path, runner) -> list[Check]:
+    """Docker, Compose and the deployment's containers, when ``skyloft make`` deployed it."""
+    from skyloft.deploy import COMPOSE, DOCKER_PLAN
+
+    version = runner(["docker", "version", "--format", "{{.Server.Version}}"])
+    if version.returncode == 127:
+        return [Check("docker", "error", "not installed", hint="; ".join(DOCKER_PLAN[:2]))]
+    if version.returncode != 0:
+        return [Check("docker", "error", "the daemon does not answer",
+                      hint="sudo systemctl start docker; join the docker group")]  # fmt: skip
+    checks = [Check("docker", "ok", f"engine {version.stdout.strip()}")]
+    compose = runner(["docker", "compose", "version", "--short"])
+    if compose.returncode != 0:
+        checks.append(Check("compose", "error", "plugin missing",
+                            hint="sudo apt-get install -y docker-compose-v2"))  # fmt: skip
+        return checks
+    ps = runner(["docker", "compose", "-f", COMPOSE, "ps", "--all", "--format", "json"], cwd=root)
+    rows = []
+    for line in ps.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            rows.extend(json.loads(line))
+        elif line:
+            rows.append(json.loads(line))
+    bad = [f"{r.get('Service')}: {r.get('State')} {r.get('Health') or ''}".strip()
+           for r in rows if r.get("State") != "running" or r.get("Health") == "unhealthy"]  # fmt: skip
+    if ps.returncode != 0 or not rows:
+        checks.append(Check("compose", "warn", "no container of this deployment is running",
+                            hint="skyloft make"))  # fmt: skip
+    elif bad:
+        checks.append(Check("compose", "error", f"{len(bad)} container(s) not running",
+                            hint="docker compose logs <service>; then skyloft make",
+                            details=bad))  # fmt: skip
+    else:
+        checks.append(Check("compose", "ok", f"{len(rows)} container(s) running"))
+    return checks
+
+
 def run(
     url: str,
     fetch: Fetch | None = None,
@@ -298,8 +336,14 @@ def run(
     backup_root: Path | None = None,
     modules: Callable[[], list[dict[str, object]]] | None = None,
     now: datetime | None = None,
+    deployment: Path | None = None,
+    runner=None,
 ) -> tuple[list[Check], int]:
     checks = [check_transport(url, fetch)]
+    if deployment is not None and (deployment / "compose.yml").is_file():
+        from skyloft.deploy import system_runner
+
+        checks += check_docker(deployment, runner or system_runner)
     if host is not None:
         checks.append(check_port(*host, serving=checks[0].level != "error"))
     checks.append(check_clock(now))

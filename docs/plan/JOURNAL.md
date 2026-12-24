@@ -685,3 +685,22 @@ Long details live here, never in the step headings. One section per step, same i
   group/other-writable, key 600), disk (1 GiB warn, 256 MiB error), backup age (7 days),
   failed modules with one sentence and the fixing command; loaded only once the schema
   check is clean. `migrate_core` creates `state/` as 0700 and drops group/other write.
+
+## P08-06
+
+- `skyloft/deploy.py`: `init_instance` writes `skyloft.toml` (format 1: instance name and
+  hostname, server port/proxy/image, backup local/remote), `machines.toml`, `modules/`,
+  `state/` (0700); idempotent; a hostname change needs `--change-hostname` (passkeys).
+  Warnings until backups are on another disk and offsite.
+- `render_compose`: core image `ghcr.io/<owner>/skyloft:v<version>`, root mounted at
+  `/data`, run as the operator's uid:gid, port on 127.0.0.1 only, Caddy (80/443,
+  generated Caddyfile) unless `proxy = "none"`; container modules from the lock merged
+  as `mod-<id>-<svc>` and hardened (no ports, host network, privileged, caps, devices or
+  host mounts; user 10001, read-only, no-new-privileges, state at /state).
+- `make`: preflight (Docker with the sudo plan, Compose, lock drift), write only what
+  changed, `pull`, `up -d --remove-orphans`, health gate with the last 50 log lines on
+  failure; `--dry-run` writes and starts nothing. Every Docker call goes through a
+  `Runner`; tests use a fake one and never touch the host's Docker.
+- Doctor: `docker` and `compose` checks (containers running, none unhealthy) when the
+  home holds `compose.yml`. Release workflow lowercases the image owner.
+- Remaining: the run on the VM from a pristine snapshot (step Verify).

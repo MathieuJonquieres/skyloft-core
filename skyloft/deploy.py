@@ -1,0 +1,457 @@
+"""``skyloft init`` and ``skyloft make``: a deployment root run by Docker Compose.
+
+The deployment root is the instance home: ``skyloft.toml`` (written by ``init``),
+``skyloft.lock``, ``machines.toml``, ``modules/`` and ``state/``. ``make`` mounts it at
+``/data`` in the core container, so host commands (``skyloft module install``,
+``skyloft backup``, ``skyloft doctor``) with ``SKYLOFT_HOME`` set to the root act on the
+same files.
+
+``make`` is idempotent: preflight (Docker, Compose, lock drift), generate ``compose.yml``
+(and a ``Caddyfile`` when the proxy is Caddy), pull, ``up -d``, then a health gate on
+``/api/health``. A failed gate prints the core's last log lines and exits non-zero. With
+``--dry-run`` nothing is written or started; the plan is printed. Every Docker call goes
+through a :class:`Runner`, so tests use a fake one and nothing here needs Docker to be
+imported.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import tomllib
+import urllib.request
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import yaml
+
+from skyloft import __version__
+from skyloft.core.errors import SkyloftError
+
+CONFIG = "skyloft.toml"
+COMPOSE = "compose.yml"
+CADDYFILE = "Caddyfile"
+FORMAT = 1
+IMAGE = f"ghcr.io/mathieujonquieres/skyloft:v{__version__}"
+NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
+HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9-]{1,63})*$")
+# Containers reach the core from Docker's private range; the port is only published on
+# loopback, so nothing outside the host can claim to be a proxy.
+TRUSTED_PROXIES = "127.0.0.1,::1,172.16.0.0/12"
+FORBIDDEN_KEYS = ("privileged", "network_mode", "pid", "ipc", "cap_add", "devices")
+DOCKER_PLAN = [
+    "sudo apt-get update",
+    "sudo apt-get install -y docker.io docker-compose-v2",
+    'sudo usermod -aG docker "$USER"   # then log out and back in',
+]
+
+
+class DeployError(SkyloftError):
+    def __init__(self, path: Path | str, message: str, hint: str | None = None) -> None:
+        lines = [f"{path}: {message}"]
+        if hint:
+            lines.append(f"  hint: {hint}")
+        super().__init__("\n".join(lines))
+
+
+# -- skyloft.toml -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class InstanceConfig:
+    name: str
+    hostname: str
+    port: int = 8000
+    proxy: str = "caddy"  # or "none": TLS terminated elsewhere (tunnel, existing proxy)
+    image: str = IMAGE
+    backups: str = "backups"  # relative to the root, or absolute (another disk)
+    remote: str | None = None  # an offsite target the operator configures (3-2-1)
+
+    @property
+    def url(self) -> str:
+        if self.proxy == "caddy":
+            return f"https://{self.hostname}"
+        return f"http://127.0.0.1:{self.port}"
+
+    def backup_path(self, root: Path) -> Path:
+        path = Path(self.backups)
+        return path if path.is_absolute() else root / path
+
+    def render(self) -> str:
+        lines = [
+            "# Skyloft instance, written by `skyloft init`. Edit, then run `skyloft make`.",
+            f"format = {FORMAT}",
+            "",
+            "[instance]",
+            f"name = {json.dumps(self.name)}",
+            "# Passkeys are bound to this name: choose the final one, changing it later",
+            "# signs every user out of every device.",
+            f"hostname = {json.dumps(self.hostname)}",
+            "",
+            "[server]",
+            f"port = {self.port}          # published on 127.0.0.1 only",
+            f"proxy = {json.dumps(self.proxy)}    # caddy (HTTPS for hostname) or none",
+            f"image = {json.dumps(self.image)}",
+            "",
+            "[backup]",
+            f"local = {json.dumps(self.backups)}   # another disk is better: 3-2-1",
+        ]
+        if self.remote:
+            lines.append(f"remote = {json.dumps(self.remote)}")
+        return "\n".join(lines) + "\n"
+
+
+def _validate(config: InstanceConfig, path: Path | str) -> InstanceConfig:
+    if not NAME.match(config.name):
+        raise DeployError(path, f"instance.name: '{config.name}' is not kebab-case",
+                          "e.g. 'home', 1 to 31 characters")  # fmt: skip
+    if not HOSTNAME.match(config.hostname):
+        raise DeployError(path, f"instance.hostname: '{config.hostname}' is not a host name",
+                          "the name the browser uses, e.g. skyloft.example.org")  # fmt: skip
+    if not 1 <= config.port <= 65535:
+        raise DeployError(path, f"server.port: {config.port} is out of range", "1 to 65535")
+    if config.proxy not in ("caddy", "none"):
+        raise DeployError(path, f"server.proxy: '{config.proxy}' is unknown", "caddy or none")
+    return config
+
+
+def load_config(root: Path) -> InstanceConfig:
+    path = root / CONFIG
+    if not path.is_file():
+        raise DeployError(path, "missing", "run `skyloft init` in the deployment root first")
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise DeployError(path, f"invalid TOML ({exc})", "fix the line it names") from None
+    if data.get("format") != FORMAT:
+        raise DeployError(path, f"format: {data.get('format')!r} is not {FORMAT}",
+                          "use the Skyloft version that wrote it")  # fmt: skip
+    instance, server, backup = (data.get(k, {}) for k in ("instance", "server", "backup"))
+    try:
+        config = InstanceConfig(
+            name=instance["name"],
+            hostname=instance["hostname"],
+            port=int(server.get("port", 8000)),
+            proxy=server.get("proxy", "caddy"),
+            image=server.get("image", IMAGE),
+            backups=backup.get("local", "backups"),
+            remote=backup.get("remote") or None,
+        )
+    except KeyError as exc:
+        raise DeployError(path, f"instance.{exc.args[0]}: required",
+                          "run `skyloft init` again, or add it") from None  # fmt: skip
+    return _validate(config, path)
+
+
+@dataclass
+class InitReport:
+    root: Path
+    written: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def init_instance(
+    root: Path,
+    *,
+    name: str,
+    hostname: str,
+    port: int = 8000,
+    proxy: str = "caddy",
+    backups: str = "backups",
+    remote: str | None = None,
+    change_hostname: bool = False,
+) -> InitReport:
+    """Write ``skyloft.toml`` and the empty layout. Safe to run again."""
+    config = _validate(
+        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote), root / CONFIG
+    )
+    report = InitReport(root)
+    path = root / CONFIG
+    if path.is_file():
+        old = load_config(root)
+        if old.hostname != hostname and not change_hostname:
+            raise DeployError(
+                path, f"instance.hostname: changing '{old.hostname}' to '{hostname}'",
+                "passkeys are bound to the hostname: every user would have to sign in again "
+                "on every device. Re-run with --change-hostname if that is intended",
+            )  # fmt: skip
+        if old.hostname != hostname:
+            report.warnings.append(
+                f"hostname changed from {old.hostname}: existing passkeys stop working"
+            )
+    root.mkdir(parents=True, exist_ok=True)
+    if not path.is_file() or path.read_text(encoding="utf-8") != config.render():
+        path.write_text(config.render(), encoding="utf-8")
+        report.written.append(CONFIG)
+    else:
+        report.kept.append(CONFIG)
+    machines = root / "machines.toml"
+    if machines.exists():
+        report.kept.append(machines.name)
+    else:
+        machines.write_text(
+            "# Machines and their services; see docs/planning/machines-config.md.\n",
+            encoding="utf-8",
+        )
+        report.written.append(machines.name)
+    for directory in ("modules", "state", config.backups):
+        target = Path(directory) if Path(directory).is_absolute() else root / directory
+        if not target.exists():
+            target.mkdir(parents=True, mode=0o700 if directory == "state" else 0o755)
+            report.written.append(f"{directory}/")
+    if not remote:
+        report.warnings.append(
+            "backups: one copy only; add [backup] remote (offsite) to meet 3-2-1"
+        )
+    if not Path(backups).is_absolute():
+        report.warnings.append(
+            "backups: stored on the same disk as the instance; point [backup] local at another disk"
+        )
+    return report
+
+
+# -- Compose ------------------------------------------------------------------------------
+
+
+def _fragment(module_id: str, path: Path) -> dict[str, Any]:
+    """A container module's compose fragment, checked: nothing that escapes the sandbox."""
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise DeployError(path, f"unreadable compose fragment ({exc})",
+                          "fix the module, or uninstall it") from None  # fmt: skip
+    services = data.get("services") if isinstance(data, dict) else None
+    if not isinstance(services, dict) or not services:
+        raise DeployError(path, "services: none declared", "a fragment declares its services")
+    merged: dict[str, Any] = {}
+    for name, service in services.items():
+        if not isinstance(service, dict):
+            raise DeployError(path, f"services.{name}: not a mapping", "see module-format.md")
+        for key in FORBIDDEN_KEYS:
+            if key in service:
+                raise DeployError(path, f"services.{name}.{key}: not allowed",
+                                  "container modules run unprivileged on the instance "
+                                  "network")  # fmt: skip
+        if service.get("ports"):
+            raise DeployError(path, f"services.{name}.ports: host ports are not allowed",
+                              "the core reaches the service on the internal network; "
+                              "drop `ports`")  # fmt: skip
+        volumes = []
+        for volume in service.get("volumes", []):
+            source = str(volume).split(":", 1)[0]
+            if source.startswith(("/", ".", "~")):
+                raise DeployError(path, f"services.{name}.volumes: '{volume}' mounts the host",
+                                  "use the module state: ./state/modules/<id>")  # fmt: skip
+            volumes.append(volume)
+        hardened = {
+            **service,
+            "user": service.get("user", "10001:10001"),
+            "read_only": service.get("read_only", True),
+            "security_opt": ["no-new-privileges:true"],
+            "restart": "unless-stopped",
+            "networks": ["skyloft"],
+            "volumes": [
+                *volumes,
+                f"./state/modules/{module_id}:/state",
+            ],
+            "labels": {"org.skyloft.module": module_id},
+        }
+        merged[f"mod-{module_id}-{name}"] = hardened
+    return merged
+
+
+def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> str:
+    """The whole deployment: core, optional Caddy, container modules from the lock."""
+    from skyloft.core.lockfile import Lockfile
+    from skyloft.core.manifest import load_manifest
+
+    backups = config.backup_path(root)
+    core: dict[str, Any] = {
+        "image": config.image,
+        "restart": "unless-stopped",
+        "user": f"{uid}:{gid}",
+        "environment": {
+            "SKYLOFT_HOME": "/data",
+            "SKYLOFT_TRUSTED_PROXIES": TRUSTED_PROXIES,
+        },
+        "volumes": ["./:/data"],
+        "ports": [f"127.0.0.1:{config.port}:8000"],
+        "networks": ["skyloft"],
+        "security_opt": ["no-new-privileges:true"],
+    }
+    if backups.is_absolute() and root not in backups.parents and backups != root:
+        core["volumes"].append(f"{backups}:/backups")
+        core["environment"]["SKYLOFT_BACKUP_DIR"] = "/backups"
+    services: dict[str, Any] = {"skyloft": core}
+    if config.proxy == "caddy":
+        services["caddy"] = {
+            "image": "caddy:2",
+            "restart": "unless-stopped",
+            "ports": ["80:80", "443:443", "443:443/udp"],
+            "volumes": [f"./{CADDYFILE}:/etc/caddy/Caddyfile:ro", "caddy-data:/data"],
+            "networks": ["skyloft"],
+            "depends_on": ["skyloft"],
+        }
+    lock = Lockfile.load(root / "skyloft.lock")
+    for module_id in sorted(lock.modules):
+        manifest_path = root / "modules" / module_id / "module.toml"
+        if not manifest_path.is_file():
+            continue  # drift is reported by the preflight
+        manifest, _warnings = load_manifest(manifest_path)
+        if manifest.entry.runtime != "container" or not manifest.entry.compose:
+            continue
+        fragment = _fragment(module_id, manifest_path.parent / manifest.entry.compose)
+        clash = set(fragment) & set(services)
+        if clash:
+            raise DeployError(manifest_path, f"service name {sorted(clash)} already used",
+                              "rename the service in the fragment")  # fmt: skip
+        services.update(fragment)
+    document: dict[str, Any] = {
+        "name": f"skyloft-{config.name}",
+        "services": services,
+        "networks": {"skyloft": {}},
+    }
+    if config.proxy == "caddy":
+        document["volumes"] = {"caddy-data": {}}
+    header = "# Generated by `skyloft make` from skyloft.toml and skyloft.lock. Do not edit.\n"
+    return header + yaml.safe_dump(document, sort_keys=False, default_flow_style=False)
+
+
+def render_caddyfile(config: InstanceConfig) -> str:
+    return (
+        "# Generated by `skyloft make`. Caddy obtains and renews the certificate.\n"
+        f"{config.hostname} {{\n"
+        "\tencode zstd gzip\n"
+        "\treverse_proxy skyloft:8000\n"
+        "}\n"
+    )
+
+
+# -- running ------------------------------------------------------------------------------
+
+
+class Runner(Protocol):
+    def __call__(
+        self, argv: Sequence[str], *, cwd: Path | None = None
+    ) -> subprocess.CompletedProcess[str]: ...
+
+
+def system_runner(
+    argv: Sequence[str], *, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    if shutil.which(argv[0]) is None:
+        return subprocess.CompletedProcess(list(argv), 127, "", f"{argv[0]}: not found")
+    return subprocess.run(list(argv), cwd=cwd, capture_output=True, text=True, check=False)
+
+
+def health(url: str, timeout: float = 3.0) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # loopback only
+            return response.status == 200
+    except OSError:
+        return False
+
+
+@dataclass
+class MakeReport:
+    steps: list[str] = field(default_factory=list)
+    changed: list[str] = field(default_factory=list)
+    url: str = ""
+    dry_run: bool = False
+
+
+def preflight(root: Path, runner: Runner) -> list[str]:
+    """Problems that stop ``make``, each with its fix; empty when ready."""
+    from skyloft.core.lockfile import LockError, Lockfile, drift
+
+    problems = []
+    docker = runner(["docker", "version", "--format", "{{.Server.Version}}"])
+    if docker.returncode == 127:
+        problems.append("docker: not installed\n  plan (needs sudo):\n    " +
+                        "\n    ".join(DOCKER_PLAN))  # fmt: skip
+    elif docker.returncode != 0:
+        problems.append(
+            f"docker: the daemon does not answer ({docker.stderr.strip() or 'no output'})\n"
+            "  hint: sudo systemctl start docker; add yourself to the docker group"
+        )
+    elif runner(["docker", "compose", "version"]).returncode != 0:
+        problems.append("docker compose: plugin missing\n  hint: sudo apt-get install -y "
+                        "docker-compose-v2")  # fmt: skip
+    try:
+        found = drift(Lockfile.load(root / "skyloft.lock"), root / "modules")
+    except LockError as exc:
+        problems.append(str(exc))
+    else:
+        problems += [f"lock drift: {item}\n  hint: reinstall the module, or `skyloft lock`"
+                     for item in found]  # fmt: skip
+    return problems
+
+
+def _write(path: Path, text: str, report: MakeReport, dry_run: bool) -> None:
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        report.steps.append(f"{path.name}: unchanged")
+        return
+    report.changed.append(path.name)
+    report.steps.append(f"{path.name}: {'would write' if dry_run else 'written'}")
+    if not dry_run:
+        path.write_text(text, encoding="utf-8")
+
+
+def make(
+    root: Path,
+    *,
+    runner: Runner | None = None,
+    dry_run: bool = False,
+    probe: Callable[[str], bool] = health,
+    gate_seconds: float = 120.0,
+    sleep: Callable[[float], None] = time.sleep,
+    uid: int | None = None,
+    gid: int | None = None,
+) -> MakeReport:
+    runner = runner or system_runner  # looked up at call time: tests swap it
+    config = load_config(root)
+    report = MakeReport(url=config.url, dry_run=dry_run)
+    problems = preflight(root, runner)
+    if problems:
+        raise DeployError(root, "preflight failed\n" + "\n".join(problems),
+                          "fix the lines above, then run `skyloft make` again")  # fmt: skip
+    report.steps.append("preflight: docker, compose and lock ok")
+    uid = os.getuid() if uid is None else uid
+    gid = os.getgid() if gid is None else gid
+    _write(root / COMPOSE, render_compose(root, config, uid, gid), report, dry_run)
+    if config.proxy == "caddy":
+        _write(root / CADDYFILE, render_caddyfile(config), report, dry_run)
+    compose = ["docker", "compose", "-f", COMPOSE]
+    for argv, label in (([*compose, "pull", "--quiet"], "pull"), ([*compose, "up", "-d",
+                        "--remove-orphans"], "up -d")):  # fmt: skip
+        if dry_run:
+            report.steps.append(f"would run: {' '.join(argv)}")
+            continue
+        done = runner(argv, cwd=root)
+        if done.returncode != 0:
+            raise DeployError(root / COMPOSE, f"`docker compose {label}` failed: "
+                              f"{(done.stderr or done.stdout).strip()[-500:]}",
+                              "read the message above; `skyloft doctor` checks the host")  # fmt: skip
+        report.steps.append(f"compose {label}: ok")
+    if dry_run:
+        report.steps.append(f"would wait for http://127.0.0.1:{config.port}/api/health")
+        return report
+    target = f"http://127.0.0.1:{config.port}/api/health"
+    deadline = time.monotonic() + gate_seconds
+    while not probe(target):
+        if time.monotonic() > deadline:
+            logs = runner([*compose, "logs", "--tail", "50", "skyloft"], cwd=root)
+            raise DeployError(target, f"not healthy after {int(gate_seconds)} s\n"
+                              f"{logs.stdout.strip()}",
+                              "the core's last log lines are above; fix and re-run make "
+                              "(it is idempotent)")  # fmt: skip
+        sleep(1.0)
+    report.steps.append("health gate: ok")
+    return report

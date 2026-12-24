@@ -24,8 +24,8 @@ Core first: P01-P10 must be ✅ before P20 starts.
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
-- P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
+- P08-06 🔄 `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
+- P08-07 🔄 Container runtime — `P08-lifecycle-and-cli.md`
 - P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`
 
 ## Blocked
