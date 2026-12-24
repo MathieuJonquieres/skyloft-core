@@ -170,6 +170,39 @@ def make_command(
     typer.echo(f"Skyloft is up: {report.url}")
 
 
+@app.command("update")
+def update_command(
+    version: str | None = typer.Argument(None, help="Release to run, e.g. 1.0.1"),
+    from_request: bool = typer.Option(
+        False, "--from-request", help="Take the version an admin requested in the shell"
+    ),
+    directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
+) -> None:
+    """Update the core: snapshot, new image, health gate; on failure, everything back."""
+    import json
+
+    from skyloft.deploy import REQUEST, run_update
+
+    root = directory.resolve()
+    if from_request:
+        path = root / REQUEST
+        if not path.is_file():
+            typer.echo("no update requested")
+            return
+        version = json.loads(path.read_text(encoding="utf-8"))["version"]
+        path.unlink()  # consumed: the path unit must not fire again
+    if not version:
+        raise _fail(Exception("version: missing\n  hint: skyloft update 1.0.1"), ExitCode.USAGE)
+    try:
+        status = run_update(root, version)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    for step in status["steps"]:
+        typer.echo(step)
+    if status["state"] != "done":
+        raise typer.Exit(ExitCode.FAILED)
+
+
 @app.command("modules")
 def modules_command(as_json: bool = JsonOption) -> None:
     """List discovered modules and their state."""

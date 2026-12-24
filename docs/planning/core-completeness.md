@@ -155,7 +155,8 @@ pagination where relevant).
 - [x] Shell completion and `--json` on every read command. (test_cli)
 - [x] Exit codes documented and stable. (test_cli)
 - [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
-      health gate and rollback; the browser never gets a shell on the host. → P08-10
+      health gate and rollback; the browser never gets a shell on the host. Code done
+      (test_instance_update); the run on the VM → P08-10
 
 ## I. Lifecycle and distribution
 

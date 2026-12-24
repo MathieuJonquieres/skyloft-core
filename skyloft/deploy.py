@@ -428,6 +428,12 @@ def make(
     _write(root / COMPOSE, render_compose(root, config, uid, gid), report, dry_run)
     if config.proxy == "caddy":
         _write(root / CADDYFILE, render_caddyfile(config), report, dry_run)
+    units = root / "systemd"
+    if not dry_run:
+        units.mkdir(exist_ok=True)
+    skyloft_bin = shutil.which("skyloft") or "skyloft"
+    for name, text in render_updater_units(root, skyloft_bin).items():
+        _write(units / name, text, report, dry_run)
     compose = ["docker", "compose", "-f", COMPOSE]
     for argv, label in (([*compose, "pull", "--quiet"], "pull"), ([*compose, "up", "-d",
                         "--remove-orphans"], "up -d")):  # fmt: skip
@@ -481,3 +487,143 @@ def module_compose(root: Path, module_id: str, action: str, *extra: str,
     runner = runner or system_runner
     services = module_services(root, module_id)
     return runner(["docker", "compose", "-f", COMPOSE, action, *extra, *services], cwd=root)
+
+
+# -- instance update from the shell (P08-10) ----------------------------------------------
+# The browser never runs anything on the host. An admin's request is a file in the
+# deployment root; a systemd path unit on the host notices it and runs
+# `skyloft update --from-request` as the operator: snapshot, new image, `make` with its
+# health gate, and on failure the previous image and the snapshot back.
+
+REQUEST = "update-request.json"
+STATUS = "update-status.json"
+VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.-]+)?$")
+
+
+def image_for(image: str, version: str) -> str:
+    repository = image.rsplit(":", 1)[0] if ":" in image.rsplit("/", 1)[-1] else image
+    return f"{repository}:v{version}"
+
+
+def _write_json(path: Path, data: dict[str, Any]) -> None:
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    temp.replace(path)  # atomic: the path unit never sees half a file
+
+
+def update_status(root: Path) -> dict[str, Any]:
+    path = root / STATUS
+    if path.is_file():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+    if (root / REQUEST).is_file():
+        return {"state": "pending", **json.loads((root / REQUEST).read_text(encoding="utf-8"))}
+    return {"state": "idle"}
+
+
+def request_update(root: Path, version: str, requested_by: str, current: str) -> dict[str, Any]:
+    """Queue an update for the host side. Raises DeployError with a code-like message."""
+    from packaging.version import InvalidVersion, Version
+
+    if not (root / COMPOSE).is_file():
+        raise DeployError("update", "this instance was not deployed with `skyloft make`",
+                          "update it the way it was installed (uv tool upgrade skyloft)")  # fmt: skip
+    if not VERSION.match(version):
+        raise DeployError("update", f"version: '{version}' is not a release number",
+                          "e.g. 1.0.1, as listed in the release notes")  # fmt: skip
+    try:
+        if Version(version) <= Version(current):
+            raise DeployError("update", f"version: {version} is not newer than {current}",
+                              "going back is a restore: skyloft restore <pre-update snapshot>")  # fmt: skip
+    except InvalidVersion:
+        pass
+    status = update_status(root)
+    if status["state"] in ("pending", "running"):
+        raise DeployError("update", f"an update is already {status['state']}",
+                          "wait for it; its progress is on the system page")  # fmt: skip
+    request = {"version": version, "requested_by": requested_by,
+               "requested_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}  # fmt: skip
+    (root / STATUS).unlink(missing_ok=True)
+    _write_json(root / REQUEST, request)
+    return {"state": "pending", **request}
+
+
+def run_update(
+    root: Path,
+    version: str,
+    *,
+    runner: Runner | None = None,
+    probe: Callable[[str], bool] = health,
+    gate_seconds: float = 120.0,
+    sleep: Callable[[float], None] = time.sleep,
+    uid: int | None = None,
+    gid: int | None = None,
+) -> dict[str, Any]:
+    """Snapshot → new image → make (health gate). On failure: old image, snapshot, make."""
+    from skyloft.core.backup import restore, snapshot
+
+    runner = runner or system_runner
+    config = load_config(root)
+    old_image, new_image = config.image, image_for(config.image, version)
+    status: dict[str, Any] = {"state": "running", "version": version, "from": old_image,
+                              "to": new_image, "steps": []}  # fmt: skip
+
+    def step(text: str) -> None:
+        status["steps"].append(text)
+        _write_json(root / STATUS, status)
+
+    def with_image(image: str) -> None:
+        text = (root / CONFIG).read_text(encoding="utf-8")
+        line = re.compile(r"^image\s*=.*$", re.M)
+        replacement = f"image = {json.dumps(image)}"
+        new = line.sub(replacement, text) if line.search(text) else text.replace(
+            "[server]\n", f"[server]\n{replacement}\n", 1)  # fmt: skip
+        (root / CONFIG).write_text(new, encoding="utf-8")
+
+    step(f"update to {version} started")
+    snap = snapshot(root / "state", config.backup_path(root), reason=f"pre-update {version}")
+    step(f"snapshot {snap.id}")
+    with_image(new_image)
+    try:
+        make(root, runner=runner, probe=probe, gate_seconds=gate_seconds, sleep=sleep,
+             uid=uid, gid=gid)  # fmt: skip
+    except SkyloftError as exc:
+        status["error"] = str(exc).splitlines()[0]
+        step(f"failed: {status['error']}; rolling back")
+        with_image(old_image)
+        runner(["docker", "compose", "-f", COMPOSE, "stop", "skyloft"], cwd=root)
+        restore(snap.path, root / "state", modules_root=root / "modules")
+        step(f"state restored from {snap.id}")
+        try:
+            make(root, runner=runner, probe=probe, gate_seconds=gate_seconds, sleep=sleep,
+                 uid=uid, gid=gid)  # fmt: skip
+        except SkyloftError as again:
+            status["state"] = "failed"
+            step(f"rollback did not come up: {str(again).splitlines()[0]}; "
+                 "run `skyloft make` on the host and read `skyloft doctor`")  # fmt: skip
+            return status
+        status["state"] = "rolled_back"
+        step(f"back on {old_image}")
+        return status
+    status["state"] = "done"
+    step(f"running {new_image}")
+    return status
+
+
+def render_updater_units(root: Path, skyloft_bin: str) -> dict[str, str]:
+    """systemd (user) units: the path unit fires when an update request appears."""
+    return {
+        "skyloft-updater.path": (
+            "[Unit]\nDescription=Skyloft: watch for an update requested from the shell\n\n"
+            f"[Path]\nPathExists={root / REQUEST}\nUnit=skyloft-updater.service\n\n"
+            "[Install]\nWantedBy=default.target\n"
+        ),
+        "skyloft-updater.service": (
+            "[Unit]\nDescription=Skyloft: update the instance (requested from the shell)\n\n"
+            f"[Service]\nType=oneshot\nWorkingDirectory={root}\n"
+            f"Environment=SKYLOFT_HOME={root}\n"
+            f"ExecStart={skyloft_bin} update --from-request --dir {root}\n"
+        ),
+    }

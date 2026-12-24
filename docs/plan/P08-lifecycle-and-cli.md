@@ -62,8 +62,9 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: Done: `module info/audit`, `--json`, completion, `ExitCode` + docs/guides/cli.md,
   doctor host checks. Docker checks stay in P08-06.
 
-### P08-10 ⬜ Instance update from the shell (deps: P08-06)
+### P08-10 🔄 Instance update from the shell (deps: P08-06)
 - **Do**: admin-only update of the core from the browser: same transaction as the CLI,
   health gate and rollback, no shell access on the host.
 - **Verify**: on the VM, update then forced rollback from the UI.
-- **Notes**: Gate H. Depends on how `make` installs the core.
+- **Notes**: Gate H. Code done: request file + host path unit, `skyloft update`, system page.
+  The update then forced rollback on the VM remains.

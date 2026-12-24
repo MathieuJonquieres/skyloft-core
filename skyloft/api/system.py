@@ -184,6 +184,40 @@ def rollback_module(request: Request, module_id: str) -> dict[str, object]:
     return _lifecycle(request, lambda inst: inst.rollback(module_id), "rolled back")
 
 
+class InstanceUpdate(BaseModel):
+    version: str
+
+
+# The browser only leaves a request file; the host's updater (a systemd path unit that
+# `skyloft make` writes) runs the transaction. Nothing here can run a command.
+@router.get("/update")
+@permission("core:instance.update")
+def instance_update_status(request: Request) -> dict[str, object]:
+    from skyloft.deploy import COMPOSE, update_status
+
+    home = request.app.state.skyloft.settings.home
+    return {"current": __version__, "deployed": (home / COMPOSE).is_file(),
+            **update_status(home)}  # fmt: skip
+
+
+@router.post("/update", status_code=202)
+@permission("core:instance.update")
+def instance_update(request: Request, body: InstanceUpdate) -> dict[str, object]:
+    from skyloft.core.current import principal_var
+    from skyloft.deploy import DeployError, request_update
+
+    principal = principal_var.get()
+    try:
+        return request_update(
+            request.app.state.skyloft.settings.home, body.version.strip(),
+            principal.id if principal else "unknown", __version__,
+        )  # fmt: skip
+    except DeployError as exc:
+        message, _, hint = str(exc).partition("\n  hint: ")
+        status = 422 if "version:" in message else 409
+        raise ApiError(status, "update_refused", message, hint=hint or None) from None
+
+
 @router.get("/metrics", include_in_schema=False)
 def metrics(request: Request) -> Response:
     """Prometheus text, only when ``SKYLOFT_METRICS=true``; 404 otherwise."""

@@ -72,7 +72,7 @@ async function route() {
     const { mountSettings } = await import('./settings.2268eec1.js');
     await mountSettings(view('settings'));
   } else if (location.hash === '#/system') {
-    const { mountSystem } = await import('./system.250b1bde.js');
+    const { mountSystem } = await import('./system.b3d92662.js');
     unmount = await mountSystem(view('system'));
   } else if (location.hash === '#/notifications') {
     const { mountNotifications } = await import('./notifications.6d4f666d.js');

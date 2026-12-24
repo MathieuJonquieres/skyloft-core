@@ -148,7 +148,8 @@ def test_dry_run_changes_nothing(root: Path) -> None:
 def test_make_starts_gates_and_is_idempotent(root: Path) -> None:
     docker = FakeDocker()
     report = make(root, runner=docker, probe=lambda _url: True, uid=1000, gid=1000)
-    assert report.changed == [COMPOSE, CADDYFILE] and report.steps[-1] == "health gate: ok"
+    assert report.changed[:2] == [COMPOSE, CADDYFILE] and report.steps[-1] == "health gate: ok"
+    assert "skyloft-updater.path" in report.changed  # the host side of updates
     assert docker.ran("up") and docker.ran("pull")
     assert "reverse_proxy skyloft:8000" in (root / CADDYFILE).read_text()
     again = make(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)

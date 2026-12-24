@@ -68,9 +68,68 @@ function schedulesTable(schedules) {
   ]));
 }
 
+// Admins update the core from here: the request is a file the host's updater picks up
+// (snapshot, new image, health gate, automatic rollback). Polled while it runs.
+function instanceCard(update, reload) {
+  const card = el('section', { className: 'sky-card', dataset: { instance: update.state } },
+    el('h3', {}, 'Instance'),
+    el('p', {}, `Core ${update.current} · update ${update.state}${update.version ? ` (${update.version})` : ''}`));
+  if (update.steps?.length) {
+    card.append(el('ol', { className: 'sky-steps' }, ...update.steps.map((s) => el('li', {}, s))));
+  }
+  if (!update.deployed) {
+    card.append(el('small', {}, 'Not deployed with skyloft make: update it the way it was installed.'));
+    return card;
+  }
+  if (['pending', 'running'].includes(update.state)) return card;
+  const input = el('input', { id: 'update-version', placeholder: 'e.g. 1.0.1', inputMode: 'decimal' });
+  const label = el('label', { htmlFor: 'update-version' }, 'Version');
+  const button = el('button', {
+    type: 'button',
+    className: 'sky-button',
+    textContent: 'Update',
+    dataset: { kind: 'primary' },
+    onclick: async () => {
+      const version = input.value.trim();
+      if (!version) return;
+      const sure = await confirm({
+        title: `Update to ${version}?`,
+        message: 'A snapshot is taken first; if the new version is not healthy, everything is put back.',
+        ok: 'Update',
+      });
+      if (!sure) return;
+      try {
+        await api.post('/api/system/update', { version });
+        reload();
+      } catch (error) {
+        toast(error);
+      }
+    },
+  });
+  card.append(el('div', { className: 'sky-field' }, label, input), el('div', { className: 'sky-row' }, button));
+  return card;
+}
+
 export async function mountSystem(panel) {
   panel.replaceChildren(el('h2', {}, 'System'), el('p', { role: 'status' }, 'Loading…'));
-  const parts = { modules: null, jobs: null, schedules: null };
+  const parts = { instance: null, modules: null, jobs: null, schedules: null };
+  let polling = null;
+
+  async function loadInstance() {
+    try {
+      const update = await api.get('/api/system/update');
+      parts.instance = instanceCard(update, loadInstance);
+      clearTimeout(polling);
+      if (['pending', 'running'].includes(update.state)) polling = setTimeout(loadInstance, 3000);
+    } catch {
+      parts.instance = null; // not an admin: no card
+    }
+    render();
+  }
+
+  function render() {
+    panel.replaceChildren(el('h2', {}, 'System'), parts.instance, parts.modules, parts.jobs, parts.schedules);
+  }
 
   async function load(which = ['modules', 'jobs', 'schedules']) {
     try {
@@ -82,7 +141,7 @@ export async function mountSystem(panel) {
       if (modules) parts.modules = modulesTable(modules.modules);
       if (jobs) parts.jobs = jobsTable(jobs.jobs, () => load(['jobs']));
       if (schedules) parts.schedules = schedulesTable(schedules.schedules);
-      panel.replaceChildren(el('h2', {}, 'System'), parts.modules, parts.jobs, parts.schedules);
+      render();
     } catch (error) {
       const text = error instanceof ApiError && error.status === 403
         ? 'The system page is for the instance operators.'
@@ -92,6 +151,7 @@ export async function mountSystem(panel) {
   }
 
   await load();
+  await loadInstance();
   let pending = null;
   const unsubscribe = subscribe('core.job.*', () => {
     clearTimeout(pending);
@@ -100,6 +160,7 @@ export async function mountSystem(panel) {
   const resync = subscribe('resync', () => load());
   return () => {
     clearTimeout(pending);
+    clearTimeout(polling);
     unsubscribe();
     resync();
   };
