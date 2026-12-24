@@ -35,9 +35,10 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: Hooks only; the drive consumes them in P20-02. `ctx.storage` (quota, ref/unref,
   `on_release`), `skyloft gc [--dry-run]`.
 
-### P04-06 ⬜ Services registry in the core (deps: P04-01, P09-02)
+### P04-06 ✅ Services registry in the core (deps: P04-01, P09-02)
 - **Do**: `machines.toml` loader, service bindings, `services.registry` provided by the
   core: per-caller candidates, ordered probing, structured `ResolutionError` with `tried`.
 - **Verify**: LAN vs tailnet caller get different endpoints; orphan binding is shown and
   never resolved; every failure names each candidate tried.
 - **Notes**: Gate B and I (orphans). Spec: [machines-config](../planning/machines-config.md).
+  `core/services.py`, `test_services_registry.py`; `/api/system/services`, doctor check.

@@ -623,3 +623,16 @@ Long details live here, never in the step headings. One section per step, same i
   (key staged in `secrets.key.next`, core must be stopped, refused for an env key).
 - Doctor `secrets` check without the key: expired → error, within 14 days → warn.
 - `docs/guides/secrets.md`; authoring guide updated.
+
+## P04-06
+
+- `core/services.py`: `load_machines` validates `machines.toml` (kebab ids, address kinds,
+  IP literals for static/tailscale, duplicates, exposure, ports) with `path: field` + hint;
+  a missing file means no machines. Read fresh on each call: the operator may edit it.
+- `CoreServicesRegistry` provided by the core as `services.registry`: binding → provider
+  module must be loaded and declare the service (port/scheme defaults from its schema);
+  candidates filtered by exposure, the caller's network kinds first, then operator order;
+  TCP probes cached 15 s; errors `unknown_machine`, `service_unavailable`, `unreachable`
+  with `tried` (address, kind, port, reason). UDP: first candidate, no probe.
+- Orphaned bindings: logged at boot, listed by `/api/system/services` and the doctor
+  `services` check (warn); a broken file is an error there, never a crash.

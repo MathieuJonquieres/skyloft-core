@@ -128,7 +128,7 @@ candidate list.
 
 ```json
 {
-  "code": "service_unreachable",
+  "code": "unreachable",
   "machine": "gpu-host",
   "service": "ai/ollama",
   "tried": [
@@ -139,6 +139,9 @@ candidate list.
 ```
 
 The UI renders this list verbatim. A failure must always answer "which address, why".
+Codes: `unknown_machine`, `service_unavailable` (no binding, orphaned, or undeclared
+service), `unreachable` (with `tried`). Implemented by `skyloft/core/services.py`; the
+operator sees every binding and its state at `/api/system/services` and in `doctor`.
 
 ## Facts (read-only)
 

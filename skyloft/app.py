@@ -35,6 +35,7 @@ from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.edge import ProxyHeadersMiddleware, SecurityHeadersMiddleware
 from skyloft.core.envelope import install as install_error_envelope
+from skyloft.core.errors import SkyloftError
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
@@ -45,6 +46,7 @@ from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
+from skyloft.core.services import CoreServicesRegistry
 from skyloft.core.settings import SettingsRegistry
 from skyloft.core.storage import Storage
 from skyloft.core.upgrade import snapshot_before_upgrade
@@ -76,6 +78,7 @@ class Runtime:
     heartbeat_s: float = 15.0
     restart_required: str | None = None  # why the core must restart (module lifecycle)
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
+    services: CoreServicesRegistry | None = None
 
 
 def create_app(
@@ -112,6 +115,11 @@ def create_app(
     with suppress(NotImplementedError):  # a custom authorizer decides on its own
         authorizer.grant({"core:modules.update": Role.ADMIN})
     registry = ModuleRegistry()
+    services = CoreServicesRegistry(
+        settings.machines_path,
+        lambda: {m.module_id: m.manifest for m in registry.ok() if m.manifest is not None},
+    )
+    contracts.provide("services.registry", services, source="core")
     events = EventBus(authorizer)
     sockets = SocketRegistry()
     storage = Storage(core_db_path(settings.state_root))
@@ -218,6 +226,17 @@ def create_app(
     )
 
     loader.load_all(app)
+    app.state.skyloft.services = services
+    try:
+        for row in services.bindings():
+            if row["state"] == "orphaned":
+                log.warning(
+                    "machines.toml: %s/%s on '%s' is orphaned (module not installed); kept, "
+                    "never resolved",
+                    row["provider"], row["service"], row["machine"],
+                )  # fmt: skip
+    except SkyloftError as exc:  # a broken machines.toml must not stop the core
+        log.error("%s", exc)
 
     # Last, so its history fallback never shadows an API or module route.
     mount_shell(app, settings.web_root)

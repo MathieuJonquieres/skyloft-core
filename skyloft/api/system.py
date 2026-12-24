@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
 from skyloft.core.authz import permission
-from skyloft.core.errors import ApiError
+from skyloft.core.errors import ApiError, SkyloftError
 
 router = APIRouter(tags=["system"])
 
@@ -191,3 +191,28 @@ def metrics(request: Request) -> Response:
     if runtime.metrics is None:
         raise ApiError(404, "not_found", "metrics are off", hint="set SKYLOFT_METRICS=true")
     return Response(runtime.metrics.render(runtime), media_type="text/plain; version=0.0.4")
+
+
+@router.get("/services")
+def list_services(request: Request) -> dict[str, object]:
+    """Machines and service bindings from machines.toml; orphans are listed, not hidden."""
+    services = request.app.state.skyloft.services
+    try:
+        machines = services.machines()
+        bindings = services.bindings()
+    except SkyloftError as exc:
+        raise ApiError(
+            422, "invalid_config", str(exc).splitlines()[0], hint="fix machines.toml"
+        ) from None
+    return {
+        "machines": [
+            {
+                "id": m.id,
+                "label": m.label,
+                "capabilities": m.capabilities,
+                "addresses": [{"kind": a.kind, "value": a.value} for a in m.addresses],
+            }
+            for m in machines.values()
+        ],
+        "bindings": bindings,
+    }
