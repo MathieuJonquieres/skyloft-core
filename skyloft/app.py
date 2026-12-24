@@ -120,7 +120,12 @@ def create_app(
     # Lifecycle from the shell is for admins; the CLI on the host stays the operator's.
     with suppress(NotImplementedError):  # a custom authorizer decides on its own
         authorizer.grant(
-            {"core:modules.update": Role.ADMIN, NOTIFY_PERMISSION: Role.GUEST, OWN_JOBS: Role.GUEST}
+            {
+                "core:modules.update": Role.ADMIN,
+                NOTIFY_PERMISSION: Role.GUEST,
+                OWN_JOBS: Role.GUEST,
+                "core:instance.update": Role.ADMIN,
+            }
         )
     registry = ModuleRegistry()
     services = CoreServicesRegistry(

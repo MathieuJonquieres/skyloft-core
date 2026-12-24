@@ -720,3 +720,17 @@ Long details live here, never in the step headings. One section per step, same i
   only (found by the `org.skyloft.module` label `make` writes).
 - Tests: a local server stands in for the container; Docker through a fake runner. The
   real run of `container-fake` on the VM remains.
+
+## P08-10
+
+- `POST /api/system/update {version}` (`core:instance.update`, admin): validates the
+  version (newer than the running core), refuses when not deployed by `make` or when an
+  update is pending; writes `update-request.json` atomically. `GET` returns the status.
+- Host side: `make` writes `systemd/skyloft-updater.{path,service}` (user units; the path
+  unit fires on the request file). `skyloft update [VERSION] [--from-request]` consumes
+  the request and runs `run_update`: snapshot `pre-update <v>`, image tag in
+  `skyloft.toml`, `make` with the health gate; on failure old image, `compose stop
+  skyloft`, restore the snapshot, `make` again → `rolled_back` (or `failed` with the
+  commands). Progress in `update-status.json`, shown on the system page (polled while
+  running).
+- Threat model rows A10 (no host command from a session) and A11 (container identity).

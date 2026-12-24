@@ -59,3 +59,21 @@ field and a hint.
 
 `init` warns until there are two copies on different media, one offsite (3-2-1). Set
 `[backup] local` to another disk; mounted at `/backups` in the container.
+
+## Updating the core
+
+From the system page (admins): enter the release number, confirm. The browser only
+leaves a request; the host runs the update, so no command is reachable from a session.
+`make` writes the host side once, in `systemd/`:
+
+```sh
+systemctl --user link /srv/skyloft/systemd/skyloft-updater.service
+systemctl --user enable --now /srv/skyloft/systemd/skyloft-updater.path
+loginctl enable-linger "$USER"     # keep user units running without a session
+```
+
+The update is a transaction: snapshot of `state/`, the new image in `skyloft.toml`,
+`make` with its health gate. If the new core is not healthy, the previous image and the
+snapshot are put back and the page says `rolled_back`. From a terminal:
+`skyloft update 1.0.1`. Going back to an older release is a restore of the
+`pre-update` snapshot, never an update.

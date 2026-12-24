@@ -9,6 +9,7 @@ the commands, the read commands that take `--json`, completion and the exit code
 |---|---|
 | `skyloft init --hostname <name>` | Write a deployment root (`skyloft.toml`); see deploy.md. |
 | `skyloft make [--dry-run]` | Preflight, generate Compose, pull, start, health gate. |
+| `skyloft update [VERSION] [--from-request]` | Snapshot, new image, health gate; rolls back on failure. |
 | `skyloft serve [--host] [--port]` | Start the core. `--reload` only with `SKYLOFT_DEV=1`. |
 | `skyloft doctor [--url] [--json]` | Check the instance and its host, one line per check. |
 | `skyloft modules [--json]` | Discovered modules, state and errors. |
