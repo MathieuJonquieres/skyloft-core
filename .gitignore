@@ -28,6 +28,8 @@ __pycache__/
 # Node
 node_modules/
 dist/
+!modules/*/ui/dist/
+!skyloft/templates/*/ui/dist/
 .vite/
 playwright-report/
 test-results/

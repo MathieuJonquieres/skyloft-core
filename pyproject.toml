@@ -26,6 +26,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# For module authors: `skyloft.testing.module_client` runs a module's tests over HTTP.
+testing = [
+    "pytest>=8.2",
+    "httpx>=0.27",
+]
 dev = [
     "pytest>=8.2",
     "httpx>=0.27",

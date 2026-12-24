@@ -1,0 +1,35 @@
+// {{name}} tab. Plain ES module: React and @skyloft/sdk are external, resolved by the
+// shell's import map. With a bundler, mark them external and emit this shape.
+import { createElement as h, useEffect, useState } from 'react';
+import { api, usePermission, toast } from '@skyloft/sdk';
+
+const mod = api.module('{{id}}');
+
+export default function Tab() {
+  const canWrite = usePermission('{{id}}:write');
+  const [status, setStatus] = useState(null);
+
+  function load() {
+    mod.get('/status').then(setStatus, toast);
+  }
+
+  useEffect(load, []);
+
+  async function refresh() {
+    try {
+      await mod.post('/refresh', {});
+      toast('Refresh queued');
+      setTimeout(load, 1000);
+    } catch (error) {
+      toast(error);
+    }
+  }
+
+  return h(
+    'section',
+    null,
+    h('h2', null, '{{name}}'),
+    h('p', { 'data-status': '' }, status?.last ? `${status.label} at ${status.last}` : 'Never ran'),
+    h('button', { type: 'button', onClick: refresh, disabled: canWrite !== true }, 'Refresh now'),
+  );
+}

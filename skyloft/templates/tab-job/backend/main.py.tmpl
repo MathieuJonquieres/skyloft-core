@@ -1,0 +1,49 @@
+"""{{name}} backend: a job that writes to the module state, and routes for the tab."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+
+from skyloft.sdk import APIRouter, ModuleContext, permission
+
+router = APIRouter()
+_ctx: ModuleContext | None = None
+
+
+def _status_file():
+    assert _ctx is not None
+    return _ctx.state_dir / "status.json"
+
+
+@router.get("/status")
+@permission("{{id}}:read")
+def status() -> dict[str, Any]:
+    path = _status_file()
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"last": None}
+
+
+@router.post("/refresh")
+@permission("{{id}}:write")
+def refresh() -> dict[str, str]:
+    assert _ctx is not None
+    return {"job": _ctx.enqueue("refresh")}
+
+
+def health() -> None:
+    """Called before mounting. Raise to mark the module failed; the core keeps serving."""
+
+
+def register(ctx: ModuleContext) -> APIRouter:
+    global _ctx
+    _ctx = ctx
+
+    @ctx.job("refresh")
+    def run_refresh(job) -> dict[str, Any]:
+        job.progress(50, "writing status")
+        body = {"last": datetime.now(UTC).isoformat(), "label": ctx.settings.get("label")}
+        _status_file().write_text(json.dumps(body), encoding="utf-8")
+        return body
+
+    return router

@@ -1,0 +1,18 @@
+[module]
+id          = "{{id}}"
+name        = "{{name}}"
+version     = "{{version}}"
+description = "{{name}}: a minimal Skyloft module."
+license     = "MIT"
+api         = "1"
+sdk         = "{{sdk}}"
+
+[entry]
+runtime = "python"
+backend = "backend.main:register"
+health  = "backend.main:health"
+# dependencies = ["httpx>=0.27"]  # PEP 508; installed in the module's own venv
+
+# Permission floors: the core enforces them on every route that names them.
+[access]
+"{{id}}:read" = "member"

@@ -762,22 +762,28 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+testing = [
+    { name = "httpx" },
+    { name = "pytest" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=43" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'testing'", specifier = ">=0.27" },
     { name = "packaging", specifier = ">=24.0" },
     { name = "playwright", marker = "extra == 'dev'", specifier = ">=1.66.1" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pydantic-settings", specifier = ">=2.3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.2" },
+    { name = "pytest", marker = "extra == 'testing'", specifier = ">=8.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "typer", specifier = ">=0.12" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["testing", "dev"]
 
 [[package]]
 name = "starlette"

@@ -1,0 +1,29 @@
+# {{name}}
+
+A Skyloft module (`{{id}}`), scaffolded with `skyloft module new --template {{template}}`.
+
+## Develop
+
+```sh
+uv sync                        # skyloft itself, pytest and ruff
+uv run pytest                  # boots a core with this module only
+uv run ruff check .
+```
+
+Imports come from `skyloft.sdk` only, and a module never imports another module: talk to
+other modules through contracts (`[requires]` in `module.toml`).
+
+## Release
+
+```sh
+uv run skyloft module keygen --out ~/.skyloft/{{id}}.key   # once; keep it secret
+uv run skyloft module pack . --key ~/.skyloft/{{id}}.key --out dist
+```
+
+Publish the public key the first command prints; an operator trusts it with
+`skyloft trust add <your-name> <public-key>`, then installs the artifact with
+`skyloft module install dist/{{id}}-<version>.tar.gz --trust community`.
+
+The CI does the same on every push. It signs when the repository secret
+`SKYLOFT_SIGNING_KEY` holds the private key. `dist/`, `tests/`, `.github/`,
+`pyproject.toml` and any `*.key` file never enter the artifact.

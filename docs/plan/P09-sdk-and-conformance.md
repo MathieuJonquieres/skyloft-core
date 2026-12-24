@@ -21,10 +21,11 @@ behave like real modules — before any real module exists.
 - **Notes**: Fixtures live in `tests/fixtures/`, never ship. `skyloft.testing` kit (ships for authors);
   `.github/workflows/ci.yml` runs every check.
 
-### P09-04 ⬜ `module new` and template repository (deps: P09-03, P08-05)
+### P09-04 ✅ `module new` and template repository (deps: P09-03, P08-05)
 - **Do**: scaffold manifest, backend, UI, tests, CI, README, signing.
 - **Verify**: scaffold → build → pack → install on a clean instance.
-- **Notes**: Two examples: minimal and tab+job.
+- **Notes**: Templates `minimal` and `tab-job` in `skyloft/templates`; `test_scaffold.py`
+  runs their own tests, packs, installs. `pack` drops dev files and keys.
 
 ### P09-05 ⬜ `module lint` (deps: P09-04)
 - **Do**: manifest, SDK range, unknown contracts, bundled React, forbidden imports, size.

@@ -152,11 +152,21 @@ def add_trusted_key(trust_file: Path, name: str, public: str) -> str:
 # -- pack ---------------------------------------------------------------------
 
 
+# Top-level entries of a module repository that are for its author, not its runtime.
+DEV_ONLY = frozenset(
+    {"dist", "tests", ".github", ".ruff_cache", ".gitignore", "pyproject.toml", "uv.lock"}
+)
+# Never shipped, wherever they sit: a private key in an artifact is a published key.
+SECRET_SUFFIXES = (".key", ".pem")
+
+
 def _files(module_dir: Path) -> list[Path]:
     out = []
     for path in sorted(module_dir.rglob("*")):
         relative = path.relative_to(module_dir)
         if path.is_dir() or any(part in SKIP_DIRS for part in relative.parts):
+            continue
+        if relative.parts[0] in DEV_ONLY or path.name.endswith(SECRET_SUFFIXES):
             continue
         if path.name.endswith(SKIP_SUFFIXES) or relative.as_posix() in (CHECKSUMS, SIGNATURE):
             continue

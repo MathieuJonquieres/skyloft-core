@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run pytest
+      - name: Pack (signed when the SKYLOFT_SIGNING_KEY secret is set)
+        env:
+          SKYLOFT_SIGNING_KEY: ${{ secrets.SKYLOFT_SIGNING_KEY }}
+        run: |
+          if [ -n "$SKYLOFT_SIGNING_KEY" ]; then
+            printf '%s\n' "$SKYLOFT_SIGNING_KEY" > "$RUNNER_TEMP/module.key"
+            uv run skyloft module pack . --key "$RUNNER_TEMP/module.key" --out dist
+            rm "$RUNNER_TEMP/module.key"
+          else
+            uv run skyloft module pack . --out dist
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module
+          path: dist/*.tar.gz

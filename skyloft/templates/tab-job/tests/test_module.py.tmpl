@@ -1,0 +1,36 @@
+"""Boot a core with this module only: routes, the job, and the declared tab."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from skyloft.testing import module_client
+
+MODULE = Path(__file__).resolve().parents[1]
+
+
+def test_the_refresh_job_runs_and_the_status_shows_it() -> None:
+    with module_client(MODULE) as client:
+        assert client.module.state == "ok", client.module.error
+        assert client.get("/api/m/{{id}}/status").json() == {"last": None}
+
+        assert client.post("/api/m/{{id}}/refresh").status_code == 200
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            body = client.get("/api/m/{{id}}/status").json()
+            if body["last"]:
+                break
+            time.sleep(0.1)
+        assert body["label"] == "refreshed"
+
+
+def test_the_tab_is_offered_to_members() -> None:
+    with module_client(MODULE, role="member") as client:
+        tabs = client.get("/api/shell/tabs").json()
+        assert any(tab["module"] == "{{id}}" for tab in tabs["tabs"])
+
+
+def test_a_guest_cannot_queue_the_job() -> None:
+    with module_client(MODULE, role="guest") as client:
+        assert client.post("/api/m/{{id}}/refresh").status_code == 403
