@@ -379,20 +379,55 @@ class ModuleManifest(_Strict):
             raise ValueError("schedules contains duplicate schedule ids")
         return self
 
-    @model_validator(mode="after")
-    def _api_supported(self) -> ModuleManifest:
-        if self.module.api not in {MODULE_API}:
-            raise ValueError(
-                f"module API v{self.module.api} is not supported by this core "
-                f"(supported: {MODULE_API})"
-            )
-        return self
 
-    @model_validator(mode="after")
-    def _sdk_satisfied(self) -> ModuleManifest:
-        if not SpecifierSet(normalize_sdk(self.module.sdk)).contains(SDK_VERSION, prereleases=True):
-            raise ValueError(f"requires SDK {self.module.sdk} but this core provides {SDK_VERSION}")
-        return self
+def supported_apis(current: int | None = None) -> tuple[int, ...]:
+    """The module API majors this core loads: its own and the previous one (N, N-1)."""
+    current = MODULE_API if current is None else current
+    return tuple(v for v in (current - 1, current) if v > 0)
+
+
+def check_compat(manifest: ModuleManifest, path: Path) -> list[str]:
+    """Refuse a module this core cannot run, saying which side to upgrade; warn on N-1.
+
+    Policy (docs/guides/compatibility.md): minors are additive, a breaking change is a
+    major; the core loads module API N and N-1; the SDK range is checked against the SDK
+    this core provides.
+    """
+    api, where = manifest.module.api, str(path)
+    supported = supported_apis()
+    if api > MODULE_API:
+        raise ManifestError(
+            where, "module.api", f"module API v{api} is newer than this core's (v{MODULE_API})",
+            "upgrade Skyloft, or install a release of the module made for this core",
+        )  # fmt: skip
+    if api not in supported:
+        raise ManifestError(
+            where, "module.api",
+            f"module API v{api} is no longer supported (this core loads "
+            f"{', '.join(f'v{v}' for v in supported)})",
+            "install a newer release of the module",
+        )  # fmt: skip
+    spec = SpecifierSet(normalize_sdk(manifest.module.sdk))
+    if not spec.contains(SDK_VERSION, prereleases=True):
+        major = Version(SDK_VERSION).major
+        too_new = any(
+            s.operator in {">=", ">"} and Version(s.version) > Version(SDK_VERSION) for s in spec
+        )
+        hint = (
+            "upgrade Skyloft to an SDK in that range"
+            if too_new
+            else f'install a release of the module made for SDK ^{major}.0 (sdk = "^{major}.0")'
+        )
+        raise ManifestError(
+            where, "module.sdk",
+            f"requires SDK {manifest.module.sdk} but this core provides {SDK_VERSION}", hint,
+        )  # fmt: skip
+    if api < MODULE_API:
+        return [
+            f"module API v{api} is the previous major: it still loads, support ends with "
+            f'API v{api + 2}; move to sdk "^{Version(SDK_VERSION).major}.0"'
+        ]
+    return []
 
 
 def _format_pydantic(error: ValidationError, path: Path) -> ManifestError:
@@ -435,7 +470,7 @@ def parse_manifest(text: str, path: Path) -> tuple[ModuleManifest, list[str]]:
     except ValidationError as exc:
         raise _format_pydantic(exc, path) from exc
 
-    warnings: list[str] = []
+    warnings = check_compat(manifest, path)
     for contract in [*manifest.provides.contracts, *manifest.requires.contracts]:
         if contract not in KNOWN_CONTRACTS:
             warnings.append(

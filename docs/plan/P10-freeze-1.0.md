@@ -15,10 +15,11 @@ working on every 1.x, and a module can be added without editing the core.
 - **Notes**: [threat model](../security/threat-model.md) checked by `test_threat_model.py`;
   SDK `check_url`, registry URL guard, `pip-audit` in CI.
 
-### P10-03 ⬜ Compatibility policy enforced by tests (deps: P10-01)
+### P10-03 ✅ Compatibility policy enforced by tests (deps: P10-01)
 - **Do**: `api` major check, SDK range check, N and N-1 majors, deprecation warning.
 - **Verify**: a module pinned to `^1.0` loads on 1.x and is refused on 2.0 with a hint.
-- **Notes**: Additive-only minors; breaking change = major.
+- **Notes**: Additive-only minors; breaking change = major. `test_compat.py`,
+  [compatibility policy](../guides/compatibility.md); errors name the side to upgrade.
 
 ### P10-04 ⬜ Release artifacts and clean repository (deps: P10-02, P10-03)
 - **Do**: images, `skyloft-registry` seed, CONTRIBUTING, authoring guide published.

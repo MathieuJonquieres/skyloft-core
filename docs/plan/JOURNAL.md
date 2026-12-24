@@ -548,3 +548,13 @@ Long details live here, never in the step headings. One section per step, same i
 - New tests: upload claim outside the module state, hostile upload file name.
 - CI: `pip-audit` over `uv export --frozen` (no known vulnerabilities at the time of writing).
 - Gate M ticked except container hardening (P08-07).
+
+## P10-03
+
+- `manifest.check_compat` replaces the two model validators: errors now carry the field
+  (`module.api`, `module.sdk`) and a hint naming the side to upgrade. `supported_apis()`
+  = N and N-1; an N-1 module loads with a warning ("support ends with API vN+1").
+- `test_compat.py`: `^1.0` loads on 1.0/1.1/1.7.3/1.99 and fails on 2.0 with the hint while
+  the core serves; a module ahead of the core asks to upgrade Skyloft; API majors under a
+  monkeypatched core API 2 and 3; deprecations end at the next major and leave `__all__`.
+- `docs/guides/compatibility.md`. Gate section L complete.

@@ -192,12 +192,12 @@ pagination where relevant).
 
 ## L. Compatibility and upgrade
 
-- [ ] `api` major check at load with an actionable message.
-- [ ] SDK range check at load (caret ranges translated); unsatisfiable range refuses.
+- [x] `api` major check at load with an actionable message.
+- [x] SDK range check at load (caret ranges translated); unsatisfiable range refuses.
 - [x] Upgrade test: instance with modules on N boots on N+1, state intact, `doctor` clean.
 - [x] Downgrade test and documented procedure.
-- [ ] Deprecation policy: warning for one minor, removal at the next major.
-- [ ] Core supports N and N-1 API majors simultaneously.
+- [x] Deprecation policy: warning for one minor, removal at the next major.
+- [x] Core supports N and N-1 API majors simultaneously.
 
 ## M. Security baseline
 
