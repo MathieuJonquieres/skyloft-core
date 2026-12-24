@@ -167,11 +167,18 @@ React, imports only from the import map or relative), backend imports (`skyloft.
 A new repository comes from `skyloft module new <id> [--template minimal|tab-job]`: the
 manifest, backend, UI (tab-job), tests on `skyloft.testing.module_client`, CI and README.
 
-## Dev mode
+## Reload semantics
 
-`skyloft dev` loads modules from a source directory, skips signatures, allows any SDK
-range, and watches for changes. Dev mode is the only place where in-process hot reload is
-expected; production always restarts the core.
+- **In-process modules are mounted at boot.** A module added, edited, updated or removed
+  while the core runs changes nothing until the core restarts; every boot imports the
+  module code afresh. Lifecycle commands then restart the core themselves under a
+  supervisor (systemd, a container with a restart policy), or set `restart_required`
+  (shown by `/api/system/info`) when nothing would bring it back.
+- **Container modules** start and stop on their own, without restarting the core (P08-07).
+- **Development:** `skyloft serve --reload`, run from the instance directory, restarts the
+  process when a file under it changes, modules included. Never in production.
+
+Budget: 50 in-process modules boot in under 2 s (`tests/test_startup.py`).
 
 ## Naming rules
 
