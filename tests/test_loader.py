@@ -156,7 +156,7 @@ def test_unresolvable_backend_reference(tmp_path):
     assert "does not resolve" in module["error"]
 
 
-def test_container_module_is_unsupported_for_now(tmp_path):
+def test_container_module_without_upstream_fails_with_a_hint(tmp_path):
     root = modules_root(tmp_path)
     manifest = (
         MINIMAL.replace('id = "demo"', 'id = "boxed"')
@@ -168,8 +168,8 @@ def test_container_module_is_unsupported_for_now(tmp_path):
     client = TestClient(app_for(tmp_path, root))
     module = module_state(client, "boxed")
 
-    assert module["state"] == "unsupported"
-    assert "container modules" in module["error"]
+    assert module["state"] == "failed"
+    assert "[entry].upstream" in module["error"] and "app:8080" in module["error"]
 
 
 def test_tab_descriptors_are_namespaced_by_module(tmp_path):

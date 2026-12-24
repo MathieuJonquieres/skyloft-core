@@ -455,3 +455,29 @@ def make(
         sleep(1.0)
     report.steps.append("health gate: ok")
     return report
+
+
+def module_services(root: Path, module_id: str) -> list[str]:
+    """The compose services ``make`` generated for a container module."""
+    path = root / COMPOSE
+    if not path.is_file():
+        raise DeployError(path, "missing", "run `skyloft make` first")
+    services = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("services", {})
+    found = [
+        name
+        for name, service in services.items()
+        if (service.get("labels") or {}).get("org.skyloft.module") == module_id
+    ]
+    if not found:
+        raise DeployError(path, f"module '{module_id}' has no container here",
+                          "only container modules have one; after installing, run `skyloft make`")  # fmt: skip
+    return found
+
+
+def module_compose(root: Path, module_id: str, action: str, *extra: str,
+                   runner: Runner | None = None) -> subprocess.CompletedProcess[str]:  # fmt: skip
+    """``docker compose <action>`` on a container module's services only (start, stop,
+    restart, logs). The core keeps running: container modules need no restart of it."""
+    runner = runner or system_runner
+    services = module_services(root, module_id)
+    return runner(["docker", "compose", "-f", COMPOSE, action, *extra, *services], cwd=root)

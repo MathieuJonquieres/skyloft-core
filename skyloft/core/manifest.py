@@ -115,6 +115,8 @@ class EntryInfo(_Strict):
     health: str | None = None
     provider: str | None = None
     compose: str | None = None
+    # Container only: "<service>:<port>" in the compose fragment, proxied at /api/m/<id>/.
+    upstream: str | None = None
     # PEP 508 requirements, installed into the module's own venv (modules/<id>/.venv).
     dependencies: list[str] = Field(default_factory=list)
 
@@ -339,8 +341,25 @@ class ModuleManifest(_Strict):
     def _entry_rules(self) -> ModuleManifest:
         if self.entry.runtime == "python" and not self.entry.backend:
             raise ValueError("[entry].backend is required when runtime = 'python'")
-        if self.entry.runtime == "container" and not self.entry.compose:
-            raise ValueError("[entry].compose is required when runtime = 'container'")
+        if self.entry.runtime == "container":
+            if not self.entry.compose:
+                raise ValueError("[entry].compose is required when runtime = 'container'")
+            if not self.entry.upstream or not re.match(
+                r"^[a-z][a-z0-9-]*:\d{1,5}$", self.entry.upstream
+            ):
+                raise ValueError(
+                    "[entry].upstream is required when runtime = 'container': "
+                    "'<service>:<port>' of the compose fragment, e.g. 'app:8080'"
+                )
+            if self.entry.health and not self.entry.health.startswith("/"):
+                raise ValueError("[entry].health of a container module is an HTTP path, '/health'")
+            if self.provides.contracts:
+                raise ValueError(
+                    "[provides].contracts: a container module cannot provide contracts in 1.0 "
+                    "(providers run in-process)"
+                )
+        elif self.entry.upstream:
+            raise ValueError("[entry].upstream is only for runtime = 'container'")
         return self
 
     @model_validator(mode="after")

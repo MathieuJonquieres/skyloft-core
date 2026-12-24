@@ -78,7 +78,7 @@ def test_crash_and_container_fixtures(tmp_path: Path) -> None:
     modules = {m["id"]: m for m in client.get("/api/system/modules").json()["modules"]}
     assert modules["crash"]["state"] == "failed"
     assert "register() exploded" in modules["crash"]["error"]
-    assert modules["container-fake"]["state"] == "unsupported"
+    assert modules["container-fake"]["state"] == "ok"  # proxied; the container may come later
     assert modules["fake-devices"]["state"] == "ok"
     assert client.get("/api/health").status_code == 200
 

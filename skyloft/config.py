@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # Addresses whose X-Forwarded-Proto/Host/For are believed: the reverse proxy only.
     trusted_proxies: str = "127.0.0.1,::1"
     dev: bool = False
+    # Container module id → base URL, instead of http://mod-<id>-<service>:<port>; for
+    # development and tests (JSON in SKYLOFT_CONTAINER_UPSTREAMS).
+    container_upstreams: dict[str, str] = Field(default_factory=dict)
 
     @property
     def modules_root(self) -> Path:
