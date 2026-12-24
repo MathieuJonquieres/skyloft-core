@@ -21,6 +21,7 @@ from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocket, WebSocketState
 
 from skyloft.core.authz import Authorizer, Principal, PrincipalResolver, Role, declared_permission
+from skyloft.core.current import principal_var
 from skyloft.core.logs import module_var
 from skyloft.core.ratelimit import RateLimiter
 
@@ -113,6 +114,7 @@ def make_guard(
                 raise WebSocketException(code=WS_FORBIDDEN, reason="no principal") from None
             raise exc
         connection.state.principal = principal
+        principal_var.set(principal)  # logs and ctx.principal for the rest of the request
         if limiter is not None and not is_socket:
             limiter.enforce(f"principal:{principal.id}")
 

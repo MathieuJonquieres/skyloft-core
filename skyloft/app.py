@@ -40,6 +40,7 @@ from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import JobQueue
 from skyloft.core.loader import ModuleLoader
 from skyloft.core.logs import configure_logging, request_id_middleware
+from skyloft.core.metrics import Metrics
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
@@ -74,6 +75,7 @@ class Runtime:
     loader: ModuleLoader
     heartbeat_s: float = 15.0
     restart_required: str | None = None  # why the core must restart (module lifecycle)
+    metrics: Metrics | None = None  # SKYLOFT_METRICS=true
 
 
 def create_app(
@@ -181,6 +183,9 @@ def create_app(
         loader=loader,
     )
 
+    if settings.metrics:
+        app.state.skyloft.metrics = Metrics()
+        app.middleware("http")(app.state.skyloft.metrics.middleware())
     app.middleware("http")(audit_middleware(audit))
     # Added last = outermost: the id exists before the audit row and every log line.
     app.middleware("http")(request_id_middleware())

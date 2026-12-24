@@ -22,6 +22,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 
 from skyloft.core.authz import ROLE_RANK, Principal, Role
+from skyloft.core.current import principal_var
 from skyloft.core.errors import ApiError
 from skyloft.core.settings import module_scope
 
@@ -31,6 +32,7 @@ router = APIRouter(prefix="/api/shell", tags=["shell"])
 def _principal(request: Request) -> Principal:
     principal = request.app.state.skyloft.resolver(request)
     request.state.principal = principal
+    principal_var.set(principal)
     return principal
 
 

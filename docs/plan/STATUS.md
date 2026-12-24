@@ -13,13 +13,13 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P04 — Data and secrets | 🔄 | 5/6 | P02, P09 |
 | P05 — Events, jobs and scheduling | 🔄 | 6/7 | P02, P04, P06 |
 | P06 — Settings and audit | 🔄 | 4/5 | P02, P04 |
-| P07 — HTTP surface | 🔄 | 6/7 | P02, P06 |
+| P07 — HTTP surface | ✅ | 7/7 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | 🔄 | 6/10 | P02, P04, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**61 / 85 steps done.**
+**62 / 85 steps done.**
 
 ## Next actionable
 
@@ -27,7 +27,6 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P04-06 ⬜ Services registry in the core — `P04-data-and-secrets.md`
 - P05-07 ⬜ Core notifications — `P05-events-and-jobs.md`
 - P06-05 ⬜ Principal in handlers, per-user secrets, secret expiry — `P06-settings-and-audit.md`
-- P07-07 ⬜ Readiness, metrics, principal in logs — `P07-http-surface.md`
 - P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
 - P08-09 ⬜ CLI completeness — `P08-lifecycle-and-cli.md`
@@ -38,7 +37,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P01-14 Model endpoint exception — waiting on P01-13
 - P03-07 UI SDK completion and system page — waiting on P05-07
 - P08-10 Instance update from the shell — waiting on P08-06
-- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P03-07, P04-06, P05-07, P06-05, P07-07, P08-06, P08-07, P08-09, P08-10
+- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P03-07, P04-06, P05-07, P06-05, P08-06, P08-07, P08-09, P08-10
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02

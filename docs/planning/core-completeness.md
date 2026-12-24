@@ -173,11 +173,11 @@ pagination where relevant).
 
 ## J. Observability and audit
 
-- [ ] Structured logs with module id, request id, principal, duration. → P07-07
-- [ ] `/api/health` (liveness) and `/api/system/ready` (readiness: DB, modules, jobs). → P07-07
+- [x] Structured logs with module id, request id, principal, duration. (test_request_ids, test_observability)
+- [x] `/api/health` (liveness) and `/api/system/ready` (readiness: DB, modules, jobs). (test_api, test_observability)
 - [ ] Per-module health and last error surfaced in `/api/system/modules` and the UI. → P03-07
 - [x] Audit log queryable by principal, module, action, date; export as JSON. (test_audit)
-- [ ] Metrics endpoint (counters, gauges) optional and off by default, no telemetry. → P07-07
+- [x] Metrics endpoint (counters, gauges) optional and off by default, no telemetry. (test_observability)
 - [ ] Doctor explains a failed module in one sentence plus the command to fix it. → P08-09
 
 ## K. Authoring and conformance
