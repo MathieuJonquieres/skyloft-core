@@ -207,3 +207,16 @@ def test_install_refuses_an_artifact_that_fails_lint(tmp_path: Path) -> None:
     assert exc.value.step == "validate"
     assert "core internals" in str(exc.value)
     assert not (home / "modules" / "demo").exists()
+
+
+def test_permission_without_a_floor_is_a_warning(tmp_path: Path) -> None:
+    root = scaffold(tmp_path, "minimal")
+    edit(root / "backend" / "main.py", '@permission("demo:read")', '@permission("demo:admin")')
+    report = lint_module(root)
+    assert report.errors == []
+    assert len(report.warnings) == 1
+    out = report.warnings[0].render()
+    assert out.startswith("warning: backend/main.py: line")
+    assert "'demo:admin' is not in [access]" in out and '"demo:admin" = "member"' in out
+    strict = CliRunner().invoke(cli, ["module", "lint", str(root), "--strict"])
+    assert strict.exit_code == 1

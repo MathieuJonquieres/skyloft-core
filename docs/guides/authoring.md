@@ -1,0 +1,188 @@
+# Writing a Skyloft module
+
+From an empty folder to a signed release. You need Python 3.13 and
+[uv](https://docs.astral.sh/uv/). You do not need a running Skyloft instance: the tests
+boot a throwaway core with your module only.
+
+Reference while you read: [module format](../planning/module-format.md) for every
+manifest field, [SDK reference](../reference/sdk.md) for every import.
+
+## 1. Scaffold
+
+```sh
+uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/skyloft-core"
+skyloft module new weather --template tab-job
+cd weather
+uv sync
+uv run pytest
+```
+
+`minimal` gives one route; `tab-job` adds a tab, a settings form, a background job and an
+hourly schedule. The tests pass before you change anything. What you get:
+
+| Path | What it is | Shipped |
+|---|---|---|
+| `module.toml` | the manifest: id, version, SDK range, entry, tabs, jobs, access | yes |
+| `backend/main.py` | `register(ctx)` returns the router mounted at `/api/m/<id>` | yes |
+| `ui/dist/index.js` | the tab, a plain ES module default-exporting a React component | yes |
+| `settings.json` | JSON Schema; the core renders the form | yes |
+| `tests/` | `skyloft.testing.module_client` over HTTP | no |
+| `pyproject.toml`, `.github/` | dev dependencies and CI | no |
+
+## 2. The rules the core enforces
+
+1. **Import from `skyloft.sdk` (and `skyloft.contracts`) only.** Anything else under
+   `skyloft.` is internal and may change in a minor release. If you miss something, the
+   SDK is incomplete: open an issue rather than reaching inside.
+2. **Never import another module.** Talk to it through a contract: declare
+   `[requires] contracts = ["devices.inventory@^1.0"]`, then `ctx.contract("devices.inventory")`.
+   If nothing provides it, your module is marked `failed` and the core keeps serving.
+3. **Every route is denied by default.** Put `@permission("<id>:<action>")` under the route
+   decorator and give it a floor in `[access]` (`"weather:read" = "member"`). A route
+   without a permission, or a permission without a floor, is reachable by the owner only.
+4. **Do not bundle React.** `react`, `react-dom` and `@skyloft/sdk` come from the shell's
+   import map; mark them external in your bundler. Everything else, bundle.
+5. **Your state lives in `ctx.state_dir` and `ctx.db()`.** You never see the core database
+   or another module's files. Uninstall keeps your state; `--purge` removes it.
+6. **A failure stays yours.** An exception in `register` or `health` marks the module
+   `failed` with your message; it never takes the core down.
+
+`uv run skyloft module lint .` checks all of this, plus the SDK range and sizes. The CI
+runs it, and so does `skyloft module install` on the operator's side: an error blocks.
+
+## 3. No account exists
+
+The default instance has **no users**: one synthetic owner, no login. Accounts are an
+optional module installed later. So:
+
+- every route must work for that owner: never look up "the current user" in your own
+  table and fail when it is absent;
+- persistent data must be valid with no user id; anything per user is an optional column
+  or a key that may be the owner's id;
+- settings and secrets have an instance-level value; per-user preferences are extra.
+
+The principal is still there when you need it: `caller_from(request).principal` gives
+`id`, `name` and `role`. Treat the id as an opaque string.
+
+```python
+from skyloft.sdk import Request, caller_from, permission
+
+
+@router.post("/notes")
+@permission("notes:write")
+def add(request: Request, body: dict) -> dict:
+    owner = caller_from(request).principal.id  # the synthetic owner by default
+    ...
+```
+
+## 4. Public routes
+
+A route reachable without a session (a share link, a webhook) is declared, never
+implied:
+
+```toml
+[public]
+paths = ["/s/{token}", "/hooks/forge"]
+```
+
+The core mounts these patterns without the guard, throttles them per token (the first
+path parameter) or per client address, and the module **validates its own token**:
+
+```python
+from skyloft.sdk import HTTPException
+
+
+@router.get("/s/{token}")
+def shared(token: str) -> dict:
+    link = find_link(token)  # your table, constant-time compare
+    if link is None:
+        raise HTTPException(status_code=404, detail="unknown link")
+    return {"file": link.name}
+```
+
+For webhooks, check the signature with `ctx.webhooks` before acting; a replayed delivery
+is refused for you. A pattern listed in `[public]` that no route matches fails the module
+at load, with the exact pattern to use.
+
+## 5. Jobs, schedules, events
+
+```toml
+[[jobs]]
+id = "refresh"
+timeout = 60
+
+[[schedules]]
+id = "hourly"
+job = "refresh"
+every = 3600
+```
+
+```python
+@ctx.job("refresh")
+def refresh(job):
+    job.progress(50, "fetching")
+    ...
+
+
+ctx.enqueue("refresh", {"city": "Lyon"})
+ctx.publish("refreshed", {"at": now}, permission="weather:read")  # SSE to the tab
+```
+
+One-shot and dynamic schedules come from code: `ctx.schedule_once`, `ctx.schedule_every`,
+`ctx.schedule_cron`.
+
+## 6. Settings and secrets
+
+`settings.json` is a JSON Schema (string, integer, boolean, enum). Read the effective
+values with `ctx.settings`, fresh on every access. Secrets are never in settings: declare
+`[permissions] secrets = ["api-key"]`, read with `ctx.secret("api-key")`; the operator
+stores it with `skyloft secret set api-key --module weather`.
+
+## 7. Test
+
+```python
+from pathlib import Path
+
+from skyloft.testing import assert_conforms, module_client
+
+MODULE = Path(__file__).resolve().parents[1]
+
+
+def test_status() -> None:
+    with module_client(MODULE, role="member") as client:
+        assert client.module.state == "ok", client.module.error
+        assert client.get("/api/m/weather/status").status_code == 200
+```
+
+`role` is `owner`, `admin`, `member` or `guest`: test the denial too. A module that
+provides a contract also runs `assert_conforms("<contract>", Provider())`.
+
+## 8. Sign and release
+
+```sh
+uv run skyloft module keygen --out ~/.skyloft/weather.key   # once; keep it secret
+uv run skyloft module lint .
+uv run skyloft module pack . --key ~/.skyloft/weather.key --out dist
+uv run skyloft module verify dist/weather-0.1.0.tar.gz --trust community
+```
+
+Publish the public key `keygen` printed, next to your releases. In CI, store the private
+key in the repository secret `SKYLOFT_SIGNING_KEY`: the scaffolded workflow signs with it.
+`pack` never ships `tests/`, `dist/`, `.github/`, `pyproject.toml` or any `*.key`.
+
+Bump `version` in `module.toml` for every release. Schema changes go in
+`backend/migrations/NNNN_name.sql`; they run at install and update, and a failed update
+rolls back to the previous version and its data.
+
+## 9. What the operator does
+
+```sh
+skyloft trust add weather-author <public-key>
+skyloft module install weather-0.1.0.tar.gz --trust community
+skyloft module update weather --from weather-0.2.0.tar.gz --trust community
+skyloft module rollback weather
+skyloft module uninstall weather
+```
+
+Install verifies the signature and checksums, runs your linter and migrations, calls your
+`health`, and only then moves the module into place: complete, or nothing.

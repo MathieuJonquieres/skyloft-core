@@ -9,6 +9,7 @@ fix it. Checks:
 - every contract is known, at a version this core knows;
 - the UI does not bundle its own React and imports only what the shell's import map shares;
 - the backend imports ``skyloft.sdk`` / ``skyloft.contracts`` only, never another module;
+- every ``@permission`` the backend names has a floor in ``[access]`` (warning);
 - the artifact stays small.
 """
 
@@ -102,7 +103,7 @@ def lint_module(module_dir: Path) -> LintReport:
     findings += _sdk(manifest, rel)
     findings += _contracts(manifest, rel)
     findings += _ui(manifest, module_dir, rel)
-    findings += _python(module_dir, rel)
+    findings += _python(module_dir, rel, set(manifest.access))
     findings += _size(module_dir, rel)
     return LintReport(module_dir, findings)
 
@@ -224,7 +225,7 @@ def _js_specifier(spec: str, module_id: str) -> tuple[str, str] | None:
     return None
 
 
-def _python(module_dir: Path, rel) -> list[Finding]:
+def _python(module_dir: Path, rel, declared: set[str]) -> list[Finding]:
     findings = []
     for path in files_to_pack(module_dir):
         if path.suffix != ".py":
@@ -238,6 +239,15 @@ def _python(module_dir: Path, rel) -> list[Finding]:
             continue
         depth = len(path.relative_to(module_dir).parts) - 1
         for node in ast.walk(tree):
+            used = _permission_name(node)
+            if used is not None and used not in declared:
+                findings.append(
+                    Finding(
+                        rel(path), f"line {node.lineno}",
+                        f"permission '{used}' is not in [access]: only the owner may call it",
+                        f'declare a floor: "{used}" = "member" under [access]', "warning",
+                    )
+                )  # fmt: skip
             for name, level in _imports(node):
                 problem = _py_import(name, level, depth)
                 if problem:
@@ -250,6 +260,18 @@ def _python(module_dir: Path, rel) -> list[Finding]:
                         )
                     )
     return findings
+
+
+def _permission_name(node: ast.AST) -> str | None:
+    """``permission("x:read")`` (or ``sdk.permission(...)``) → ``"x:read"``."""
+    if not isinstance(node, ast.Call) or not node.args:
+        return None
+    func = node.func
+    name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
+    first = node.args[0]
+    if name == "permission" and isinstance(first, ast.Constant) and isinstance(first.value, str):
+        return first.value
+    return None
 
 
 def _imports(node: ast.AST) -> list[tuple[str, int]]:

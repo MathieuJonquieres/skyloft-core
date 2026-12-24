@@ -181,14 +181,14 @@ pagination where relevant).
 
 ## K. Authoring and conformance
 
-- [ ] `skyloft module new` scaffolds manifest, backend, UI, tests, CI, README.
-- [ ] `module lint`: manifest schema, SDK range, unknown contracts, bundled React, missing
+- [x] `skyloft module new` scaffolds manifest, backend, UI, tests, CI, README.
+- [x] `module lint`: manifest schema, SDK range, unknown contracts, bundled React, missing
       permissions, oversized bundle, forbidden imports (`skyloft.core.*`).
-- [ ] Conformance kit importable by a module author: `pytest` fixtures for each contract.
-- [ ] Authoring guide: one document, from empty folder to signed release, including the
+- [x] Conformance kit importable by a module author: `pytest` fixtures for each contract.
+- [x] Authoring guide: one document, from empty folder to signed release, including the
       "no account exists" constraint and the public-route pattern.
-- [ ] SDK reference generated from the source, versioned with the SDK.
-- [ ] Two example modules in the template repository: one minimal, one with a tab + job.
+- [x] SDK reference generated from the source, versioned with the SDK.
+- [x] Two example modules in the template repository: one minimal, one with a tab + job.
 
 ## L. Compatibility and upgrade
 

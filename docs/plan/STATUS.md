@@ -15,18 +15,17 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P06 — Settings and audit | ✅ | 4/4 | P02, P04 |
 | P07 — HTTP surface | ✅ | 6/6 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | 🔄 | 6/8 | P02, P04, P07 |
-| P09 — SDK and conformance | 🔄 | 5/6 | P03, P05, P06, P07, P08 |
+| P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | ⬜ | 0/5 | P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/11 | P06, P07, P10 |
 
-**56 / 77 steps done.**
+**57 / 77 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
 - P08-06 ⬜ `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 ⬜ Container runtime — `P08-lifecycle-and-cli.md`
-- P09-06 ⬜ Authoring guide — `P09-sdk-and-conformance.md`
 - P10-01 ⬜ Upgrade and downgrade proof — `P10-freeze-1.0.md`
 - P10-02 ⬜ Security pass and threat model — `P10-freeze-1.0.md`
 

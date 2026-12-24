@@ -511,3 +511,13 @@ Long details live here, never in the step headings. One section per step, same i
 - Lint walks the packed file set (`artifacts.files_to_pack`), so `tests/` may import core
   internals. Installer runs it on the staged tree in install and update (`validate`).
 - Template CI and README gain the lint step.
+
+## P09-06
+
+- `docs/guides/authoring.md`: scaffold, the six enforced rules, "no account exists",
+  public routes and webhooks, jobs/schedules/events, settings and secrets, tests, signing
+  and release, the operator's side. Linked from the README.
+- `test_authoring_guide.py`: every `skyloft …` command and option in the guide exists,
+  every `from skyloft.sdk|testing import …` name exists.
+- Lint gains a warning for a `@permission` with no floor in `[access]` (owner only).
+- Gate section K ticked. The real acceptance (an outside author, no question) is P10-05.
