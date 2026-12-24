@@ -39,9 +39,10 @@ React instance and no rebuild when a module is added.
 - **Notes**: Closes M1b; the first visual proof of the module contract. Hand-written ESM bundle;
   `test_hello_tab.py` runs it on a 390×844 touch viewport, member and guest.
 
-### P03-07 ⬜ UI SDK completion and system page (deps: P03-06, P05-06, P05-07)
+### P03-07 ✅ UI SDK completion and system page (deps: P03-06, P05-06, P05-07)
 - **Do**: `useEvent`, `useJob`, upload helper (camera roll), design tokens and layout
   primitives, audience-filtered bundles, theme + accessibility baseline, a system page
   with modules (health, last error), jobs and schedules.
 - **Verify**: browser tests on a phone viewport; a guest cannot fetch a hidden tab bundle.
-- **Notes**: Gate E, G, J.
+- **Notes**: Done: SDK `useEvent`/`useJob`/`upload`/primitives/theme, `#/system`, inbox,
+  bundles refused below the tab audience, module `health` + `last_error`.

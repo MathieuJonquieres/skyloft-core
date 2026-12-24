@@ -157,6 +157,12 @@ ctx.contract("notifications.transport").send(
 ctx.on_notification_action(lambda answer: ...)  # answer.action, answer.reply
 ```
 
+In the tab, `@skyloft/sdk` covers the rest: `useJob(id)` follows a job live,
+`useEvent('weather.*', handler)` receives the module's events, `pickFile` and `upload`
+send a photo from the camera roll in resumable chunks, and `Stack`, `Row`, `Card`,
+`Button` and `Field` render with the shell's design tokens (`var(--sky-*)`), light or
+dark. A tab bundle is only served to roles that may open one of its tabs.
+
 ## 6. Settings and secrets
 
 `settings.json` is a JSON Schema (string, integer, boolean, enum). Read the effective

@@ -9,17 +9,27 @@
     <link rel="apple-touch-icon" href="/assets/icon-192.b2a78cbf.png" />
     <title>Skyloft</title>
     <link rel="icon" href="/assets/icon.8aa2fedc.svg" />
-    <link rel="stylesheet" href="/assets/shell.e57076c1.css" />
+    <link rel="stylesheet" href="/assets/shell.6b8d495e.css" />
     <!-- skyloft:importmap -->
-    <script type="module" src="/assets/app.c2f71094.js"></script>
+    <script type="module" src="/assets/app.c4d6d2b8.js"></script>
   </head>
   <body>
+    <a class="skip-link" href="#app">Skip to content</a>
     <div data-offline hidden role="status">Offline — reconnect to see current data.</div>
     <div data-update hidden role="status">
       A new version of Skyloft is ready. <button type="button">Reload</button>
     </div>
-    <nav data-tabs aria-label="Modules"></nav>
-    <main id="app">
+    <header class="sky-header">
+      <nav data-tabs aria-label="Modules"></nav>
+      <nav data-tools aria-label="Instance">
+        <a href="#/notifications" data-bell aria-label="Notifications"
+          >Inbox <span data-unread hidden></span
+        ></a>
+        <a href="#/system" data-system hidden>System</a>
+        <button type="button" data-theme-toggle>Theme</button>
+      </nav>
+    </header>
+    <main id="app" tabindex="-1">
       <h1>Skyloft</h1>
       <p data-status>Loading the core…</p>
       <noscript>This instance needs JavaScript to run.</noscript>

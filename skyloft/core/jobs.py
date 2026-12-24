@@ -41,6 +41,12 @@ BACKOFF_MAX = timedelta(minutes=30)
 RESTART_REASON = "interrupted by a core restart"
 
 Handler = Callable[["JobRun"], Any | Awaitable[Any]]
+OWN_JOBS = "core:jobs.own"  # every role follows the jobs it queued
+
+
+def principal_id(principal: dict[str, Any] | None) -> str | None:
+    """The id of who queued a job (``job["principal"]``), ``None`` for core/schedules."""
+    return principal.get("id") if isinstance(principal, dict) else None
 
 
 class JobError(SkyloftError):
@@ -107,6 +113,7 @@ class JobQueue:
     ) -> None:
         self.db_path = db_path
         self.events = events
+        self.on_failure: Callable[[str, str], None] | None = None  # (module, message)
         self.concurrency = concurrency
         self.poll_interval = poll_interval
         self._specs: dict[tuple[str, str], JobSpec] = {}
@@ -369,6 +376,13 @@ class JobQueue:
         self, job_id: str, state: str, *, error: str | None = None, result: Any = None
     ) -> None:
         fields: dict[str, Any] = {"state": state, "finished_at": _iso(_now())}
+        if state == FAILED and self.on_failure is not None:
+            job = self.get(job_id)
+            if job is not None:
+                try:
+                    self.on_failure(job["module"], f"{job['kind']}: {error or 'failed'}")
+                except Exception:  # health bookkeeping must never break the queue
+                    log.exception("jobs: failure hook raised for %s", job_id)
         if error is not None:
             fields["last_error"] = error
         if result is not None:
@@ -393,7 +407,8 @@ class JobQueue:
         """Publish the job's current state: ``core.job.<state>`` or ``core.job.progress``.
 
         Receivers need ``<module>:jobs`` (owner only unless the module grants it in
-        ``[access]``). The payload never contains the job's input or result.
+        ``[access]``); the principal who queued the job gets its own copy, so a member
+        follows their job live. The payload never contains the job's input or result.
         """
         if self.events is None:
             return
@@ -420,6 +435,12 @@ class JobQueue:
             self.events.publish(
                 "core", f"core.job.{topic}", data, permission=f"{job['module']}:jobs"
             )
+            owner = _principal_from(job.get("principal"))
+            # The one who queued it gets a copy, unless the permission already covers them.
+            if owner is not None and not self.events.authz.check(owner, f"{job['module']}:jobs"):
+                self.events.publish(
+                    "core", f"core.job.{topic}", data, permission=OWN_JOBS, to=owner.id
+                )
         except Exception:  # an event problem must never break the queue
             log.exception("jobs: could not publish the state of %s", job_id)
 

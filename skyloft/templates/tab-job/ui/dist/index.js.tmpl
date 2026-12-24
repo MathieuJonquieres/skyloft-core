@@ -1,35 +1,40 @@
 // {{name}} tab. Plain ES module: React and @skyloft/sdk are external, resolved by the
 // shell's import map. With a bundler, mark them external and emit this shape.
 import { createElement as h, useEffect, useState } from 'react';
-import { api, usePermission, toast } from '@skyloft/sdk';
+import { Button, Card, api, useJob, usePermission, toast } from '@skyloft/sdk';
 
 const mod = api.module('{{id}}');
 
 export default function Tab() {
   const canWrite = usePermission('{{id}}:write');
   const [status, setStatus] = useState(null);
+  const [jobId, setJobId] = useState(null);
+  const { job } = useJob(jobId); // follows the job live, no polling
 
   function load() {
     mod.get('/status').then(setStatus, toast);
   }
 
   useEffect(load, []);
+  useEffect(() => {
+    if (job?.state === 'done') load();
+    if (job?.state === 'failed') toast(job.last_error ?? 'Refresh failed', { kind: 'error' });
+  }, [job?.state]);
 
   async function refresh() {
     try {
-      await mod.post('/refresh', {});
-      toast('Refresh queued');
-      setTimeout(load, 1000);
+      setJobId((await mod.post('/refresh', {})).job);
     } catch (error) {
       toast(error);
     }
   }
 
+  const busy = job != null && !['done', 'failed', 'cancelled'].includes(job.state);
   return h(
-    'section',
+    Card,
     null,
     h('h2', null, '{{name}}'),
     h('p', { 'data-status': '' }, status?.last ? `${status.label} at ${status.last}` : 'Never ran'),
-    h('button', { type: 'button', onClick: refresh, disabled: canWrite !== true }, 'Refresh now'),
+    h(Button, { kind: 'primary', onClick: refresh, busy, disabled: canWrite !== true }, 'Refresh now'),
   );
 }

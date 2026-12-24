@@ -651,3 +651,22 @@ Long details live here, never in the step headings. One section per step, same i
   `reply_required`, `already_answered`, `no_handler`.
 - API: `GET /api/notifications[?unread=true]`, `POST …/{id}/read`,
   `POST …/{id}/actions/{action}` — every principal sees only its own inbox.
+
+## P03-07
+
+- UI SDK: `subscribe`/`useEvent` (one EventSource, `?plain=true` so every topic arrives
+  as `message`; `.*` prefixes), `useJob` (`/api/shell/jobs/{id}` + `core.job.*`),
+  `pickFile` (camera roll / capture) and resumable chunked `upload`, primitives `Stack`,
+  `Row`, `Card`, `Button`, `Field` (label/hint/error wired for screen readers),
+  `getTheme`/`setTheme`. Frozen JS surface and reference updated.
+- Design tokens `--sky-*` (light, dark by system or toggle), focus ring, skip link,
+  reduced motion, sticky header with a scrolling tab strip, 44 px touch targets.
+- Job events: the principal who queued a job gets its own copy (`core:jobs.own`, every
+  role) unless `<module>:jobs` already covers them; `/api/shell/jobs/{id}` answers the
+  queuer or a `<module>:jobs` holder, 404 otherwise.
+- Bundles: `/api/m/<id>/ui/*` is 404 below the lowest tab audience; `/api/shell/tabs`
+  drops `entry` for tabs the principal cannot open.
+- Health: `registry.note_error` from the 500 handler (module routes) and failed jobs;
+  `/api/system/modules` gives `health` (ok/degraded/failed) and `last_error`.
+- Shell views `#/system` (modules, recent jobs with cancel, schedules; live) and
+  `#/notifications` (inbox, actions, reply, mark read; unread badge live).

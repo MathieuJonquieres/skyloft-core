@@ -208,3 +208,15 @@ Resolved by the shell's import map; mark it external in a module build.
 - **`useSettings`**: { values, error, loading, save }: this module's settings (secrets left out); save is operator-only.
 - **`toast`**: toast('Saved') · toast(error) shows the message and the request id to quote.
 - **`confirm`**: await confirm({ title: 'Delete?', message: 'This cannot be undone.' }) → true / false
+- **`subscribe`**: subscribe(topic, handler) → unsubscribe. handler gets {id, topic, source, data, created_at}; 'resync' tells a view it missed events and should reload its data.
+- **`useEvent`**: useEvent('hello.updated', (event) => ...) — the handler may change between renders.
+- **`useJob`**: { job, error } for a job id, kept current by core.job.* events (no polling).
+- **`pickFile`**: -- uploads ------------------------------------------------------------------------- Let the user pick files; on a phone `capture` opens the camera, `accept: 'image/*'` the camera roll. Resolves to an array of File (empty when cancelled).
+- **`upload`**: await upload(file, { module: 'photos', onProgress }) → the finished upload record. Resumable: chunks are retried from the server's offset after a network error.
+- **`Stack`**
+- **`Row`**
+- **`Card`**
+- **`Button`**: <Button kind="primary|danger|plain" busy={saving}>Save</Button>
+- **`Field`**: <Field label="Name" hint="Shown to others" error={msg}><input /></Field>: the label, hint and error are tied to the control for screen readers.
+- **`getTheme`**: -- theme --------------------------------------------------------------------------- 'system' (default), 'light' or 'dark'; remembered on this device.
+- **`setTheme`**

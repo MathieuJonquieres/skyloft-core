@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
@@ -23,6 +24,14 @@ class LoadedModule:
     state: ModuleState = ModuleState.FAILED
     error: str | None = None
     warnings: list[str] = field(default_factory=list)
+    last_error: dict[str, str] | None = None  # the latest route or job failure since boot
+
+    @property
+    def health(self) -> str:
+        """``ok``, ``degraded`` (serving, but a route or job failed) or the load state."""
+        if self.state is not ModuleState.OK:
+            return self.state.value
+        return "degraded" if self.last_error else "ok"
 
     @property
     def version(self) -> str | None:
@@ -64,6 +73,8 @@ class LoadedModule:
             "version": self.version,
             "state": self.state.value,
             "error": self.error,
+            "health": self.health,
+            "last_error": self.last_error,
             "warnings": self.warnings,
             "runtime": self.manifest.entry.runtime if self.manifest else None,
             "provides": self.provides,
@@ -85,6 +96,17 @@ class ModuleRegistry:
 
     def all(self) -> list[LoadedModule]:
         return sorted(self._modules.values(), key=lambda item: item.module_id)
+
+    def note_error(self, module_id: str, where: str, message: str) -> None:
+        """Remember the latest failure of a loaded module (``where``: route, job)."""
+        module = self._modules.get(module_id)
+        if module is None:
+            return
+        module.last_error = {
+            "where": where,
+            "message": message[:500],
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
 
     def ok(self) -> list[LoadedModule]:
         return [module for module in self.all() if module.state is ModuleState.OK]

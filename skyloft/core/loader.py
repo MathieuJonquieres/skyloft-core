@@ -19,11 +19,11 @@ from types import ModuleType
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import Response
 
-from skyloft.core.authz import Authorizer, PrincipalResolver
+from skyloft.core.authz import ROLE_RANK, Authorizer, PrincipalResolver, Role
 from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
-from skyloft.core.errors import ContractUnavailable, ManifestError, SkyloftError
+from skyloft.core.errors import ApiError, ContractUnavailable, ManifestError, SkyloftError
 from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard, make_public_guard
 from skyloft.core.jobs import JobQueue
@@ -359,8 +359,9 @@ class ModuleLoader:
     def _mount_ui(self, app: FastAPI, module_id: str, path: Path, manifest: ModuleManifest) -> None:
         """Serve the built bundle under the module namespace, hashed files cached forever.
 
-        Any resolved principal may fetch it: a bundle is code, not data, and which tabs a
-        principal sees is the shell's decision. Data stays behind the module's guard.
+        Only a principal who may open at least one of the module's tabs receives it: a
+        guest never downloads the code of a member tab. Anyone else gets the same 404 as
+        a missing file. Data stays behind the module's guard either way.
         """
         from skyloft.shell import serve_asset
 
@@ -370,8 +371,14 @@ class ModuleLoader:
             return
         resolver = self.resolver
 
+        audiences = [tab.audience for tab in manifest.ui.tabs] or ["member"]
+        floor = min(ROLE_RANK[Role(audience)] for audience in audiences)
+
         def principal(request: Request) -> None:
-            request.state.principal = resolver(request)
+            who = resolver(request)
+            request.state.principal = who
+            if ROLE_RANK[who.role] < floor:
+                raise ApiError(404, "not_found", "no such asset")
 
         ui = APIRouter()
 
