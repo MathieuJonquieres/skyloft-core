@@ -10,7 +10,7 @@ manifest field, [SDK reference](../reference/sdk.md) for every import.
 ## 1. Scaffold
 
 ```sh
-uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/Skyloft-Public"
+uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/skyloft-core"
 skyloft module new weather --template tab-job
 cd weather
 uv sync

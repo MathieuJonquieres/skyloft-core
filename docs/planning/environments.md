@@ -14,7 +14,7 @@ Docker). Windows can host the source and the tests, not the server.
 ```text
 laptop (Windows)                                  VM (Debian 13)
 ┌──────────────────────────────────┐              ┌──────────────────────────────┐
-│ C:\...\Skyloft-Public            │  git push    │ /srv/skyloft.git  (bare)     │
+│ C:\...\skyloft-core            │  git push    │ /srv/skyloft.git  (bare)     │
 │   source of truth, tests, git    │ ───────────► │ /srv/skyloft      (checkout) │
 │                                  │  ssh 22      │   .venv, state/, modules/    │
 │ browser ─────────────────────────┼──────────────┼─► core on :8000              │
