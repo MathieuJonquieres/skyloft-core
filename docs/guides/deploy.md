@@ -6,7 +6,7 @@ the core is healthy. Both are safe to run again.
 
 ```sh
 # the `skyloft` command (not on PyPI yet: from the repository)
-uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/Skyloft-Public"
+uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/skyloft-core"
 mkdir /srv/skyloft && cd /srv/skyloft
 skyloft init --hostname skyloft.example.org --backups /mnt/usb/skyloft
 skyloft make --dry-run          # the plan: files to write, commands to run
@@ -39,7 +39,7 @@ published, build it from the repository and use it as is (a pull that finds noth
 a registry is skipped):
 
 ```sh
-docker build -t skyloft:local /path/to/Skyloft-Public
+docker build -t skyloft:local /path/to/skyloft-core
 # skyloft.toml → [server] image = "skyloft:local"
 ```
 
