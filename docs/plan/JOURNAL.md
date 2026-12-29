@@ -895,3 +895,17 @@ Long details live here, never in the step headings. One section per step, same i
 - Controls are 36 px high with a mouse, 44 px with a finger (`pointer: coarse`).
 - Icons: 107 Lucide shapes in one 23 KB module, shared by the menu and the SDK.
 - `main` is the first group of the menu; it used to follow `dev` or `apps`.
+
+## P10-05
+
+- The authoring guide was followed again on the VM with a new module (a shopping list: table,
+  setting, tab, badge, job), starting from the public repository: install on 0.1.0, core
+  upgraded to 1.0.0 with the data kept, module updated, rolled back and uninstalled, `doctor`
+  clean, no core patch needed. Done by the maintainer, not by an outside author: the first
+  outside feedback goes into 1.0.x.
+- What it found, now fixed and tested: the guide's `ctx.publish` example was refused by the
+  core, it never showed a table; the documented manifest excluded core 1.0; `[requires]
+  skyloft` was accepted but never checked; `uninstall --purge` left `trust.toml`; a plain form
+  glued its button to the field.
+- The release workflow now stops before anything is public when the tag, the version, the
+  changelog or the official key is wrong.

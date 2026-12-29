@@ -769,7 +769,7 @@ class UninstallReport:
 
 GENERATED = (COMPOSE, CADDYFILE)
 # What `init`, `start` and the module commands write: nothing else is ever deleted.
-OWNED = ("state", "modules", "skyloft.lock", "machines.toml", CONFIG)
+OWNED = ("state", "modules", "skyloft.lock", "machines.toml", "trust.toml", CONFIG)
 
 
 def _remove(path: Path, report: UninstallReport) -> None:
