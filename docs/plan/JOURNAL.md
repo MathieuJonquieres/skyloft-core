@@ -872,7 +872,7 @@ Long details live here, never in the step headings. One section per step, same i
 
 ## Release decisions (2026-12-29)
 
-- Owner decisions: the code is published as a new repository with a cleaned
+- Owner decisions: the code is published as a new repository, `skyloft-core`, with a cleaned
   history, since pull request refs would keep the old commits; the official key exists (its
   public half is shipped, the private one is with the owner); the VM on the owner's server is
   the reference one.
