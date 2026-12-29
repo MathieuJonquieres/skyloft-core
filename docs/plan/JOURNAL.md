@@ -760,3 +760,24 @@ Long details live here, never in the step headings. One section per step, same i
   'unsafe-inline'; img-src data:`. PDF is exempt: browsers refuse their viewer in a sandbox.
 - Not covered on purpose: what a module returns by itself (`HTMLResponse`, a container
   behind the proxy) is module code, trusted at installation (threat U8).
+
+## P05-08
+
+- `@ctx.background("name")`: async only, name unique per module. Delay 1 s doubling to 60 s;
+  60 s of running forgives earlier crashes and clears the module's `degraded` mark, unless
+  another of its tasks still fails. `return` ends the task for good.
+- Started by the lifespan, so `doctor` and `gc` load modules without running them. Stopped
+  first on shutdown, 10 s of grace in total.
+
+## P04-07
+
+- `ctx.cache_dir` → `<cache>/modules/<id>`; default `state/cache`, or `[server] cache`
+  (mounted at `/cache`, `SKYLOFT_CACHE_DIR`). Snapshots skip `state/cache` only at the top:
+  a module's own folder called `cache` inside its state is still saved.
+- Found on the way, fixed with a test each:
+  - on the host, `backup now` and `doctor` ignored `[backup] local` and used `backups/`;
+  - a fragment could mount the host with the long volume syntax or a variable, and run as
+    root; named volumes were accepted but never declared, which broke `compose up`;
+  - containers ran as 10001 while their state belonged to the operator: unwritable, and
+    private files would have made snapshots fail. They now share the core's identity, and
+    `make` creates the mounted directories (Docker would, as root).

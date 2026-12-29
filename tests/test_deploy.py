@@ -112,9 +112,15 @@ def test_compose_publishes_on_loopback_and_hardens_container_modules(root: Path)
     assert doc["services"]["caddy"]["ports"][:2] == ["80:80", "443:443"]
     module = doc["services"]["mod-container-fake-app"]
     assert module["image"] == "busybox:1.36" and "ports" not in module
-    assert module["read_only"] is True and module["user"] == "10001:10001"
+    # The core's identity: it must be able to back up what the module writes.
+    assert module["read_only"] is True and module["user"] == "1000:1000"
     assert module["security_opt"] == ["no-new-privileges:true"]
-    assert "./state/modules/container-fake:/state" in module["volumes"]
+    assert module["volumes"] == [
+        "./state/modules/container-fake:/state",
+        "./state/cache/modules/container-fake:/cache",
+    ]
+    as_root = yaml.safe_load(render_compose(root, load_config(root), 0, 0))
+    assert as_root["services"]["mod-container-fake-app"]["user"] == "10001:10001"
 
 
 @pytest.mark.parametrize(
@@ -124,6 +130,11 @@ def test_compose_publishes_on_loopback_and_hardens_container_modules(root: Path)
         ("    network_mode: host\n", "network_mode"),
         ('    ports: ["8080:8080"]\n', "ports"),
         ('    volumes: ["/etc:/host-etc"]\n', "volumes"),
+        ("    volumes: [{type: bind, source: /, target: /host}]\n", "volumes"),
+        ('    volumes: ["${HOME}:/home-of-the-operator"]\n', "volumes"),
+        ("    env_file: /etc/environment\n", "env_file"),
+        ("    user: root\n", "user"),
+        ('    user: "0:0"\n', "user"),
     ],
 )
 def test_unsafe_fragments_are_refused(root: Path, extra: str, field: str) -> None:

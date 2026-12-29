@@ -43,7 +43,9 @@ hourly schedule. The tests pass before you change anything. What you get:
 4. **Do not bundle React.** `react`, `react-dom` and `@skyloft/sdk` come from the shell's
    import map; mark them external in your bundler. Everything else, bundle.
 5. **Your state lives in `ctx.state_dir` and `ctx.db()`.** You never see the core database
-   or another module's files. Uninstall keeps your state; `--purge` removes it.
+   or another module's files. Uninstall keeps your state; `--purge` removes it. What you can
+   rebuild (thumbnails, builds, downloads) goes to `ctx.cache_dir`: never in a backup, and
+   the operator may empty it at any time.
 6. **A failure stays yours.** An exception in `register` or `health` marks the module
    `failed` with your message; it never takes the core down.
 
@@ -138,6 +140,18 @@ ctx.publish("refreshed", {"at": now}, permission="weather:read")  # SSE to the t
 
 One-shot and dynamic schedules come from code: `ctx.schedule_once`, `ctx.schedule_every`,
 `ctx.schedule_cron`.
+
+A job ends; a sampler or a watcher does not. Declare that as a background task instead of a
+thread: the core starts it once it serves, restarts it with a growing delay when it raises
+(the module shows as `degraded` meanwhile) and cancels it on shutdown.
+
+```python
+@ctx.background("sampler")
+async def sampler():
+    while True:
+        await asyncio.to_thread(measure)  # never block the core's event loop
+        await asyncio.sleep(10)
+```
 
 Notify a person through the core: require `notifications.transport`, send a
 `Notification` with a shell link and optional actions, and take the answers. The core

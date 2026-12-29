@@ -48,8 +48,9 @@ building its own queue, websocket or scheduler.
 - **Notes**: Done: `core/notifications.py`, `/api/notifications`, `ctx.on_notification_action`.
   External channels (ntfy, web push) come as modules later.
 
-### P05-08 ⬜ Supervised background tasks (deps: P05-04, P06-04)
+### P05-08 ✅ Supervised background tasks (deps: P05-04, P06-04)
 - **Do**: `@ctx.background("name")` on an async function; started with the core, restarted
   with backoff, cancelled on shutdown, state in `/api/system/modules`.
 - **Verify**: a crashing task restarts and shows `degraded`; it never stops the core.
 - **Notes**: From the v1 delta: 10 s sampling and watchers do not fit the job queue.
+  `core/background.py`; only `serve` starts them, never `doctor` or `gc`.

@@ -44,7 +44,8 @@ the author of an untrusted module, a compromised registry, and a stolen link or 
 | A8 | `trusted` mode reached from an untrusted network | — | Accepted: `trusted` has no login by design (ADR-012). It needs a trusted network or an authenticating proxy, and `doctor` warns on plain HTTP. Real accounts arrive with the `accounts` module. |
 | A9 | Cross-site requests | CORS off, CSP `frame-ancestors 'self'` and `form-action 'self'`; session cookies come with `accounts` | `tests/test_edge.py::test_cors_is_off`, `tests/test_edge.py::test_every_response_carries_the_security_headers` |
 | A10 | A browser session runs commands on the host through the instance update | the API only writes a request file; the host's updater runs the fixed transaction; admin-only; versions validated, downgrades refused | `tests/test_instance_update.py::test_an_admin_requests_an_update_and_nothing_runs_in_the_core`, `tests/test_instance_update.py::test_bad_or_older_versions_are_refused` |
-| A11 | Spoofed identity sent to a container module | the core drops client `X-Skyloft-*` headers and sets the principal after its guard; container services have no host port | `tests/test_container_runtime.py::test_requests_reach_the_container_with_the_principal`, `tests/test_deploy.py::test_unsafe_fragments_are_refused` |
+| A11 | Spoofed identity sent to a container module | the core drops client `X-Skyloft-*` headers and sets the principal after its guard; container services have no host port | `tests/test_container_runtime.py::test_requests_reach_the_container_with_the_principal` |
+| A12 | A container module reaches the host (bind mount in any syntax, host namespace, root) | the fragment is refused: no `volumes`, no root, a list of refused keys; two directories are mounted by the core itself | `tests/test_deploy.py::test_unsafe_fragments_are_refused` |
 
 ## Malicious upload and traversal
 

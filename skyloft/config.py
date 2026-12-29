@@ -9,6 +9,7 @@ current directory. So ``skyloft <command>`` works anywhere inside the root, whic
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 from pydantic import Field
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
     state_dir: Path | None = None
     web_dir: Path | None = None
     backup_dir: Path | None = None  # snapshots; never inside state/
+    cache_dir: Path | None = None  # what can be rebuilt; default state/cache
     registry_url: str = (
         "https://raw.githubusercontent.com/skyloft-modules/registry/main/registry.json"
     )
@@ -60,6 +62,19 @@ class Settings(BaseSettings):
     # development and tests (JSON in SKYLOFT_CONTAINER_UPSTREAMS).
     container_upstreams: dict[str, str] = Field(default_factory=dict)
 
+    def _deployed_path(self, section: str, key: str) -> Path | None:
+        """A path chosen in ``skyloft.toml``, relative to the home.
+
+        ``make`` hands the container its own mount points through the environment, which
+        wins; a command typed on the host reads the same choice here.
+        """
+        try:
+            data = tomllib.loads((self.home / ROOT_MARKER).read_text(encoding="utf-8"))
+            value = data.get(section, {}).get(key)
+        except (OSError, ValueError, AttributeError):
+            return None  # not deployed, or broken: `make` and `doctor` report the file
+        return self.home / value if isinstance(value, str) and value else None
+
     @property
     def modules_root(self) -> Path:
         return self.modules_dir or self.home / "modules"
@@ -74,7 +89,7 @@ class Settings(BaseSettings):
 
     @property
     def cache_root(self) -> Path:
-        return self.state_root / "cache"
+        return self.cache_dir or self._deployed_path("server", "cache") or self.state_root / "cache"
 
     @property
     def lock_path(self) -> Path:
@@ -86,7 +101,7 @@ class Settings(BaseSettings):
 
     @property
     def backup_root(self) -> Path:
-        return self.backup_dir or self.home / "backups"
+        return self.backup_dir or self._deployed_path("backup", "local") or self.home / "backups"
 
     @property
     def web_root(self) -> Path:

@@ -89,8 +89,8 @@ pagination where relevant).
 - [x] The last successful restore test is recorded; a reminder fires when it is too old. (test_backup)
 - [x] Quota accounting hooks (bytes per space, per module) available to modules. (test_storage, test_uploads)
 - [x] Garbage collection for orphan blobs and expired jobs, runnable from the CLI. (test_storage)
-- [ ] A module has a directory for data it can rebuild: never in a backup, emptied from the
-      CLI, movable to another disk. → P04-07
+- [x] A module has a directory for data it can rebuild: never in a backup, emptied from the
+      CLI, movable to another disk. (test_cache)
 
 ## E. Events, jobs, scheduling
 
@@ -105,8 +105,8 @@ pagination where relevant).
       (test_notifications)
 - [x] Job events reach the UI (queued, running, failed, done) without polling. (test_system_page)
 - [x] A job survives a core restart and resumes or fails with a reason, never disappears. (test_jobs)
-- [ ] Supervised background tasks: started with the core, restarted with backoff after a
-      crash, stopped cleanly, visible on the system page. → P05-08
+- [x] Supervised background tasks: started with the core, restarted with backoff after a
+      crash, stopped cleanly, visible on the system page. (test_background)
 
 ## F. HTTP surface
 

@@ -132,6 +132,7 @@ def init_command(
     proxy: str = typer.Option("caddy", "--proxy", help="caddy (HTTPS) or none"),
     backups: str = typer.Option("backups", "--backups", help="Local backup target"),
     remote: str | None = typer.Option(None, "--remote", help="Offsite backup target"),
+    cache: str | None = typer.Option(None, "--cache", help="Disk for what can be rebuilt"),
     change_hostname: bool = typer.Option(
         False, "--change-hostname", help="Accept a new hostname (signs passkeys out)"
     ),
@@ -143,7 +144,7 @@ def init_command(
     try:
         report = init_instance(
             directory, name=name, hostname=hostname, port=port, proxy=proxy,
-            backups=backups, remote=remote, change_hostname=change_hostname,
+            backups=backups, remote=remote, cache=cache, change_hostname=change_hostname,
         )  # fmt: skip
     except SkyloftError as exc:
         raise _fail(exc, ExitCode.USAGE) from None
@@ -355,6 +356,7 @@ def gc(
     dry_run: bool = typer.Option(False, "--dry-run", help="Report without deleting"),
     jobs_days: int = typer.Option(30, help="Delete finished jobs older than this many days"),
     grace_hours: float = typer.Option(1.0, help="Keep orphaned blobs at least this long"),
+    cache: bool = typer.Option(False, "--cache", help="Also empty what modules can rebuild"),
 ) -> None:
     """Collect orphaned blobs (through their module) and expired jobs."""
     from datetime import timedelta
@@ -373,6 +375,11 @@ def gc(
     typer.echo(f"{verb} {report.jobs_deleted} finished job(s) older than {jobs_days} days")
     for kept in report.blobs_kept:
         typer.echo(f"kept {kept}")
+    if cache:
+        from skyloft.core.cache import clear
+
+        for module_id, size in clear(settings.cache_root, dry_run=dry_run).items():
+            typer.echo(f"{verb} the cache of {module_id}: {size} bytes")
 
 
 @app.command("lock")
@@ -795,6 +802,7 @@ def module_uninstall(
             modules_root=settings.modules_root,
             state_root=settings.state_root,
             lock_path=settings.lock_path,
+            cache_root=settings.cache_root,
             purge=purge,
         )
     except SkyloftError as exc:

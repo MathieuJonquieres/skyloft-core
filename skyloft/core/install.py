@@ -539,9 +539,12 @@ def uninstall(
     modules_root: Path,
     state_root: Path,
     lock_path: Path,
+    cache_root: Path | None = None,
     purge: bool = False,
 ) -> UninstallReport:
-    """Remove the code; keep state and scoped secrets unless ``purge`` (ADR-011 §7)."""
+    """Remove the code and its cache; keep state and scoped secrets unless ``purge``
+    (ADR-011 §7)."""
+    from skyloft.core.cache import module_cache_dir
     from skyloft.core.db import connect, core_db_path
     from skyloft.core.secrets import module_scope as secret_scope
     from skyloft.core.settings import module_scope as settings_scope
@@ -576,6 +579,8 @@ def uninstall(
         raise
     shutil.rmtree(aside, ignore_errors=True)
 
+    cache = module_cache_dir(cache_root or state_root / "cache", module_id)
+    shutil.rmtree(cache, ignore_errors=True)
     state = module_state_dir(state_root, module_id)
     if not purge:
         return UninstallReport(module_id, False, _size(state), state if state.exists() else None)

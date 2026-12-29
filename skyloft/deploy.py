@@ -44,7 +44,14 @@ HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-
 # Containers reach the core from Docker's private range; the port is only published on
 # loopback, so nothing outside the host can claim to be a proxy.
 TRUSTED_PROXIES = "127.0.0.1,::1,172.16.0.0/12"
-FORBIDDEN_KEYS = ("privileged", "network_mode", "pid", "ipc", "cap_add", "devices")
+# What would take a container module out of its box: host namespaces, more rights, or a file
+# of the host read through another door than `volumes`.
+FORBIDDEN_KEYS = (
+    "privileged", "network_mode", "pid", "ipc", "uts", "cgroup", "cgroup_parent", "userns_mode",
+    "cap_add", "devices", "device_cgroup_rules", "sysctls", "group_add", "volumes_from",
+    "extends", "env_file", "secrets", "configs", "build",
+)  # fmt: skip
+ROOT_USER = re.compile(r"^(root|0+)(:.*)?$")
 DOCKER_PLAN = [
     "sudo apt-get update",
     "sudo apt-get install -y docker.io docker-compose-v2",
@@ -72,6 +79,7 @@ class InstanceConfig:
     image: str = IMAGE
     backups: str = "backups"  # relative to the root, or absolute (another disk)
     remote: str | None = None  # an offsite target the operator configures (3-2-1)
+    cache: str | None = None  # another disk for what can be rebuilt; default state/cache
 
     @property
     def url(self) -> str:
@@ -81,6 +89,11 @@ class InstanceConfig:
 
     def backup_path(self, root: Path) -> Path:
         path = Path(self.backups)
+        return path if path.is_absolute() else root / path
+
+    def cache_path(self, root: Path) -> Path:
+        """Same shape as ``backup_path``; the default lives inside the state."""
+        path = Path(self.cache or "state/cache")
         return path if path.is_absolute() else root / path
 
     def render(self) -> str:
@@ -98,6 +111,7 @@ class InstanceConfig:
             f"port = {self.port}          # published on 127.0.0.1 only",
             f"proxy = {json.dumps(self.proxy)}    # caddy (HTTPS for hostname) or none",
             f"image = {json.dumps(self.image)}",
+            *([f"cache = {json.dumps(self.cache)}"] if self.cache else []),
             "",
             "[backup]",
             f"local = {json.dumps(self.backups)}   # another disk is better: 3-2-1",
@@ -142,6 +156,7 @@ def load_config(root: Path) -> InstanceConfig:
             image=server.get("image", IMAGE),
             backups=backup.get("local", "backups"),
             remote=backup.get("remote") or None,
+            cache=server.get("cache") or None,
         )
     except KeyError as exc:
         raise DeployError(path, f"instance.{exc.args[0]}: required",
@@ -166,11 +181,12 @@ def init_instance(
     proxy: str = "caddy",
     backups: str = "backups",
     remote: str | None = None,
+    cache: str | None = None,
     change_hostname: bool = False,
 ) -> InitReport:
     """Write ``skyloft.toml`` and the empty layout. Safe to run again."""
     config = _validate(
-        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote), root / CONFIG
+        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote, cache), root / CONFIG
     )
     report = InitReport(root)
     path = root / CONFIG
@@ -220,7 +236,7 @@ def init_instance(
 # -- Compose ------------------------------------------------------------------------------
 
 
-def _fragment(module_id: str, path: Path) -> dict[str, Any]:
+def _fragment(module_id: str, path: Path, user: str, cache: str) -> dict[str, Any]:
     """A container module's compose fragment, checked: nothing that escapes the sandbox."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -243,23 +259,24 @@ def _fragment(module_id: str, path: Path) -> dict[str, Any]:
             raise DeployError(path, f"services.{name}.ports: host ports are not allowed",
                               "the core reaches the service on the internal network; "
                               "drop `ports`")  # fmt: skip
-        volumes = []
-        for volume in service.get("volumes", []):
-            source = str(volume).split(":", 1)[0]
-            if source.startswith(("/", ".", "~")):
-                raise DeployError(path, f"services.{name}.volumes: '{volume}' mounts the host",
-                                  "use the module state: ./state/modules/<id>")  # fmt: skip
-            volumes.append(volume)
+        # No exception by syntax: a path can hide in the long form or in a variable.
+        if service.get("volumes"):
+            raise DeployError(path, f"services.{name}.volumes: not allowed",
+                              "write to /state (kept, in backups) or /cache (can be rebuilt); "
+                              "drop `volumes`")  # fmt: skip
+        if ROOT_USER.match(str(service.get("user", user)).strip()):
+            raise DeployError(path, f"services.{name}.user: root is not allowed",
+                              "drop `user`: the container runs as the instance user")  # fmt: skip
         hardened = {
             **service,
-            "user": service.get("user", "10001:10001"),
+            "user": str(service.get("user", user)),
             "read_only": service.get("read_only", True),
             "security_opt": ["no-new-privileges:true"],
             "restart": "unless-stopped",
             "networks": ["skyloft"],
             "volumes": [
-                *volumes,
                 f"./state/modules/{module_id}:/state",
+                f"{cache}/modules/{module_id}:/cache",
             ],
             "labels": {"org.skyloft.module": module_id},
         }
@@ -267,12 +284,45 @@ def _fragment(module_id: str, path: Path) -> dict[str, Any]:
     return merged
 
 
-def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> str:
-    """The whole deployment: core, optional Caddy, container modules from the lock."""
+def _module_user(uid: int, gid: int) -> str:
+    """Container modules share the core's identity, so that it can back their state up.
+    Never root: a deployment run by root gives them the image's unprivileged user."""
+    return f"{uid}:{gid}" if uid else "10001:10001"
+
+
+def container_modules(root: Path) -> list[tuple[str, Path]]:
+    """Installed container modules from the lock, with their compose fragment."""
     from skyloft.core.lockfile import Lockfile
     from skyloft.core.manifest import load_manifest
 
+    found = []
+    for module_id in sorted(Lockfile.load(root / "skyloft.lock").modules):
+        manifest_path = root / "modules" / module_id / "module.toml"
+        if not manifest_path.is_file():
+            continue  # drift is reported by the preflight
+        manifest, _warnings = load_manifest(manifest_path)
+        if manifest.entry.runtime == "container" and manifest.entry.compose:
+            found.append((module_id, manifest_path.parent / manifest.entry.compose))
+    return found
+
+
+def _module_directories(root: Path, config: InstanceConfig, uid: int, gid: int) -> None:
+    """Create what containers mount. Docker would create it as root, and nobody could write."""
+    owner = _module_user(uid, gid).split(":")
+    for module_id, _fragment_path in container_modules(root):
+        for base in (root / "state", config.cache_path(root)):
+            target = base / "modules" / module_id
+            if target.is_dir():
+                continue
+            target.mkdir(parents=True)
+            if uid == 0 and os.geteuid() == 0:
+                os.chown(target, int(owner[0]), int(owner[1]))
+
+
+def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> str:
+    """The whole deployment: core, optional Caddy, container modules from the lock."""
     backups = config.backup_path(root)
+    cache = config.cache_path(root)
     core: dict[str, Any] = {
         "image": config.image,
         "restart": "unless-stopped",
@@ -289,6 +339,10 @@ def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> st
     if backups.is_absolute() and root not in backups.parents and backups != root:
         core["volumes"].append(f"{backups}:/backups")
         core["environment"]["SKYLOFT_BACKUP_DIR"] = "/backups"
+    cache_source = f"./{cache.relative_to(root)}" if cache.is_relative_to(root) else str(cache)
+    if not cache.is_relative_to(root):
+        core["volumes"].append(f"{cache}:/cache")
+        core["environment"]["SKYLOFT_CACHE_DIR"] = "/cache"
     services: dict[str, Any] = {"skyloft": core}
     if config.proxy == "caddy":
         services["caddy"] = {
@@ -299,18 +353,11 @@ def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> st
             "networks": ["skyloft"],
             "depends_on": ["skyloft"],
         }
-    lock = Lockfile.load(root / "skyloft.lock")
-    for module_id in sorted(lock.modules):
-        manifest_path = root / "modules" / module_id / "module.toml"
-        if not manifest_path.is_file():
-            continue  # drift is reported by the preflight
-        manifest, _warnings = load_manifest(manifest_path)
-        if manifest.entry.runtime != "container" or not manifest.entry.compose:
-            continue
-        fragment = _fragment(module_id, manifest_path.parent / manifest.entry.compose)
+    for module_id, path in container_modules(root):
+        fragment = _fragment(module_id, path, _module_user(uid, gid), cache_source)
         clash = set(fragment) & set(services)
         if clash:
-            raise DeployError(manifest_path, f"service name {sorted(clash)} already used",
+            raise DeployError(path, f"service name {sorted(clash)} already used",
                               "rename the service in the fragment")  # fmt: skip
         services.update(fragment)
     document: dict[str, Any] = {
@@ -430,6 +477,8 @@ def make(
         _write(root / CADDYFILE, render_caddyfile(config), report, dry_run)
     units = root / "systemd"
     if not dry_run:
+        config.cache_path(root).mkdir(parents=True, exist_ok=True)
+        _module_directories(root, config, uid, gid)
         units.mkdir(exist_ok=True)
     skyloft_bin = shutil.which("skyloft") or "skyloft"
     for name, text in render_updater_units(root, skyloft_bin).items():

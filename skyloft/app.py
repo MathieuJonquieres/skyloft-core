@@ -32,6 +32,7 @@ from skyloft.core.authz import (
     Role,
     trusted_resolver,
 )
+from skyloft.core.background import BackgroundTasks
 from skyloft.core.backup import last_snapshot, restore_test_due
 from skyloft.core.badges import AUDIENCE_PERMISSIONS, Badges
 from skyloft.core.contracts import ContractRegistry
@@ -81,6 +82,7 @@ class Runtime:
     registry: ModuleRegistry
     loader: ModuleLoader
     badges: Badges
+    background: BackgroundTasks
     heartbeat_s: float = 15.0
     restart_required: str | None = None  # why the core must restart (module lifecycle)
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
@@ -153,6 +155,9 @@ def create_app(
     jobs = JobQueue(core_db_path(settings.state_root), events=events)
     jobs.on_failure = lambda module, message: registry.note_error(module, "job", message)
     scheduler = Scheduler(core_db_path(settings.state_root), jobs)
+    background = BackgroundTasks()
+    background.on_failure = lambda module, text: registry.note_error(module, "background", text)
+    background.on_recovery = lambda module: registry.clear_error(module, "background")
     loader = ModuleLoader(
         modules_root=settings.modules_root,
         state_root=settings.state_root,
@@ -175,17 +180,21 @@ def create_app(
         notifications=notifications,
         container_upstreams=settings.container_upstreams,
         badges=badges,
+        background=background,
+        cache_root=settings.cache_root,
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         jobs.start()
         scheduler.start()
+        background.start()
         release = asyncio.create_task(_release_loop(notifications), name="skyloft-quiet-hours")
         watch = asyncio.create_task(_watch_containers(loader, registry), name="skyloft-health")
         try:
             yield
         finally:
+            await background.stop()  # first: it may still queue jobs or publish
             for task in (release, watch):
                 task.cancel()
                 with suppress(asyncio.CancelledError):
@@ -220,6 +229,7 @@ def create_app(
         registry=registry,
         loader=loader,
         badges=badges,
+        background=background,
     )
 
     if settings.metrics:
