@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -52,11 +53,32 @@ FORBIDDEN_KEYS = (
     "extends", "env_file", "secrets", "configs", "build",
 )  # fmt: skip
 ROOT_USER = re.compile(r"^(root|0+)(:.*)?$")
-DOCKER_PLAN = [
-    "sudo apt-get update",
-    "sudo apt-get install -y docker.io docker-compose-v2",
-    'sudo usermod -aG docker "$USER"   # then log out and back in',
-]
+HOST_ROOT = "SKYLOFT_HOST_ROOT"  # in the core's environment: where the root is on the host
+MODULES_LABEL = "org.skyloft.modules"
+# A restore swaps the state directory. A running container would keep the old one mounted
+# and write to it: this label changes with the directory, so Compose recreates it.
+STATE_LABEL = "org.skyloft.state"
+
+
+def compose_package(os_release: Path = Path("/etc/os-release")) -> str:
+    """Debian and Ubuntu ship the Compose plugin under different names."""
+    try:
+        text = os_release.read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    found = re.search(r"^ID=\"?([a-z]+)", text, re.M)
+    return "docker-compose-v2" if found and found[1] == "ubuntu" else "docker-compose"
+
+
+def docker_plan() -> list[str]:
+    plugin = compose_package()
+    # Debian splits the client from the engine; Ubuntu does not.
+    client = "docker-cli " if plugin == "docker-compose" else ""
+    return [
+        "sudo apt-get update",
+        f"sudo apt-get install -y docker.io {client}{plugin}",
+        'sudo usermod -aG docker "$USER"   # then log out and back in',
+    ]
 
 
 class DeployError(SkyloftError):
@@ -236,7 +258,7 @@ def init_instance(
 # -- Compose ------------------------------------------------------------------------------
 
 
-def _fragment(module_id: str, path: Path, user: str, cache: str) -> dict[str, Any]:
+def _fragment(module_id: str, path: Path, user: str, cache: str, state_id: str) -> dict[str, Any]:
     """A container module's compose fragment, checked: nothing that escapes the sandbox."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -278,10 +300,15 @@ def _fragment(module_id: str, path: Path, user: str, cache: str) -> dict[str, An
                 f"./state/modules/{module_id}:/state",
                 f"{cache}/modules/{module_id}:/cache",
             ],
-            "labels": {"org.skyloft.module": module_id},
+            "labels": {"org.skyloft.module": module_id, STATE_LABEL: state_id},
         }
         merged[f"mod-{module_id}-{name}"] = hardened
     return merged
+
+
+def check_fragment(module_id: str, path: Path) -> None:
+    """Refuse at install what ``make`` would refuse: one bad fragment blocks the instance."""
+    _fragment(module_id, path, user="1:1", cache="./state/cache", state_id="0")
 
 
 def _module_user(uid: int, gid: int) -> str:
@@ -319,10 +346,19 @@ def _module_directories(root: Path, config: InstanceConfig, uid: int, gid: int) 
                 os.chown(target, int(owner[0]), int(owner[1]))
 
 
-def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> str:
-    """The whole deployment: core, optional Caddy, container modules from the lock."""
-    backups = config.backup_path(root)
-    cache = config.cache_path(root)
+def render_compose(
+    root: Path, config: InstanceConfig, uid: int, gid: int, host_root: Path | None = None
+) -> str:
+    """The whole deployment: core, optional Caddy, container modules from the lock.
+
+    ``host_root`` is where the root lives on the host, when ``root`` is its mount point in
+    the core's container.
+    """
+    from skyloft.core.lockfile import Lockfile
+
+    host_root = host_root or root
+    backups = config.backup_path(host_root)
+    cache = config.cache_path(host_root)
     core: dict[str, Any] = {
         "image": config.image,
         "restart": "unless-stopped",
@@ -330,17 +366,21 @@ def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> st
         "environment": {
             "SKYLOFT_HOME": "/data",
             "SKYLOFT_TRUSTED_PROXIES": TRUSTED_PROXIES,
+            HOST_ROOT: str(host_root),
         },
         "volumes": ["./:/data"],
         "ports": [f"127.0.0.1:{config.port}:8000"],
         "networks": ["skyloft"],
         "security_opt": ["no-new-privileges:true"],
+        # Modules load at boot: another lock makes Compose recreate the core.
+        "labels": {MODULES_LABEL: Lockfile.load(root / "skyloft.lock").digest},
     }
-    if backups.is_absolute() and root not in backups.parents and backups != root:
+    if not backups.is_relative_to(host_root):
         core["volumes"].append(f"{backups}:/backups")
         core["environment"]["SKYLOFT_BACKUP_DIR"] = "/backups"
-    cache_source = f"./{cache.relative_to(root)}" if cache.is_relative_to(root) else str(cache)
-    if not cache.is_relative_to(root):
+    inside = cache.is_relative_to(host_root)
+    cache_source = f"./{cache.relative_to(host_root)}" if inside else str(cache)
+    if not inside:
         core["volumes"].append(f"{cache}:/cache")
         core["environment"]["SKYLOFT_CACHE_DIR"] = "/cache"
     services: dict[str, Any] = {"skyloft": core}
@@ -353,8 +393,10 @@ def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> st
             "networks": ["skyloft"],
             "depends_on": ["skyloft"],
         }
+    state = root / "state"
+    state_id = str(state.stat().st_ino) if state.is_dir() else "0"
     for module_id, path in container_modules(root):
-        fragment = _fragment(module_id, path, _module_user(uid, gid), cache_source)
+        fragment = _fragment(module_id, path, _module_user(uid, gid), cache_source, state_id)
         clash = set(fragment) & set(services)
         if clash:
             raise DeployError(path, f"service name {sorted(clash)} already used",
@@ -367,8 +409,78 @@ def render_compose(root: Path, config: InstanceConfig, uid: int, gid: int) -> st
     }
     if config.proxy == "caddy":
         document["volumes"] = {"caddy-data": {}}
-    header = "# Generated by `skyloft make` from skyloft.toml and skyloft.lock. Do not edit.\n"
+    header = (
+        f"# Generated by `skyloft make` {__version__} from skyloft.toml and skyloft.lock.\n"
+        "# Do not edit: change those, then run it again.\n"
+    )
     return header + yaml.safe_dump(document, sort_keys=False, default_flow_style=False)
+
+
+@dataclass
+class DeploymentState:
+    """What ``make`` generated, compared with what this core would generate now."""
+
+    changes: list[str] = field(default_factory=list)
+    root: str = ""  # on the host
+    generated_by: str | None = None
+
+    @property
+    def command(self) -> str:
+        outdated = self.generated_by is not None and self.generated_by != __version__
+        steps = [f"cd {shlex.quote(self.root)}", *(["uv tool upgrade skyloft"] if outdated else [])]
+        return " && ".join([*steps, "skyloft make"])
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"changes": self.changes, "command": self.command if self.changes else None}
+
+
+def deployment_state(root: Path) -> DeploymentState | None:
+    """``None`` when the instance was not deployed by ``make``. Reads files, runs nothing.
+
+    Works on the host and in the core's container. The modules label is left out: it says
+    when to recreate the core, not that a file is missing something.
+    """
+    path = root / COMPOSE
+    if not path.is_file():
+        return None
+    state = DeploymentState(root=str(root))
+    try:
+        text = path.read_text(encoding="utf-8")
+        found = yaml.safe_load(text)
+        services = dict(found["services"])
+        core = services["skyloft"]
+        uid, gid = (int(part) for part in str(core["user"]).split(":"))
+        host_root = Path(core["environment"].get(HOST_ROOT, root))
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError, AttributeError):
+        state.changes.append(f"{COMPOSE}: not a file `skyloft make` wrote")
+        return state
+    state.root = str(host_root)
+    version = re.match(r"# Generated by `skyloft make` (\S+)", text)
+    state.generated_by = version[1] if version else "unknown"
+    try:
+        config = load_config(root)
+        wanted = yaml.safe_load(render_compose(root, config, uid, gid, host_root))
+    except SkyloftError as exc:
+        state.changes.append(str(exc).splitlines()[0])
+        return state
+
+    for name in sorted({*services, *wanted["services"]}):
+        old, new = services.get(name), wanted["services"].get(name)
+        if old is None:
+            state.changes.append(f"service {name}: not created yet")
+        elif new is None:
+            state.changes.append(f"service {name}: no longer needed")
+        else:
+            keys = [k for k in sorted({*old, *new}) if old.get(k) != new.get(k)]
+            if name == "skyloft" and "labels" in keys:
+                keys.remove("labels")
+            if keys:
+                state.changes.append(f"service {name}: {', '.join(keys)} changed")
+    if config.proxy == "caddy":
+        caddyfile = root / CADDYFILE
+        if not caddyfile.is_file() or caddyfile.read_text("utf-8") != render_caddyfile(config):
+            state.changes.append(f"{CADDYFILE}: changed")
+    return state
 
 
 def render_caddyfile(config: InstanceConfig) -> str:
@@ -422,7 +534,7 @@ def preflight(root: Path, runner: Runner) -> list[str]:
     docker = runner(["docker", "version", "--format", "{{.Server.Version}}"])
     if docker.returncode == 127:
         problems.append("docker: not installed\n  plan (needs sudo):\n    " +
-                        "\n    ".join(DOCKER_PLAN))  # fmt: skip
+                        "\n    ".join(docker_plan()))  # fmt: skip
     elif docker.returncode != 0:
         problems.append(
             f"docker: the daemon does not answer ({docker.stderr.strip() or 'no output'})\n"
@@ -430,7 +542,7 @@ def preflight(root: Path, runner: Runner) -> list[str]:
         )
     elif runner(["docker", "compose", "version"]).returncode != 0:
         problems.append("docker compose: plugin missing\n  hint: sudo apt-get install -y "
-                        "docker-compose-v2")  # fmt: skip
+                        f"{compose_package()}")  # fmt: skip
     try:
         found = drift(Lockfile.load(root / "skyloft.lock"), root / "modules")
     except LockError as exc:
@@ -642,7 +754,8 @@ def run_update(
         status["error"] = str(exc).splitlines()[0]
         step(f"failed: {status['error']}; rolling back")
         with_image(old_image)
-        runner(["docker", "compose", "-f", COMPOSE, "stop", "skyloft"], cwd=root)
+        # Every container: a module still writing would keep the state being replaced.
+        runner(["docker", "compose", "-f", COMPOSE, "stop"], cwd=root)
         restore(snap.path, root / "state", modules_root=root / "modules")
         step(f"state restored from {snap.id}")
         try:

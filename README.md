@@ -11,7 +11,6 @@ The core is finished before the first feature module is written, so adding a mod
 means editing the core ([ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md)).
 
 ```sh
-# target UX (lands with M3)
 skyloft init          # name, domain, machines, paths
 skyloft make          # generate compose, build, start, healthcheck
 skyloft module install devices
@@ -19,11 +18,10 @@ skyloft module install devices
 
 ## Status
 
-**Core track, M1a done** — the backend runs: manifest validation, per-module package
-import, contract registry, route mounting, identity seam, `skyloft serve` /
-`skyloft modules`, 36 tests. Next: M1b (web shell), then M2 (data, secrets, events, jobs,
-audit), M3 (lifecycle and CLI), M4 (SDK and conformance suite), M5 (1.0 freeze). Feature
-modules start after 1.0. The gate is the
+**Core track, almost at 1.0.** The runtime, web shell, data, secrets, events, jobs, settings,
+audit, module lifecycle, CLI and SDK are built and tested. What remains before the tag: the
+deployment proof on the VM and the release decisions, listed in the
+[plan status](docs/plan/STATUS.md). Feature modules start after 1.0. The gate is the
 [core completeness checklist](docs/planning/core-completeness.md).
 
 A separate private instance (v1) keeps running; this repository is the distributable line

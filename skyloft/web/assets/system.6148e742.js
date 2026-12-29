@@ -1,6 +1,6 @@
 // System page (operators): modules with health and last error, recent jobs, schedules.
 // Jobs refresh live from core.job.* events; nothing polls.
-import { ApiError, api, confirm, subscribe, toast } from '@skyloft/sdk';
+import { ApiError, api, confirm, copyText, subscribe, toast } from '@skyloft/sdk';
 
 function el(tag, { dataset = {}, ...props } = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -79,6 +79,20 @@ function instanceCard(update, reload) {
     el('p', {}, `Core ${update.current} · update ${update.state}${update.version ? ` (${update.version})` : ''}`));
   if (update.steps?.length) {
     card.append(el('ol', { className: 'sky-steps' }, ...update.steps.map((s) => el('li', {}, s))));
+  }
+  const todo = update.deployment;
+  if (todo?.changes.length) {
+    const copy = el('button', {
+      type: 'button',
+      className: 'sky-button',
+      textContent: 'Copy',
+      onclick: () => copyText(todo.command).then(() => toast('Copied'), toast),
+    });
+    card.append(el('div', { dataset: { outdated: '' } },
+      el('strong', {}, 'Not applied yet'),
+      el('ul', {}, ...todo.changes.map((change) => el('li', {}, change))),
+      el('p', {}, 'Run this on the host:'),
+      el('div', { className: 'sky-row' }, el('code', {}, todo.command), copy)));
   }
   if (!update.deployed) {
     card.append(el('small', {}, 'Not deployed with skyloft make: update it the way it was installed.'));

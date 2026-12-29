@@ -12,7 +12,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_MARKER = "skyloft.toml"
@@ -62,18 +62,29 @@ class Settings(BaseSettings):
     # development and tests (JSON in SKYLOFT_CONTAINER_UPSTREAMS).
     container_upstreams: dict[str, str] = Field(default_factory=dict)
 
-    def _deployed_path(self, section: str, key: str) -> Path | None:
-        """A path chosen in ``skyloft.toml``, relative to the home.
+    def _deployed(self, section: str, key: str) -> object | None:
+        """What the operator chose in ``skyloft.toml``.
 
-        ``make`` hands the container its own mount points through the environment, which
-        wins; a command typed on the host reads the same choice here.
+        The container gets its own port and mount points through the environment, which
+        wins; a command typed on the host must act on the same instance, so it reads them
+        here.
         """
         try:
             data = tomllib.loads((self.home / ROOT_MARKER).read_text(encoding="utf-8"))
-            value = data.get(section, {}).get(key)
+            return data.get(section, {}).get(key)
         except (OSError, ValueError, AttributeError):
             return None  # not deployed, or broken: `make` and `doctor` report the file
+
+    def _deployed_path(self, section: str, key: str) -> Path | None:
+        value = self._deployed(section, key)
         return self.home / value if isinstance(value, str) and value else None
+
+    @model_validator(mode="after")
+    def _deployed_port(self) -> Settings:
+        port = self._deployed("server", "port")
+        if "port" not in self.model_fields_set and type(port) is int:
+            self.port = port
+        return self
 
     @property
     def modules_root(self) -> Path:

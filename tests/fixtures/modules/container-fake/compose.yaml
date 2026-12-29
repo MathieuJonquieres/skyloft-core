@@ -1,6 +1,13 @@
 services:
   app:
     image: busybox:1.36
-    command: ["httpd", "-f", "-p", "8080"]
+    # Proves on the way that both mounted directories are writable by the container's user.
+    command:
+      - sh
+      - -c
+      - >-
+        echo container-fake ok > /state/index.html &&
+        echo rebuilt > /cache/build.txt &&
+        exec httpd -f -p 8080 -h /state
     healthcheck:
       test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:8080/"]

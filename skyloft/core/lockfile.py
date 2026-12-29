@@ -149,6 +149,11 @@ class Lockfile:
             )
         return cls(modules)
 
+    @property
+    def digest(self) -> str:
+        """Identifies this exact set of modules."""
+        return _checksum(self.modules)
+
     def dumps(self) -> str:
         lines = [
             "# skyloft.lock — written by the Skyloft CLI, never by hand. Commit it.",

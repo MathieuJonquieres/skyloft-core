@@ -196,11 +196,19 @@ class InstanceUpdate(BaseModel):
 @router.get("/update")
 @permission("core:instance.update")
 def instance_update_status(request: Request) -> dict[str, object]:
-    from skyloft.deploy import COMPOSE, update_status
+    from skyloft.deploy import deployment_state, update_status
 
-    home = request.app.state.skyloft.settings.home
-    return {"current": __version__, "deployed": (home / COMPOSE).is_file(),
-            **update_status(home)}  # fmt: skip
+    runtime = request.app.state.skyloft
+    home = runtime.settings.home
+    state = deployment_state(home)
+    if state is not None and runtime.modules_changed():
+        state.changes.append("modules: changed since the core started")
+    return {
+        "current": __version__,
+        "deployed": state is not None,
+        "deployment": state.to_dict() if state is not None else None,
+        **update_status(home),
+    }
 
 
 @router.post("/update", status_code=202)

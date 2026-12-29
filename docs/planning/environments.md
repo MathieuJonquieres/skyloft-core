@@ -74,6 +74,9 @@ unavailable. Fallbacks, in order: enable nested virtualization in the VM's setti
 the container runtime on a spare machine; validate Compose in CI on a Linux runner. This is
 recorded now so it is not discovered mid-milestone.
 
+The checkout may also live on a Linux machine that serves something else. The rule does not
+change: there, edit and run the tests; the core and its containers run in the VM.
+
 ## One-time setup (host, about ten minutes)
 
 1. Download `debian-13.2.0-amd64-netinst.iso` (or the current 13.x point release, ~700 MB).
@@ -141,6 +144,23 @@ Why git and not a shared folder: a VMware shared folder does not preserve the ex
 bit reliably, breaks `inotify` (so no reload), is slow for `uv sync`, and **SQLite in WAL
 mode on a network filesystem risks corruption**. The state database must live on the VM's
 own disk. Git is also what makes the deploy reproducible and reversible.
+
+## Prove the deployment (once, then before a release)
+
+One command in the VM does what an operator does, against a real Docker: build, `init`,
+`make`, `doctor`, install a container module, stop and start it, snapshot, update from the
+shell, and roll back from a release that never starts. Snapshot the VM first.
+
+```sh
+sudo apt-get update && sudo apt-get install -y docker.io docker-cli docker-compose
+sudo usermod -aG docker "$USER"            # then log out and back in
+cd /srv/skyloft
+~/.local/bin/uv run --extra dev python scripts/prove_deployment.py --this-machine-is-disposable
+```
+
+It takes a few minutes and ends on `ok`, or on the step that failed with the logs. It uses
+port 8123 and its own temporary root, removes what it created, and refuses a machine that
+already has containers. The same run is available in CI (**Run workflow** on `ci`).
 
 ## The model endpoint: the one exception
 
