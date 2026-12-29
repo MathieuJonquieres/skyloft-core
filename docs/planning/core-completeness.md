@@ -155,6 +155,8 @@ pagination where relevant).
 - [x] `install.sh`: from a clone to a running instance, Docker included, on Debian and
       Ubuntu; `skyloft init` asks its questions at a terminal. (test_install_script,
       test_questions, proved on the VM)
+- [x] `skyloft uninstall`: containers gone, data kept; `--purge` deletes it, never the
+      backups. (test_uninstall, proved on the VM)
 - [x] `skyloft stop` and `skyloft status`: stop without deleting, say what runs with a
       meaningful exit code. (test_instance_commands)
 - [x] Never public: private listen address only, public visitors, foreign host names and

@@ -863,3 +863,12 @@ Long details live here, never in the step headings. One section per step, same i
   published on the VPN address must exist when Docker starts, which is not certain at boot.
 - Not tried: `tailscale serve` itself, Ubuntu, and the script through `curl`, which needs a
   public repository and a published release.
+
+## P08-15
+
+- Proved on the VM with Caddy, the update service enabled and a backup: `uninstall`, then
+  `start` finds the data again; `--purge` with a wrong name deletes nothing, with the right
+  one it leaves only `backups/`.
+- That run found what the fake could not: `systemctl disable --now` fails on the updater's
+  service, whose link it has just removed. Only the watcher is stopped now.
+- Caddy's volume stays without `--purge`: devices already trust that certificate.

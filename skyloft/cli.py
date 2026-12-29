@@ -232,6 +232,45 @@ def stop_command(
     typer.echo("Skyloft is stopped; the data is kept. Start it again: skyloft start")
 
 
+@app.command("uninstall")
+def uninstall_command(
+    purge: bool = typer.Option(
+        False, "--purge", help="Also delete the data, modules and settings; never the backups"
+    ),
+    yes: bool = typer.Option(False, "--yes", help="Do not ask for confirmation"),
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
+) -> None:
+    """Remove the instance's containers. The data stays unless --purge."""
+    from skyloft.deploy import load_config, uninstall_instance
+
+    root = _root(directory)
+    try:
+        config = load_config(root)
+        if purge and not yes:
+            typer.echo(f"This deletes the data, modules, secrets and settings in {root}.")
+            typer.echo(
+                f"Backups stay in {config.backup_path(root)}. They hold no secret key unless"
+            )
+            typer.echo(
+                "made with `skyloft backup now --include-key`: without it, secrets are lost."
+            )
+            if typer.prompt(f"Type the instance name ({config.name}) to delete") != config.name:
+                typer.echo("nothing was deleted")
+                raise typer.Exit(ExitCode.FAILED)
+        report = uninstall_instance(root, purge=purge)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"uninstalled {config.name}: {', '.join(report.removed) or 'nothing was installed'}")
+    for path in report.left:
+        typer.echo(f"  left: {path}")
+    if not purge:
+        typer.echo(f"  the data stays in {root}; `skyloft start` brings it back")
+    typer.echo(f"  the image: docker image rm {config.image}")
+    typer.echo("  this command: uv tool uninstall skyloft")
+
+
 @app.command("restart")
 def restart_command(
     directory: Path | None = typer.Option(

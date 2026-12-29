@@ -14,12 +14,12 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P05 — Events, jobs and scheduling | ✅ | 8/8 | P02, P04, P06 |
 | P06 — Settings and audit | ✅ | 5/5 | P02, P04 |
 | P07 — HTTP surface | ✅ | 9/9 | P02, P06, P08 |
-| P08 — Lifecycle, CLI and distribution | ✅ | 14/14 | P02, P04, P06, P07, P10 |
+| P08 — Lifecycle, CLI and distribution | ✅ | 15/15 | P02, P04, P06, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**79 / 98 steps done.**
+**80 / 99 steps done.**
 
 ## Next actionable
 
