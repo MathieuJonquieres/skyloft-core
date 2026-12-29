@@ -20,11 +20,11 @@ From the instance's directory (`~/skyloft`): `skyloft status`, `stop`, `start`, 
 
 ## Status
 
-**Core track, almost at 1.0.** The runtime, web shell, data, secrets, events, jobs, settings,
-audit, module lifecycle, CLI and SDK are built and tested. The
-deployment is proved on a VM. What remains before the tag: the release decisions, listed in the
-[plan status](docs/plan/STATUS.md). Feature modules start after 1.0. The gate is the
-[core completeness checklist](docs/planning/core-completeness.md).
+**Core 1.0.** The runtime, web shell, data, secrets, events, jobs, settings, audit, module
+lifecycle, CLI and SDK are built, tested and frozen for 1.x
+([compatibility policy](docs/guides/compatibility.md)). Only an example module, `hello`,
+exists so far: the feature modules start now, in the order of the
+[plan](docs/plan/STATUS.md). What each version changes: [changelog](CHANGELOG.md).
 
 A separate private instance (v1) keeps running; this repository is the distributable line
 and shares no git history with it. A development instance runs on a **dedicated Linux VM**; see

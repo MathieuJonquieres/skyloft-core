@@ -23,7 +23,8 @@ here is enforced by `tests/test_compat.py`, `tests/test_sdk_surface.py` and
    - `requires SDK ^1.4 but this core provides 1.2.0` → upgrade Skyloft;
    - `requires SDK ^1.0 but this core provides 2.0.0` → install a release of the module
      made for `^2.0`.
-   `skyloft module lint` also refuses a range with no upper bound.
+   `skyloft module lint` also refuses a range with no upper bound. A module that needs a
+   given core, not only its SDK, adds `[requires] skyloft = "^1.2"`, checked the same way.
 3. **The core loads module API N and N-1.** A core with API v2 loads v2 and v1 modules,
    warning on v1 (`skyloft module list` shows it). API v3 drops v1. A module newer than the
    core is refused with "upgrade Skyloft".

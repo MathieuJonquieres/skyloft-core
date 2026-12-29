@@ -188,7 +188,8 @@ def init_command(
         typer.echo(f"kept  {item}")
     for warning in report.warnings:
         typer.echo(f"warning: {warning}", err=True)
-    typer.echo(f"  next: cd {directory} && skyloft start   (any skyloft command works from there)")
+    go = "" if directory.resolve() == Path.cwd() else f"cd {directory} && "
+    typer.echo(f"  next: {go}skyloft start   (any skyloft command works from there)")
     for command in after:
         typer.echo(f"  then: {command}")
 

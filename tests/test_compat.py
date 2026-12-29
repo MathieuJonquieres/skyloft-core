@@ -88,3 +88,38 @@ def test_deprecations_live_until_the_next_major_only() -> None:
         assert replacement in sdk.__all__, name
         assert Version(removal) == Version(f"{major + 1}.0"), f"{name}: removal {removal}"
         assert name not in sdk.__all__, f"{name}: deprecated names leave __all__"
+
+
+@pytest.mark.parametrize(
+    ("wanted", "core", "hint"),
+    [
+        ("^1.0", "1.4.0", None),
+        (">=1.0,<2", "1.0.0", None),
+        ("^1.2", "1.0.0", "hint: upgrade Skyloft"),
+        ("^1.0", "2.0.0", "hint: install a release of the module made for this core"),
+    ],
+)
+def test_the_core_range_of_a_module_is_enforced(tmp_path, monkeypatch, wanted, core, hint) -> None:
+    monkeypatch.setattr(manifest_module, "__version__", core)
+    _, module = boot(tmp_path, MINIMAL + f'\n[requires]\nskyloft = "{wanted}"\n')
+    if hint is None:
+        assert module.state == "ok", module.error
+    else:
+        assert module.state == "failed" and hint in module.error
+        assert (
+            f"requires.skyloft: requires Skyloft {wanted} but this core is {core}" in module.error
+        )
+
+
+def test_an_invalid_core_range_names_the_field(tmp_path) -> None:
+    _, module = boot(tmp_path, MINIMAL + '\n[requires]\nskyloft = "one"\n')
+    assert module.state == "failed" and "requires.skyloft: invalid version range" in module.error
+
+
+def test_the_documented_manifests_load_on_this_core() -> None:
+    root = Path(__file__).resolve().parents[1]
+    fmt = (root / "docs/planning/module-format.md").read_text(encoding="utf-8")
+    documented = fmt.split("## Manifest", 1)[1].split("```toml\n", 1)[1].split("```", 1)[0]
+    example = (root / "specs/examples/module.toml").read_text(encoding="utf-8")
+    for text in (documented, example):
+        manifest_module.parse_manifest(text, Path("module.toml"))

@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 import skyloft.sdk as sdk
 import skyloft.testing as testing
 from skyloft.cli import app as cli
+from skyloft.scaffold import new_module
 
 GUIDE = Path(__file__).resolve().parents[1] / "docs" / "guides" / "authoring.md"
 TEXT = GUIDE.read_text(encoding="utf-8")
@@ -53,3 +54,24 @@ def test_every_sdk_name_in_python_snippets_exists() -> None:
             target = {"skyloft.sdk": sdk, "skyloft.testing": testing}[module]
             for name in (n.strip() for n in names.split(",")):
                 assert hasattr(target, name), f"{module}.{name}"
+
+
+def test_published_topics_carry_the_module_id() -> None:
+    topics = re.findall(r"ctx\.publish\(\s*\"([^\"]+)\"", TEXT)
+    assert topics and all(topic.startswith("weather.") for topic in topics), topics
+
+
+def test_the_data_example_works_in_a_scaffolded_module(tmp_path: Path) -> None:
+    section = TEXT.split("**Data.**", 1)[1].split("\n## ", 1)[0]
+    sql = re.search(r"```sql\n(.*?)```", section, flags=re.S)[1]
+    code = re.search(r"```python\n(.*?)```", section, flags=re.S)[1]
+    root = new_module("weather", tmp_path / "weather", template="tab-job").root
+    name = re.search(r"-- (backend/migrations/\S+)", sql)[1]
+    (root / name).parent.mkdir(exist_ok=True)
+    (root / name).write_text(sql, encoding="utf-8")
+    with (root / "backend" / "main.py").open("a", encoding="utf-8") as main:
+        main.write("\n\n" + code)
+    with testing.module_client(root, role="member") as client:
+        assert client.module.state == "ok", client.module.error
+        assert client.post("/api/m/weather/cities", json={"name": "Lyon"}).json() == {"id": 1}
+        assert client.get("/api/m/weather/cities").json() == [{"id": 1, "name": "Lyon"}]

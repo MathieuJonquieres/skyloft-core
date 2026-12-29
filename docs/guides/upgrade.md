@@ -5,6 +5,12 @@ new version migrates an existing database, it archives the whole state.
 
 ## Upgrade
 
+| Installed with | Upgrade | Roll back |
+|---|---|---|
+| `install.sh` from a clone | `git pull && ./install.sh` | `git checkout v<previous>`, `./install.sh`, then restore as below if the schema moved |
+| the published image | the system page, or `skyloft update <version>` in the instance's directory ([details](deploy.md#updating-the-core)) | automatic when the new core is not healthy |
+| `systemd`, without Docker | the commands below | the commands of the next section |
+
 ```sh
 skyloft backup now                 # optional: the core does it anyway when the schema moves
 systemctl stop skyloft
