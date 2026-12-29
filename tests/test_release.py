@@ -167,3 +167,13 @@ def test_the_source_archive_names_what_it_ships() -> None:
     names = config["tool"]["hatch"]["build"]["targets"]["sdist"]["only-include"]
     assert {"skyloft", "CHANGELOG.md"} <= set(names)
     assert all((REPO / name).exists() for name in names)
+
+
+def test_packing_twice_gives_the_same_bytes(tmp_path: Path, official, monkeypatch) -> None:
+    key, ring = official
+    first = pack(REPO / "modules" / "hello", tmp_path / "a", key)
+    monkeypatch.setattr("time.time", lambda: 4_000_000_000.0)
+    again = pack(REPO / "modules" / "hello", tmp_path / "b", key)
+    assert first.read_bytes() == again.read_bytes()
+    publish(first, tmp_path / "registry", ring)
+    publish(again, tmp_path / "registry", ring)  # the next core release does this

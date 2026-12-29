@@ -24,6 +24,7 @@ The archive is gzip, not zstd: the standard library reads it, the core adds no d
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import io
 import ipaddress
@@ -198,7 +199,13 @@ def pack(module_dir: Path, out_dir: Path, private_key: Ed25519PrivateKey | None)
         info.mode = 0o644
         tar.addfile(info, io.BytesIO(data))
 
-    with tarfile.open(target, "w:gz") as tar:
+    # No clock and no file name in the gzip header: the same files give the same bytes, so
+    # packing a published version again is not a conflict in the registry.
+    with (
+        target.open("wb") as raw,
+        gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as packed,
+        tarfile.open(fileobj=packed, mode="w") as tar,
+    ):
         for path in files:
             add(tar, path.relative_to(module_dir).as_posix(), path.read_bytes())
         add(tar, CHECKSUMS, checksums)
