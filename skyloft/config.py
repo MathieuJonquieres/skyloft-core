@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     backup_dir: Path | None = None  # snapshots; never inside state/
     cache_dir: Path | None = None  # what can be rebuilt; default state/cache
     registry_url: str = (
-        "https://raw.githubusercontent.com/skyloft-modules/registry/main/registry.json"
+        "https://raw.githubusercontent.com/MathieuJonquieres/skyloft-registry/main/registry.json"
     )
     host: str = "127.0.0.1"
     port: int = 8000

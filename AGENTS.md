@@ -9,14 +9,14 @@ lives in a separate private checkout and **must never be modified** from here.
 
 ## Environment: the VM is the server
 
-The public instance runs on a dedicated Linux VM (`skyloft-dev`), **not** on this laptop's
-host OS and **not** on the private server. See
+The core runs on a dedicated Linux VM (`skyloft-dev`), **not** on the machine that holds this
+checkout and **not** on the private server. See
 [environments.md](docs/planning/environments.md).
 
 | Where | What is allowed |
 |---|---|
 | Host (this checkout) | editing, `pytest`, `ruff`, `git`, `ssh` to the VM, the browser |
-| VM `skyloft-dev` | the only place the core actually runs: venv, SQLite, state, later Docker |
+| VM `skyloft-dev` | the only place the core actually runs: venv, SQLite, state, Docker |
 | Private instance | untouched, unreachable from the VM |
 
 Rules:
@@ -26,22 +26,20 @@ Rules:
   corruption, and a share loses the executable bit and `inotify`.
 - Never mount the host checkout into the VM as a working directory.
 - On the host, `scripts/dev_instance.py` is a throwaway smoke loop only; its state is never
-  authoritative. Do not "just start the server on the laptop" and call it the server.
-- Inside the VM everything is allowed: `apt`, `uv`, `systemctl`, Docker from P08-07.
+  authoritative. Do not "just start the server on the host" and call it the server.
+- Inside the VM everything is allowed: `apt`, `uv`, `systemctl`, Docker.
 - Outside the VM these stay forbidden: any `tailscale` command, any route to the private
   instance or its machines, any bridged network adapter, `skyloft start`/`init`/`doctor`
   against a machine the user did not offer, any credential copied from the private instance.
-- Model endpoint exception: the VM may call the inference API on the host's host-only
-  address (`192.0.2.1`) and nothing else; those tests skip when it is absent.
 - No real hostname, IP, tailnet name or inventory in the repo.
 - If a task seems to need more than this: stop and ask.
 
 ## Deploying a change
 
-```powershell
-uv run pytest ; uv run ruff check .
+```sh
+uv run pytest && uv run ruff check .
 git commit -am "exec(Pxx-yy): ..."
-.\scripts\vm\deploy.ps1          # push, uv sync, restart, health check
+git push vm main                 # then `uv sync` and a restart in the VM: environments.md
 ```
 
 One time only: provision the VM (`scripts/vm/bootstrap.sh` inside it), then

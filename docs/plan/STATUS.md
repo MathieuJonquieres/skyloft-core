@@ -7,7 +7,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 
 | Part | Status | Done | Depends on |
 |---|---|---|---|
-| P01 — Specifications | 🔄 | 12/14 | — |
+| P01 — Specifications | ✅ | 14/14 | — |
 | P02 — Runtime | ✅ | 7/7 | P01 |
 | P03 — Web shell | ✅ | 8/8 | P02, P05 |
 | P04 — Data and secrets | ✅ | 7/7 | P02, P09 |
@@ -19,16 +19,14 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**80 / 99 steps done.**
+**82 / 99 steps done.**
 
 ## Next actionable
 
-- P01-13 🔄 VM as the public server — `P01-specifications.md`
 - P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`
 
 ## Blocked
 
-- P01-14 Model endpoint exception — waiting on P01-13
 - P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
@@ -38,3 +36,4 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P20-06 `backup-restic` — waiting on P10-05
 - P20-07 `github` + `projects` — waiting on P20-02
 - P20-08 `agents` + `ide` — waiting on P20-01, P20-02
+- P20-09 `sync` + `play` — waiting on P20-01, P20-02

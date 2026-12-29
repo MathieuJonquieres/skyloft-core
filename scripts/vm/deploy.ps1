@@ -1,7 +1,7 @@
 # Push the current branch to the dev VM, sync dependencies, restart the core and prove it.
 #
 #   .\scripts\vm\deploy.ps1                 # uses $env:SKYLOFT_VM_HOST
-#   .\scripts\vm\deploy.ps1 -Vm 192.0.2.128
+#   .\scripts\vm\deploy.ps1 -Vm 192.0.2.10
 #
 # Refuses on a dirty working tree: git is the transport, so uncommitted work would silently
 # not arrive. See docs/planning/environments.md.

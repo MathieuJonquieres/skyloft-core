@@ -194,6 +194,28 @@ def test_registry_resolves_downloads_and_caches(tmp_path, official) -> None:
         cached.resolve("nope")
 
 
+def test_keygen_makes_its_private_folder(tmp_path) -> None:
+    key = tmp_path / "keys" / "weather.key"
+    made = CliRunner().invoke(cli, ["module", "keygen", "--out", str(key)])
+    assert made.exit_code == 0, made.output
+    assert key.stat().st_mode & 0o777 == 0o600 and key.parent.stat().st_mode & 0o777 == 0o700
+    (tmp_path / "file").touch()
+    refused = CliRunner().invoke(cli, ["module", "keygen", "--out", str(tmp_path / "file" / "k")])
+    assert refused.exit_code == 1 and "cannot write it" in refused.output
+
+
+def test_verify_names_a_missing_file(tmp_path) -> None:
+    done = CliRunner().invoke(cli, ["module", "verify", str(tmp_path / "gone.tar.gz")])
+    assert done.exit_code == 1 and "no such file" in done.output
+    done = CliRunner().invoke(cli, ["module", "pack", str(tmp_path)])
+    assert done.exit_code == 1 and "no module.toml" in done.output
+
+
+def test_the_shipped_official_key_loads() -> None:
+    keys = Keyring.load(None).keys.values()
+    assert [(level, name) for _, level, name in keys] == [("official", "skyloft-project")]
+
+
 def test_cli_keygen_pack_verify_trust(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("SKYLOFT_HOME", str(tmp_path))
     runner = CliRunner()
