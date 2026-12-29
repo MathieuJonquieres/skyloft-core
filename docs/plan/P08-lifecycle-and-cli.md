@@ -93,3 +93,9 @@ and a deployment that is reproducible from `skyloft.lock`.
   asks who reaches the instance; `skyloft restart`, `logs`, `module list`; a Settings link.
 - **Verify**: on a pristine Debian VM without Docker, one command ends on a healthy core.
 - **Notes**: Asked by the owner. `skyloft modules` became `skyloft module list`.
+
+### P08-15 ✅ Uninstall the instance (deps: P08-14)
+- **Do**: `skyloft uninstall`: `compose down`, generated files, the update service.
+  `--purge` also deletes data and settings, after typing the instance name.
+- **Verify**: on the VM, uninstall then `start` finds the data again; `--purge` leaves only
+  the backups.

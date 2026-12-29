@@ -1,120 +1,133 @@
-"""P08-04: uninstall transaction, dependent refusal, state kept unless --purge."""
+"""P08-15: `skyloft uninstall` removes what `start` made, and data only when told to."""
 
 from __future__ import annotations
 
-import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
-from skyloft.cli import app as cli
-from skyloft.core.db import MODULE_DB, connect, core_db_path, migrate_core, module_state_dir
-from skyloft.core.install import InstallError, dependents, uninstall
-from skyloft.core.lockfile import Lockfile, lock_current
-from skyloft.core.secrets import SecretStore
-from tests.helpers import MINIMAL, write_module
+import skyloft.deploy as deploy
+from skyloft.cli import app
+from skyloft.exit_codes import ExitCode
+from tests.test_deploy import FakeDocker
 
 
-def manifest(module_id: str, provides: str = "", requires: str = "") -> str:
-    text = MINIMAL.replace('"demo"', f'"{module_id}"')
-    if provides:
-        text += f'\n[provides]\ncontracts = ["{provides}"]\n'
-    if requires:
-        text += f'\n[requires]\ncontracts = ["{requires}"]\n'
-    return text
+def silent(_url: str) -> bool:
+    return False
 
 
 @pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("SKYLOFT_HOME", str(tmp_path))
-    root = tmp_path / "modules"
-    write_module(root, "devices", manifest("devices", provides="devices.inventory"))
-    write_module(root, "power", manifest("power", requires="devices.inventory"))
-    write_module(root, "demo")
-    lock_current(root)[0].save(tmp_path / "skyloft.lock")
-    state = tmp_path / "state"
-    migrate_core(state)
-    for module_id in ("devices", "demo"):
-        module_state_dir(state, module_id).mkdir(parents=True)
-        (module_state_dir(state, module_id) / MODULE_DB).write_bytes(b"x" * 100)
-    return tmp_path
+def docker(monkeypatch, tmp_path: Path) -> FakeDocker:
+    fake = FakeDocker()
+    monkeypatch.setattr(deploy, "system_runner", fake)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    return fake
 
 
-def run_uninstall(home: Path, module_id: str, purge: bool = False):
-    return uninstall(
-        module_id,
-        modules_root=home / "modules",
-        state_root=home / "state",
-        lock_path=home / "skyloft.lock",
-        purge=purge,
-    )
+@pytest.fixture
+def root(tmp_path: Path, docker: FakeDocker) -> Path:
+    root = tmp_path / "instance"
+    # A port nobody listens on: the CLI really asks it.
+    deploy.init_instance(root, name="home", hostname="sky.example.org", port=1, proxy="caddy")
+    deploy.start_instance(root, probe=lambda _url: True, uid=1000, gid=1000)
+    (root / "state" / "notes.txt").write_text("mine\n")
+    docker.calls.clear()
+    return root
 
 
-def test_refuses_while_a_consumer_needs_the_contract(home: Path) -> None:
-    assert dependents(home / "modules", "devices") == ["power"]
-    with pytest.raises(InstallError) as exc:
-        run_uninstall(home, "devices")
-    text = str(exc.value)
-    assert "power requires a contract only 'devices' provides" in text
-    assert "skyloft module uninstall power && skyloft module uninstall devices" in text
-    assert (home / "modules" / "devices").is_dir()
-    assert "devices" in Lockfile.load(home / "skyloft.lock").modules
+def cli(root: Path, *options: str, answer: str | None = None):
+    return CliRunner().invoke(app, ["uninstall", "--dir", str(root), *options], input=answer)
 
 
-def test_a_second_provider_unblocks(home: Path) -> None:
-    write_module(home / "modules", "devices2", manifest("devices2", provides="devices.inventory"))
-    assert dependents(home / "modules", "devices") == []
+def test_the_data_stays_and_start_brings_it_back(root: Path, docker: FakeDocker) -> None:
+    done = cli(root)
+    assert done.exit_code == 0, done.output
+    assert docker.calls == [
+        ["docker", "compose", "-f", "compose.yml", "down", "--remove-orphans"]
+    ]  # fmt: skip
+    assert sorted(p.name for p in root.iterdir()) == [
+        "backups", "machines.toml", "modules", "skyloft.toml", "state"
+    ]  # fmt: skip
+    assert "`skyloft start` brings it back" in done.output
+    assert cli(root).exit_code == 0  # twice is harmless
+    deploy.start_instance(root, probe=lambda _url: True, uid=1000, gid=1000)
+    assert (root / "state" / "notes.txt").read_text() == "mine\n"
 
 
-def test_uninstall_keeps_state(home: Path) -> None:
-    report = run_uninstall(home, "demo")
-    assert not (home / "modules" / "demo").exists()
-    assert "demo" not in Lockfile.load(home / "skyloft.lock").modules
-    assert report.kept_bytes == 100
-    assert (module_state_dir(home / "state", "demo") / MODULE_DB).exists()
-    assert not [p for p in (home / "modules").iterdir() if p.name.startswith(".")]
+def test_purge_wants_the_name(root: Path, docker: FakeDocker) -> None:
+    for answer in ("yes\n", ""):
+        assert cli(root, "--purge", answer=answer).exit_code == ExitCode.FAILED
+    assert docker.calls == [] and (root / "state" / "notes.txt").exists()
 
 
-def test_purge_removes_state_settings_and_secrets(home: Path) -> None:
-    store = SecretStore.open(home / "state")
-    store.set("module:demo", "token", "abc")
-    store.set("instance", "kept", "yes")
-    conn = connect(core_db_path(home / "state"))
-    with conn:
-        conn.execute(
-            "INSERT INTO settings (scope, key, value, updated_at) VALUES (?, ?, ?, ?)",
-            ("module:demo", "greeting", json.dumps("hi"), "2026-12-21T00:00:00+00:00"),
-        )
-    conn.close()
-
-    report = run_uninstall(home, "demo", purge=True)
-    assert report.purged and report.secrets_removed == 1
-    assert not module_state_dir(home / "state", "demo").exists()
-    assert [i.name for i in store.list()] == ["kept"]
-    conn = connect(core_db_path(home / "state"))
-    assert (
-        conn.execute("SELECT COUNT(*) FROM settings WHERE scope = 'module:demo'").fetchone()[0] == 0
-    )
-    conn.close()
+def test_purge_keeps_backups_and_unknown_files(root: Path, docker: FakeDocker) -> None:
+    (root / "backups" / "one.tar.gz").write_text("x")
+    (root / "photo.jpg").write_text("x")
+    done = cli(root, "--purge", answer="home\n")
+    assert done.exit_code == 0, done.output
+    assert docker.calls[0][-1] == "--volumes"
+    assert sorted(p.name for p in root.iterdir()) == ["backups", "photo.jpg"]
+    assert (root / "backups" / "one.tar.gz").exists()
+    assert f"left: {root / 'backups'}" in done.output and "photo.jpg" in done.output
 
 
-def test_lock_failure_puts_the_code_back(home: Path, monkeypatch) -> None:
-    def disk_full(self, path):
-        raise OSError("No space left on device")
-
-    monkeypatch.setattr(Lockfile, "save", disk_full)
-    with pytest.raises(OSError):
-        run_uninstall(home, "demo")
-    assert (home / "modules" / "demo" / "module.toml").is_file()
+def test_purge_after_an_uninstall_removes_the_certificates(root: Path, docker) -> None:
+    assert cli(root).exit_code == 0 and cli(root, "--purge", "--yes").exit_code == 0
+    volume = ["docker", "volume", "rm", "--force", "skyloft-home_caddy-data"]
+    assert docker.calls[-1] == volume and not root.exists()
 
 
-def test_cli(home: Path) -> None:
-    runner = CliRunner()
-    blocked = runner.invoke(cli, ["module", "uninstall", "devices"])
-    assert blocked.exit_code == 1
-    assert "skyloft module uninstall power && skyloft module uninstall devices" in blocked.output
-    done = runner.invoke(cli, ["module", "uninstall", "demo"])
-    assert done.exit_code == 0 and "kept" in done.output and "--purge" in done.output
-    missing = runner.invoke(cli, ["module", "uninstall", "demo"])
-    assert missing.exit_code == 1 and "not installed" in missing.output
+def test_purge_leaves_nothing_when_nothing_is_yours(root: Path) -> None:
+    assert cli(root, "--purge", "--yes").exit_code == 0
+    assert not root.exists()
+
+
+def test_other_disks_are_named_not_emptied(tmp_path: Path, docker: FakeDocker) -> None:
+    root, cache, backups = (tmp_path / name for name in ("instance", "cache", "usb"))
+    for path in (cache, backups):
+        path.mkdir()
+        (path / "file").write_text("x")
+    deploy.init_instance(root, name="home", cache=str(cache), backups=str(backups))
+    report = deploy.uninstall_instance(root, purge=True, probe=silent)
+    assert report.left == [cache, backups] and not root.exists()
+    assert (cache / "file").exists() and (backups / "file").exists()
+
+
+def test_a_failure_deletes_nothing(root: Path) -> None:
+    def broken(argv, *, cwd=None):
+        return subprocess.CompletedProcess(argv, 1, "", "permission denied")
+
+    with pytest.raises(deploy.DeployError, match="nothing was deleted: permission denied"):
+        deploy.uninstall_instance(root, purge=True, runner=broken, probe=silent)
+    assert (root / "compose.yml").exists() and (root / "state" / "notes.txt").exists()
+
+
+def test_a_core_that_still_answers_keeps_its_data(root: Path) -> None:
+    with pytest.raises(deploy.DeployError, match="still answers"):
+        deploy.uninstall_instance(root, purge=True, probe=lambda _url: True)
+    assert (root / "state" / "notes.txt").exists()
+
+
+def test_backups_inside_the_state_stop_a_purge(tmp_path: Path, docker: FakeDocker) -> None:
+    root = tmp_path / "instance"
+    deploy.init_instance(root, name="home", backups="state/backups")
+    with pytest.raises(deploy.DeployError, match="inside what --purge"):
+        deploy.uninstall_instance(root, purge=True, probe=silent)
+    assert (root / "state").is_dir()
+
+
+@pytest.mark.parametrize("mine", [True, False])
+def test_only_its_own_update_service_is_disabled(
+    root: Path, tmp_path: Path, docker: FakeDocker, mine: bool
+) -> None:
+    units = tmp_path / "config" / "systemd" / "user"
+    units.mkdir(parents=True)
+    source = root / "systemd" if mine else tmp_path / "another"
+    for name in ("skyloft-updater.path", "skyloft-updater.service"):
+        (units / name).symlink_to(source / name)
+    deploy.uninstall_instance(root, probe=silent)
+    disable = ["systemctl", "--user", "disable"]
+    expected = [[*disable, "--now", "skyloft-updater.path"], [*disable, "skyloft-updater.service"]]
+    assert [call for call in docker.calls if call[0] == "systemctl"] == (expected if mine else [])

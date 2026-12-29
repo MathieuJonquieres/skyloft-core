@@ -62,6 +62,19 @@ After installing or removing a module, or editing `skyloft.toml`, run `skyloft s
 recreates only what changed, the core included. Until then the system page and
 `skyloft doctor` list what is not applied yet, with the command to run.
 
+## Uninstalling
+
+```sh
+skyloft uninstall               # containers and generated files; `skyloft start` undoes it
+skyloft uninstall --purge       # also state/, modules/ and the settings
+```
+
+`--purge` asks for the instance name (`--yes` in a script). It never deletes the backups, a
+cache on another disk, or a file it did not write: it lists what is left. Backups hold no
+secret key unless made with `--include-key`. Docker, `uv` and the `skyloft` command stay; the
+last lines say how to remove the image and the command. The update service is disabled
+too: after a new `start`, enable it again.
+
 ## Image
 
 `[server] image` defaults to the release image of this version. Until releases are

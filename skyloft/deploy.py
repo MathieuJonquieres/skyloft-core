@@ -761,6 +761,103 @@ def stop_instance(root: Path, *, runner: Runner | None = None) -> None:
                           "`skyloft doctor` checks Docker")  # fmt: skip
 
 
+@dataclass
+class UninstallReport:
+    removed: list[str] = field(default_factory=list)
+    left: list[Path] = field(default_factory=list)  # in the root, or on another disk
+
+
+GENERATED = (COMPOSE, CADDYFILE)
+# What `init`, `start` and the module commands write: nothing else is ever deleted.
+OWNED = ("state", "modules", "skyloft.lock", "machines.toml", CONFIG)
+
+
+def _remove(path: Path, report: UninstallReport) -> None:
+    try:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        elif path.exists() or path.is_symlink():
+            path.unlink()
+        else:
+            return
+    except OSError as exc:
+        raise DeployError(path, f"cannot delete it: {exc.strerror or exc}",
+                          "fix that, then run `skyloft uninstall` again") from None  # fmt: skip
+    report.removed.append(path.name)
+
+
+def _unlink_updater(root: Path, runner: Runner, report: UninstallReport) -> None:
+    """Disable the update service, only if it is this instance's."""
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    # Only the watcher runs; systemd refuses to stop the service once its link is gone.
+    linked = [
+        [*options, name]
+        for options, name in ((["--now"], "skyloft-updater.path"), ([], "skyloft-updater.service"))
+        if (config_home / "systemd/user" / name).resolve() == (root / "systemd" / name).resolve()
+    ]
+    if not linked:
+        return
+    for options in linked:
+        argv = ["systemctl", "--user", "disable", *options]
+        done = runner(argv)
+        if done.returncode != 0:
+            raise DeployError(options[-1], f"cannot disable it: {done.stderr.strip()[-300:]}",
+                              f"{' '.join(argv)}, then run this again")  # fmt: skip
+    report.removed.append("update service")
+
+
+def uninstall_instance(
+    root: Path,
+    *,
+    purge: bool = False,
+    runner: Runner | None = None,
+    probe: Callable[[str], bool] = health,
+) -> UninstallReport:
+    """Remove what ``start`` made. The data stays unless ``purge``; backups always stay."""
+    runner = runner or system_runner
+    config = load_config(root)
+    backups = config.backup_path(root).resolve()
+    if purge and any(backups.is_relative_to((root / name).resolve()) for name in OWNED):
+        raise DeployError(backups, "the backups are inside what --purge deletes",
+                          "move them elsewhere first")  # fmt: skip
+    report = UninstallReport()
+    if (root / COMPOSE).is_file():
+        # The volume only holds Caddy's certificates: devices trust them, so keep them too.
+        argv = ["docker", "compose", "-f", COMPOSE, "down", "--remove-orphans"]
+        done = runner([*argv, *(["--volumes"] if purge else [])], cwd=root)
+        if done.returncode != 0:
+            raise DeployError(root / COMPOSE, "`docker compose down` failed, nothing was deleted: "
+                              f"{(done.stderr or done.stdout).strip()[-500:]}",
+                              "`skyloft doctor` checks Docker")  # fmt: skip
+        report.removed.append("containers")
+    elif purge and config.proxy == "caddy":
+        # An earlier uninstall kept it. Docker refuses when another instance uses it.
+        runner(["docker", "volume", "rm", "--force", f"skyloft-{config.name}_caddy-data"])
+    if purge and probe(f"http://{LOOPBACK}:{config.port}/api/health"):
+        raise DeployError(root, f"a core still answers on {LOOPBACK}:{config.port}",
+                          "stop it first: its data would vanish under it")  # fmt: skip
+    _unlink_updater(root, runner, report)
+    for name in GENERATED:
+        _remove(root / name, report)
+    _remove(root / "systemd", report)
+    if purge:
+        cache = config.cache_path(root)
+        for name in OWNED:  # the settings last: a failure can be run again
+            _remove(root / name, report)
+        if cache.is_dir():
+            report.left.append(cache)
+        # Never a file this command does not know, and an empty folder says nothing.
+        if backups.is_dir() and backups.is_relative_to(root) and not any(backups.iterdir()):
+            backups.rmdir()
+        elif backups.is_dir() and not backups.is_relative_to(root):
+            report.left.append(backups)
+        entries = sorted(root.iterdir())
+        report.left += [entry for entry in entries if entry not in report.left]
+        if not entries:
+            root.rmdir()
+    return report
+
+
 def restart_instance(root: Path, *, runner: Runner | None = None, **options: Any) -> StartReport:
     """Stop, then start; nothing stops when ``start`` could not bring it back."""
     start_instance(root, runner=runner, dry_run=True)

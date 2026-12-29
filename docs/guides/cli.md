@@ -10,6 +10,7 @@ the commands, the read commands that take `--json`, completion and the exit code
 | `skyloft init [--listen <address>] [--hostname <name>]` | Write a deployment root (`skyloft.toml`); private addresses only, see deploy.md. Asks at a terminal the first time; `--no-ask` never does. |
 | `skyloft start [--dry-run]` | Start the instance or apply what changed: preflight, generate Compose, pull, health gate. |
 | `skyloft stop`, `skyloft restart` | Stop the core and its modules; containers and data stay. `restart` checks first that it can start again. |
+| `skyloft uninstall [--purge]` | Remove the containers and generated files; the data stays. `--purge` deletes it too, after you type the instance name. Backups always stay. |
 | `skyloft logs [-f] [--tail N] [--all]` | What the core wrote; `--all` adds Caddy and the modules' containers. |
 | `skyloft status [--json]` | Running or not, address, version, containers, what `start` would apply. |
 | `skyloft update [VERSION] [--from-request]` | Snapshot, new image, health gate; rolls back on failure. |
