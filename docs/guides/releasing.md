@@ -18,13 +18,16 @@ skyloft module keygen --out official.key
 
 1. `docs/plan/STATUS.md` has nothing in progress for the release; CI is green on `main`.
 2. Bump `version` in `pyproject.toml` (and `SDK_VERSION` in `skyloft/__init__.py` if the
-   SDK changed: minor for additions, major for removals).
+   SDK changed: minor for additions, major for removals). Describe the version in
+   `CHANGELOG.md`: its section becomes the text of the release.
 3. `uv run python scripts/scan_personal_data.py --history` is clean.
 4. Tag `vX.Y.Z` and push the tag. `.github/workflows/release.yml` then:
+   - refuses a tag that is not the version in the code, or has no changelog section;
    - runs the tests and the personal-data scan;
    - builds the wheel and sdist;
-   - packs `hello` with the official key and publishes it into a static registry
-     (`registry.tar.gz`);
+   - packs `hello` with the official key, checks that the core accepts it as `official`, and
+     publishes it into a static registry (`registry.tar.gz`). Without the secret it stops
+     here, before anything is public: add it and run the job again;
    - pushes `ghcr.io/<owner>/skyloft:<tag>`;
    - attaches everything to the GitHub release.
 5. Unpack `registry.tar.gz` into the `skyloft-registry` repository and push it. Its

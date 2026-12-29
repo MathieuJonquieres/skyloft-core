@@ -55,9 +55,10 @@ from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
 from skyloft.core.secrets import SecretStore
 from skyloft.core.services import CoreServicesRegistry
-from skyloft.core.settings import SettingsRegistry
+from skyloft.core.settings import INSTANCE, SettingsRegistry
 from skyloft.core.storage import Storage
 from skyloft.core.upgrade import snapshot_before_upgrade
+from skyloft.core.upkeep import Upkeep
 from skyloft.core.uploads import BodyLimitMiddleware, Uploads
 from skyloft.core.webhooks import ReplayCache
 from skyloft.shell import mount_shell
@@ -121,12 +122,15 @@ def create_app(
     audit = AuditLog(core_db_path(settings.state_root))
     secrets = SecretStore.open(settings.state_root)
     secrets.audit = audit
-    if last_snapshot(settings.state_root) and restore_test_due(settings.state_root):
+    settings_registry = SettingsRegistry(core_db_path(settings.state_root))
+    instance = settings_registry.get(INSTANCE)
+    drill = timedelta(days=instance["restore_test_days"])
+    if last_snapshot(settings.state_root) and restore_test_due(settings.state_root, drill):
         log.warning(
-            "backup: no successful restore test in the last 30 days; "
+            f"backup: no successful restore test in the last {drill.days} days; "
             "a backup nobody restored is not a backup (skyloft backup verify)"
         )
-    for info in secrets.expiring():
+    for info in secrets.expiring(timedelta(days=instance["secret_expiry_warning_days"])):
         state = "expired" if info.expired() else "expires"
         log.warning("secret '%s' (%s) %s at %s", info.name, info.scope, state, info.expires_at)
 
@@ -154,7 +158,6 @@ def create_app(
     badges = Badges(events)
     sockets = SocketRegistry()
     storage = Storage(core_db_path(settings.state_root))
-    settings_registry = SettingsRegistry(core_db_path(settings.state_root))
     notifications = CoreNotifications(core_db_path(settings.state_root), events, settings_registry)
     contracts.provide("notifications.transport", notifications, source="core")
     uploads = Uploads(
@@ -203,12 +206,14 @@ def create_app(
         scheduler.start()
         background.start()
         release = asyncio.create_task(_release_loop(notifications), name="skyloft-quiet-hours")
+        upkeep = Upkeep(settings.state_root, settings.backup_root, settings_registry, notifications)
+        keep = asyncio.create_task(_upkeep_loop(upkeep), name="skyloft-upkeep")
         watch = asyncio.create_task(_watch_containers(loader, registry), name="skyloft-health")
         try:
             yield
         finally:
             await background.stop()  # first: it may still queue jobs or publish
-            for task in (release, watch):
+            for task in (release, watch, keep):
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
@@ -314,6 +319,16 @@ async def _release_loop(notifications: CoreNotifications, every: float = 60.0) -
             await asyncio.to_thread(notifications.release_held)
         except Exception:  # a delivery problem must never stop the loop
             log.exception("notifications: releasing held messages failed")
+
+
+async def _upkeep_loop(upkeep: Upkeep, every: float = 900.0) -> None:
+    """Daily backup and reminders. The first pass waits: a start is never slowed down."""
+    while True:
+        await asyncio.sleep(every)
+        try:
+            await asyncio.to_thread(upkeep.run)
+        except Exception:  # maintenance must never stop the core
+            log.exception("upkeep: the pass failed; next one in %d min", every // 60)
 
 
 async def _watch_containers(loader: ModuleLoader, registry: ModuleRegistry, every: float = 30.0):

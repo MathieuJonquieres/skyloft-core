@@ -143,7 +143,8 @@ def test_corrupted_archive_is_detected(instance: Path, tmp_path: Path) -> None:
 
 
 def test_restore_test_records_success_and_reminder(instance: Path, tmp_path: Path) -> None:
-    assert backup.restore_test_due(instance)
+    assert not backup.restore_test_due(instance)  # a new instance is given the time
+    assert backup.restore_test_due(instance, now=datetime.now(UTC) + timedelta(days=31))
     snap = backup.snapshot(instance, tmp_path / "backups")
     backup.restore_test(snap.path, instance)
     assert not backup.restore_test_due(instance)

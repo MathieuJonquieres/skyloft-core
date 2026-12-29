@@ -1,0 +1,24 @@
+# Changelog
+
+Versions follow the [compatibility policy](docs/guides/compatibility.md): within 1.x, a
+module that works keeps working.
+
+## 1.0.0
+
+First public release: the core, complete and frozen, without any feature module yet.
+
+- **Install** in one command on Linux (`install.sh`), then `skyloft status`, `stop`, `start`,
+  `logs`, `doctor`, `uninstall`.
+- **Private by design**: an instance answers on this machine, a LAN or a VPN, never on the
+  Internet. It has no login yet: whoever reaches it owns it.
+- **Modules**: signed, checked before install, updated and rolled back with their data. One
+  that fails never stops the core. `skyloft module new` starts yours, the
+  [authoring guide](docs/guides/authoring.md) does the rest.
+- **For modules**: a database each, encrypted secrets, jobs and schedules, live events,
+  notifications, resumable uploads, generated settings, audit, versioned contracts.
+- **Interface** for computer and phone, light and dark, installable.
+- **Backups** every day (the last 7 are kept), with verification and restore; core updates
+  undone when the new version is not healthy.
+
+Known limits: the published image is for `amd64` only (on ARM, install from a clone); backups
+stay on the machine until you copy them elsewhere; the interface is in English; accounts and feature modules come next.

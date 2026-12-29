@@ -1,7 +1,8 @@
 name: release
 
 # On a version tag: wheel and sdist, the container image, and the seed registry (hello),
-# signed with the official key. Steps that need a secret skip when it is absent.
+# signed with the official key. Everything is checked before the first public step, so a run
+# that fails can be started again. A fork has no official key: it releases without registry.
 on:
   push:
     tags: ["v*"]
@@ -19,18 +20,26 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --extra dev --frozen
+      - name: The tag, the version and the changelog agree
+        run: uv run python scripts/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - run: uv run pytest -p no:warnings
       - run: uv run python scripts/scan_personal_data.py
       - run: uv build
       - name: Seed registry (hello), signed with the official key
         env:
           SKYLOFT_OFFICIAL_KEY: ${{ secrets.SKYLOFT_OFFICIAL_KEY }}
+          FORK: ${{ github.event.repository.fork }}
         run: |
-          if [ -z "$SKYLOFT_OFFICIAL_KEY" ]; then echo "no official key: skipped"; exit 0; fi
+          if [ -z "$SKYLOFT_OFFICIAL_KEY" ]; then
+            [ "$FORK" = true ] && { echo "no official key: skipped"; exit 0; }
+            echo "::error::the repository secret SKYLOFT_OFFICIAL_KEY is missing (docs/guides/releasing.md)"
+            exit 1
+          fi
           printf '%s\n' "$SKYLOFT_OFFICIAL_KEY" > "$RUNNER_TEMP/official.key"
           uv run skyloft module pack modules/hello --key "$RUNNER_TEMP/official.key" --out dist/modules
           rm "$RUNNER_TEMP/official.key"
           for artifact in dist/modules/*.tar.gz; do
+            uv run skyloft module verify "$artifact" --trust official
             uv run skyloft registry publish "$artifact" --dir dist/registry
           done
           tar -czf dist/registry.tar.gz -C dist registry
@@ -50,6 +59,7 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.ref_name }}
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             dist/*.whl
             dist/*.tar.gz

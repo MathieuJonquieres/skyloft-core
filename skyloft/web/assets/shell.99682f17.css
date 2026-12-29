@@ -592,6 +592,17 @@ a.sky-card .sky-icon {
   inset-inline-start: -100vw;
 }
 
+/* A module's plain form is spaced like a Stack; its own class or rule wins. */
+:where(form:not([class])) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sky-space);
+}
+
+:where(form:not([class]) > button) {
+  align-self: flex-start;
+}
+
 .sky-field,
 .settings-form label {
   display: grid;

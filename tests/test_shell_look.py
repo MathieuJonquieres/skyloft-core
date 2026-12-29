@@ -186,3 +186,17 @@ def test_no_page_is_wider_than_a_phone(tmp_path: Path, view: str) -> None:
         page_expect()(page.locator("h1:visible")).to_be_visible()
         page.wait_for_load_state("load")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+def test_a_plain_form_does_not_glue_its_button_to_the_field(tmp_path: Path) -> None:
+    with live_server(instance(tmp_path)) as url, browser_page() as page:
+        page.goto(url + "/#/m/demo/main")
+        page.locator(".sky-title").first.wait_for()
+        gap = page.evaluate("""() => {
+          const form = document.createElement('form');
+          form.innerHTML = '<label class="sky-field">Item<input></label><button>Add</button>';
+          document.querySelector('main').append(form);
+          const [field, button] = form.children;
+          return button.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+        }""")
+        assert gap >= 8

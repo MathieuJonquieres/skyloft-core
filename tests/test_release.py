@@ -6,6 +6,7 @@ import functools
 import importlib.util
 import shutil
 import threading
+import tomllib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -134,3 +135,45 @@ def test_contributing_and_release_docs_exist() -> None:
     contributing = (REPO / "CONTRIBUTING.md").read_text()
     assert "scan_personal_data.py" in contributing and "authoring guide" in contributing
     assert "SKYLOFT_OFFICIAL_KEY" in (REPO / "docs" / "guides" / "releasing.md").read_text()
+
+
+def test_the_release_notes_follow_the_tag() -> None:
+    from skyloft import __version__
+
+    spec = importlib.util.spec_from_file_location("notes", REPO / "scripts" / "release_notes.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    text = module.notes(f"v{__version__}")
+    assert text and "](docs/" not in text  # a release page needs absolute links
+    for tag in ("v0.0.1", __version__):
+        with pytest.raises(SystemExit, match="hint: bump it"):
+            module.notes(tag)
+
+
+def test_the_release_stops_before_anything_is_public() -> None:
+    text = (REPO / ".github" / "workflows" / "release.yml").read_text()
+    public = text.index("docker/login-action")
+    for step in (
+        "release_notes.py",
+        "pytest",
+        "SKYLOFT_OFFICIAL_KEY is missing",
+        "--trust official",
+    ):
+        assert 0 < text.index(step) < public, step
+
+
+def test_the_source_archive_names_what_it_ships() -> None:
+    config = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    names = config["tool"]["hatch"]["build"]["targets"]["sdist"]["only-include"]
+    assert {"skyloft", "CHANGELOG.md"} <= set(names)
+    assert all((REPO / name).exists() for name in names)
+
+
+def test_packing_twice_gives_the_same_bytes(tmp_path: Path, official, monkeypatch) -> None:
+    key, ring = official
+    first = pack(REPO / "modules" / "hello", tmp_path / "a", key)
+    monkeypatch.setattr("time.time", lambda: 4_000_000_000.0)
+    again = pack(REPO / "modules" / "hello", tmp_path / "b", key)
+    assert first.read_bytes() == again.read_bytes()
+    publish(first, tmp_path / "registry", ring)
+    publish(again, tmp_path / "registry", ring)  # the next core release does this

@@ -19,7 +19,7 @@ contracts = ["devices.inventory"]
 
 [requires]
 contracts = ["services.registry"]
-skyloft   = ">=0.1,<1"
+skyloft   = "^1.0"
 
 [permissions]
 secrets = ["ssh:*", "wol:*"]

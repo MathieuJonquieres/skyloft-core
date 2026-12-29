@@ -65,6 +65,7 @@ def test_purge_wants_the_name(root: Path, docker: FakeDocker) -> None:
 def test_purge_keeps_backups_and_unknown_files(root: Path, docker: FakeDocker) -> None:
     (root / "backups" / "one.tar.gz").write_text("x")
     (root / "photo.jpg").write_text("x")
+    (root / "trust.toml").write_text("")  # written by `skyloft trust add`: goes too
     done = cli(root, "--purge", answer="home\n")
     assert done.exit_code == 0, done.output
     assert docker.calls[0][-1] == "--volumes"

@@ -136,7 +136,7 @@ def refresh(job):
 
 
 ctx.enqueue("refresh", {"city": "Lyon"})
-ctx.publish("refreshed", {"at": now}, permission="weather:read")  # SSE to the tab
+ctx.publish("weather.refreshed", {"at": now}, permission="weather:read")  # SSE to the tab
 ```
 
 One-shot and dynamic schedules come from code: `ctx.schedule_once`, `ctx.schedule_every`,
@@ -203,6 +203,39 @@ drawn as a switch. For your own rules, use the tokens and never a fixed colour:
 | `--sky-radius`, `--sky-radius-card`, `--sky-shadow`, `--sky-space`, `--sky-touch` | shapes and sizes |
 
 The tab's `icon` in `module.toml` is one of [these names](../planning/module-format.md#icons).
+
+**Data.** Tables go in `backend/migrations/`, one numbered file per change. The core applies
+them at install and update; a file that shipped is never edited, add the next one instead.
+
+```sql
+-- backend/migrations/0001_cities.sql
+CREATE TABLE cities (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+```
+
+`ctx.db()` opens SQLite with rows readable by name. Close it, and open one per request or
+job. Each statement is saved at once; put `BEGIN` and `COMMIT` around those that go together.
+
+```python
+from contextlib import closing
+
+
+@router.post("/cities")
+@permission("weather:write")
+def add_city(body: dict) -> dict:
+    with closing(_ctx.db()) as db:
+        new = db.execute("INSERT INTO cities (name) VALUES (?)", (body["name"],)).lastrowid
+    _ctx.publish("weather.changed", {"id": new}, permission="weather:read")
+    return {"id": new}
+
+
+@router.get("/cities")
+@permission("weather:read")
+def cities() -> list[dict]:
+    with closing(_ctx.db()) as db:
+        return [dict(row) for row in db.execute("SELECT id, name FROM cities ORDER BY name")]
+```
+
+`_ctx` is the context the scaffold keeps when the core calls `register`.
 
 ## 6. Settings and secrets
 

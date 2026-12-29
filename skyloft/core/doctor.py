@@ -117,10 +117,13 @@ def check_schema(state_root: Path) -> Check:
 def check_secrets(state_root: Path) -> Check:
     from skyloft.core.db import core_db_path
     from skyloft.core.secrets import expiring_secrets
+    from skyloft.core.settings import INSTANCE, SettingsRegistry
 
-    due = expiring_secrets(core_db_path(state_root))
+    db = core_db_path(state_root)
+    days = SettingsRegistry(db).get(INSTANCE)["secret_expiry_warning_days"]
+    due = expiring_secrets(db, timedelta(days=days))
     if not due:
-        return Check("secrets", "ok", "no secret expired or expiring within 14 days")
+        return Check("secrets", "ok", f"no secret expired or expiring within {days} days")
     expired = [info for info in due if info.expired()]
     details = [
         f"{info.scope}/{info.name}: {'expired' if info.expired() else 'expires'} {info.expires_at}"
@@ -246,13 +249,23 @@ def check_backups(backup_root: Path, now: datetime | None = None) -> Check:
 
     snapshots = list_snapshots(backup_root) if backup_root.is_dir() else []
     if not snapshots:
-        return Check("backup", "warn", "no snapshot yet", hint="skyloft backup now")
+        return Check(
+            "backup",
+            "warn",
+            "no snapshot yet",
+            hint="skyloft backup now (the core also takes one every day)",
+        )
     now = now or datetime.now(UTC)
     taken = datetime.fromtimestamp(snapshots[-1].stat().st_mtime, UTC)
     age = now - taken
     text = f"latest {snapshots[-1].name}, {age.days} day(s) old"
     if age > BACKUP_MAX_AGE:
-        return Check("backup", "warn", text, hint="skyloft backup now (and schedule it)")
+        return Check(
+            "backup",
+            "warn",
+            text,
+            hint="skyloft backup now; daily ones: Settings, Daily backups to keep",
+        )
     return Check("backup", "ok", text)
 
 

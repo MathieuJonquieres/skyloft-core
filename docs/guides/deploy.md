@@ -18,8 +18,14 @@ command), asks who can reach the instance, and starts it in `~/skyloft`. It asks
 ```
 
 What follows `--` goes to `skyloft init`. A second instance on the same
-machine needs its own directory, port and name (`-- --name office --port 8010`). From a clone the image is built on the machine; once
-releases are published, the script also works alone, through `curl`.
+machine needs its own directory, port and name (`-- --name office --port 8010`).
+
+From a clone the image is built on the machine. Alone, the script uses the published image,
+made for `amd64` machines (on ARM, use a clone):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/MathieuJonquieres/skyloft-core/main/install.sh | sh
+```
 
 By hand, with Docker already there:
 
@@ -89,9 +95,8 @@ too: after a new `start`, enable it again.
 
 ## Image
 
-`[server] image` defaults to the release image of this version. Until releases are
-published, build it from the repository and use it as is (a pull that finds nothing in
-a registry is skipped):
+`[server] image` defaults to the release image of this version. To run your own build
+instead (a pull that finds nothing in a registry is skipped):
 
 ```sh
 docker build -t skyloft:local /path/to/skyloft-core
@@ -163,9 +168,14 @@ for more is refused with the field and a hint.
 
 ## Backups
 
-`init` warns until there are two copies on different media, one offsite (3-2-1). Set
-`[backup] local` to another disk; mounted at `/backups` in the container. Commands typed on
-the host (`skyloft backup now`, `doctor`) read the same setting.
+The core takes a snapshot every day and keeps the last 7 (Settings, **Daily backups to
+keep**; 0 stops them). Those made with `skyloft backup now` or before an update are never
+deleted by it. A failure, or a month without `skyloft backup verify`, shows in the inbox.
+
+They stay on this machine: set `[backup] local` to another disk, and copy that directory to
+another machine from time to time (3-2-1). The master key is not in them: keep
+`state/secrets.key` apart. The directory is mounted at `/backups` in the container; commands
+typed on the host (`skyloft backup now`, `doctor`) read the same setting.
 
 ## A slower disk for what can be rebuilt
 
@@ -180,6 +190,9 @@ cache = "/mnt/hdd/skyloft-cache"
 Then `skyloft start`. `skyloft gc --cache` empties it; add `--dry-run` to see the sizes.
 
 ## Updating the core
+
+An instance installed from a clone runs the image built there: `git pull`, then
+`./install.sh` again. What follows is for an instance on the published image.
 
 From the system page (admins): enter the release number, confirm. The browser only
 leaves a request; the host runs the update, so no command is reachable from a session.

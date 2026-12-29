@@ -87,6 +87,8 @@ pagination where relevant).
 - [x] Backups: consistent snapshot of core DB + module DBs + state dirs, with a manifest of
       schema versions; restore refuses a future schema it cannot migrate. (test_backup)
 - [x] The last successful restore test is recorded; a reminder fires when it is too old. (test_backup)
+- [x] The core takes a snapshot every day, prunes only those, and tells the owner when one
+      fails or no restore was tested for a while. (test_upkeep)
 - [x] Quota accounting hooks (bytes per space, per module) available to modules. (test_storage, test_uploads)
 - [x] Garbage collection for orphan blobs and expired jobs, runnable from the CLI. (test_storage)
 - [x] A module has a directory for data it can rebuild: never in a backup, emptied from the
@@ -150,7 +152,7 @@ pagination where relevant).
 
 ## H. CLI and deployment
 
-- [x] `skyloft init`: instance name, hostname, paths, optional remote, writes
+- [x] `skyloft init`: instance name, hostname, paths, writes
       `skyloft.toml`. (test_deploy, proved on the VM)
 - [x] `skyloft start`: idempotent, `--dry-run`, generates Compose, builds, starts, health
       gate, prints the URL. (test_deploy, proved on the VM)

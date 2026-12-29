@@ -16,7 +16,7 @@ from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from skyloft import MODULE_API, SDK_VERSION
+from skyloft import MODULE_API, SDK_VERSION, __version__
 from skyloft.contracts import CONTRACTS, default_range, default_version, parse_ref
 from skyloft.core.errors import ManifestError
 
@@ -168,6 +168,16 @@ class Requires(_Strict):
     @classmethod
     def _refs(cls, raw: Any) -> Any:
         return _split_refs(raw, default_range)
+
+    @field_validator("skyloft")
+    @classmethod
+    def _core_range(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                SpecifierSet(normalize_sdk(value))
+            except InvalidSpecifier as exc:
+                raise ValueError(f"invalid version range {value!r}: {exc}") from exc
+        return value
 
 
 class Permissions(_Strict):
@@ -441,6 +451,19 @@ def check_compat(manifest: ModuleManifest, path: Path) -> list[str]:
             where, "module.sdk",
             f"requires SDK {manifest.module.sdk} but this core provides {SDK_VERSION}", hint,
         )  # fmt: skip
+    wanted = manifest.requires.skyloft
+    if wanted:
+        core = SpecifierSet(normalize_sdk(wanted))
+        if not core.contains(__version__, prereleases=True):
+            behind = any(
+                s.operator in {">=", ">"} and Version(s.version) > Version(__version__)
+                for s in core
+            )
+            raise ManifestError(
+                where, "requires.skyloft",
+                f"requires Skyloft {wanted} but this core is {__version__}",
+                "upgrade Skyloft" if behind else "install a release of the module made for this core",
+            )  # fmt: skip
     if api < MODULE_API:
         return [
             f"module API v{api} is the previous major: it still loads, support ends with "

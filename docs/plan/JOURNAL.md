@@ -895,3 +895,30 @@ Long details live here, never in the step headings. One section per step, same i
 - Controls are 36 px high with a mouse, 44 px with a finger (`pointer: coarse`).
 - Icons: 107 Lucide shapes in one 23 KB module, shared by the menu and the SDK.
 - `main` is the first group of the menu; it used to follow `dev` or `apps`.
+
+## P04-08
+
+- `skyloft/core/upkeep.py`, one pass every 15 minutes. A snapshot is due a day after the last
+  one of any kind; only those marked `automatic` are pruned, so a manual or pre-upgrade one
+  never disappears.
+- Found while reading the settings before the freeze: `name`, `restore_test_days` and
+  `secret_expiry_warning_days` were shown and stored but read by nothing. They now act: the
+  name in the shell, the two delays in the reminders, the log and `doctor`.
+- `init --remote` and `[backup] remote` were written and never used: removed. An offsite copy
+  is P20-06 (`backup.target`), and adding an option later is a minor change.
+- `skyloft --help` groups commands: instance, data, modules, advanced; `skyloft module --help`
+  separates using a module from writing one.
+
+## P10-05
+
+- The authoring guide was followed again on the VM with a new module (a shopping list: table,
+  setting, tab, badge, job), starting from the public repository: install on 0.1.0, core
+  upgraded to 1.0.0 with the data kept, module updated, rolled back and uninstalled, `doctor`
+  clean, no core patch needed. Done by the maintainer, not by an outside author: the first
+  outside feedback goes into 1.0.x.
+- What it found, now fixed and tested: the guide's `ctx.publish` example was refused by the
+  core, it never showed a table; the documented manifest excluded core 1.0; `[requires]
+  skyloft` was accepted but never checked; `uninstall --purge` left `trust.toml`; a plain form
+  glued its button to the field.
+- The release workflow now stops before anything is public when the tag, the version, the
+  changelog or the official key is wrong.

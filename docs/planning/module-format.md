@@ -61,7 +61,7 @@ contracts = ["devices.inventory@1.0"]    # implemented contracts (version option
 
 [requires]
 contracts = ["services.registry"]        # consumed contracts
-skyloft   = ">=0.1,<1"
+skyloft   = "^1.0"
 
 [permissions]
 secrets = ["ssh:*"]                      # scoped secret reads
@@ -111,7 +111,7 @@ health = "/api/tags"
 | `entry.upstream` | if container | `<service>:<port>` in the fragment; the core proxies `/api/m/<id>/…` to it |
 | `provides.contracts` | no | contracts implemented |
 | `requires.contracts` | no | contracts consumed, `name` or `name@^1.0` (accepted range; default `^<current major>.0`); providers are installed first |
-| `requires.skyloft` | no | minimum core version |
+| `requires.skyloft` | no | range of core versions, e.g. `^1.2`; another core refuses the module and says which side to upgrade |
 | `permissions.*` | yes | declared capabilities; shown by `info`/`audit` |
 | `access` | no | role floor per permission; undeclared routes are operator-only |
 | `ui.entry` | if UI | ESM bundle, `react`/`react-dom` marked external |
