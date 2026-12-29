@@ -123,7 +123,8 @@ skyloft module install accounts     # wizard: create owner, choose providers
 skyloft module uninstall accounts   # confirmation, returns to trusted mode
 ```
 
-`doctor` warns while `trusted` is active on a publicly reachable instance.
+Neither mode is public: the core refuses the Internet
+([ADR-016](../adr/ADR-016-private-network-only.md)).
 
 ## Authentication providers
 

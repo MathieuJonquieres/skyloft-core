@@ -22,6 +22,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import time
 import tomllib
@@ -35,16 +36,19 @@ import yaml
 
 from skyloft import __version__
 from skyloft.core.errors import SkyloftError
+from skyloft.core.private import is_private
 
 CONFIG = "skyloft.toml"
 COMPOSE = "compose.yml"
 CADDYFILE = "Caddyfile"
 FORMAT = 1
+LOOPBACK = "127.0.0.1"
 IMAGE = f"ghcr.io/mathieujonquieres/skyloft:v{__version__}"
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9-]{1,63})*$")
-# Containers reach the core from Docker's private range; the port is only published on
-# loopback, so nothing outside the host can claim to be a proxy.
+# Containers, and a proxy on the host, reach the core from Docker's private range. A LAN in
+# that same range could pretend to be a proxy: it is on the private network already, and an
+# address it invents gains it nothing.
 TRUSTED_PROXIES = "127.0.0.1,::1,172.16.0.0/12"
 # What would take a container module out of its box: host namespaces, more rights, or a file
 # of the host read through another door than `volumes`.
@@ -98,17 +102,23 @@ class InstanceConfig:
     name: str
     hostname: str
     port: int = 8000
-    proxy: str = "caddy"  # or "none": TLS terminated elsewhere (tunnel, existing proxy)
+    proxy: str = "none"  # plain HTTP, or HTTPS made elsewhere (tailscale serve); or "caddy"
     image: str = IMAGE
     backups: str = "backups"  # relative to the root, or absolute (another disk)
     remote: str | None = None  # an offsite target the operator configures (3-2-1)
     cache: str | None = None  # another disk for what can be rebuilt; default state/cache
+    listen: str = LOOPBACK  # a private address of this machine: LAN or VPN, never public
 
     @property
     def url(self) -> str:
         if self.proxy == "caddy":
             return f"https://{self.hostname}"
-        return f"http://127.0.0.1:{self.port}"
+        return f"http://{_bracket(self.listen)}:{self.port}"
+
+    @property
+    def addresses(self) -> list[str]:
+        """Where ports are published: loopback always, for the health gate and the CLI."""
+        return list(dict.fromkeys([LOOPBACK, self.listen]))
 
     def backup_path(self, root: Path) -> Path:
         path = Path(self.backups)
@@ -131,8 +141,10 @@ class InstanceConfig:
             f"hostname = {json.dumps(self.hostname)}",
             "",
             "[server]",
-            f"port = {self.port}          # published on 127.0.0.1 only",
-            f"proxy = {json.dumps(self.proxy)}    # caddy (HTTPS for hostname) or none",
+            "# A private address of this machine (LAN, VPN). A public one is refused.",
+            f"listen = {json.dumps(self.listen)}",
+            f"port = {self.port}",
+            f"proxy = {json.dumps(self.proxy)}    # none, or caddy (HTTPS with its own certificate)",
             f"image = {json.dumps(self.image)}",
             *([f"cache = {json.dumps(self.cache)}"] if self.cache else []),
             "",
@@ -148,6 +160,10 @@ def _validate(config: InstanceConfig, path: Path | str) -> InstanceConfig:
     if not NAME.match(config.name):
         raise DeployError(path, f"instance.name: '{config.name}' is not kebab-case",
                           "e.g. 'home', 1 to 31 characters")  # fmt: skip
+    if is_private(config.listen) is not True:
+        raise DeployError(path, f"server.listen: '{config.listen}' is not a private address",
+                          "Skyloft is never public: use this machine's LAN or VPN address "
+                          "(ip -4 addr), or 127.0.0.1")  # fmt: skip
     if not HOSTNAME.match(config.hostname):
         raise DeployError(path, f"instance.hostname: '{config.hostname}' is not a host name",
                           "the name the browser uses, e.g. skyloft.example.org")  # fmt: skip
@@ -155,7 +171,49 @@ def _validate(config: InstanceConfig, path: Path | str) -> InstanceConfig:
         raise DeployError(path, f"server.port: {config.port} is out of range", "1 to 65535")
     if config.proxy not in ("caddy", "none"):
         raise DeployError(path, f"server.proxy: '{config.proxy}' is unknown", "caddy or none")
+    if is_private(config.hostname) is False:
+        raise DeployError(path, f"instance.hostname: '{config.hostname}' is a public address",
+                          "Skyloft is never public: use a private address or name")  # fmt: skip
     return config
+
+
+def _bracket(address: str) -> str:
+    return f"[{address}]" if ":" in address else address
+
+
+def resolve_host(name: str) -> list[str]:
+    try:
+        return sorted({str(info[4][0]) for info in socket.getaddrinfo(name, None)})
+    except OSError:
+        return []  # unknown here: a name only the clients' DNS or hosts file has
+
+
+def own_address(address: str) -> bool:
+    """Whether this machine holds the address: Docker's own message is hard to read."""
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    try:
+        with socket.socket(family) as probe:
+            probe.bind((address, 0))
+    except OSError:
+        return False
+    return True
+
+
+def public_addresses(config: InstanceConfig) -> list[str]:
+    """Where the instance's name leads outside the private network; empty is right."""
+    return [a for a in resolve_host(config.hostname) if is_private(a) is False]
+
+
+def exposure_problems(config: InstanceConfig) -> list[str]:
+    problems = []
+    if found := public_addresses(config):
+        problems.append(f"hostname: {config.hostname} leads to a public address "
+                        f"({', '.join(found)})\n  hint: point it at {config.listen}, or use the "
+                        "machine's VPN name; Skyloft is never public")  # fmt: skip
+    if not own_address(config.listen):
+        problems.append(f"listen: {config.listen} is not an address of this machine\n"
+                        "  hint: `ip -4 addr` lists them; is the VPN up?")  # fmt: skip
+    return problems
 
 
 def load_config(root: Path) -> InstanceConfig:
@@ -175,7 +233,8 @@ def load_config(root: Path) -> InstanceConfig:
             name=instance["name"],
             hostname=instance["hostname"],
             port=int(server.get("port", 8000)),
-            proxy=server.get("proxy", "caddy"),
+            proxy=server.get("proxy", "none"),
+            listen=server.get("listen", LOOPBACK),
             image=server.get("image", IMAGE),
             backups=backup.get("local", "backups"),
             remote=backup.get("remote") or None,
@@ -199,20 +258,26 @@ def init_instance(
     root: Path,
     *,
     name: str,
-    hostname: str,
+    hostname: str | None = None,
     port: int = 8000,
-    proxy: str = "caddy",
+    proxy: str = "none",
+    listen: str = LOOPBACK,
     backups: str = "backups",
     remote: str | None = None,
     cache: str | None = None,
     change_hostname: bool = False,
 ) -> InitReport:
     """Write ``skyloft.toml`` and the empty layout. Safe to run again."""
+    path = root / CONFIG
+    if hostname is None:  # none given: keep the one in place, else the address itself
+        if path.is_file():
+            hostname = load_config(root).hostname
+        else:
+            hostname = "localhost" if listen == LOOPBACK or ":" in listen else listen
     config = _validate(
-        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote, cache), root / CONFIG
+        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote, cache, listen), path
     )
     report = InitReport(root)
-    path = root / CONFIG
     if path.is_file():
         old = load_config(root)
         if old.hostname != hostname and not change_hostname:
@@ -245,6 +310,10 @@ def init_instance(
         if not target.exists():
             target.mkdir(parents=True, mode=0o700 if directory == "state" else 0o755)
             report.written.append(f"{directory}/")
+    if listen != LOOPBACK:
+        report.warnings.append(
+            f"network: there is no login yet; whoever reaches {listen} owns this instance"
+        )
     if not remote:
         report.warnings.append(
             "backups: one copy only; add [backup] remote (offsite) to meet 3-2-1"
@@ -370,7 +439,11 @@ def render_compose(
             HOST_ROOT: str(host_root),
         },
         "volumes": ["./:/data"],
-        "ports": [f"127.0.0.1:{config.port}:8000"],
+        # Behind Caddy, only Caddy is reachable from the network.
+        "ports": [
+            f"{_bracket(address)}:{config.port}:8000"
+            for address in (config.addresses if config.proxy == "none" else [LOOPBACK])
+        ],
         "networks": ["skyloft"],
         "security_opt": ["no-new-privileges:true"],
         # Modules load at boot: another lock makes Compose recreate the core.
@@ -389,7 +462,11 @@ def render_compose(
         services["caddy"] = {
             "image": "caddy:2",
             "restart": "unless-stopped",
-            "ports": ["80:80", "443:443", "443:443/udp"],
+            "ports": [
+                f"{_bracket(address)}:{port}"
+                for address in config.addresses
+                for port in ("80:80", "443:443", "443:443/udp")
+            ],
             "volumes": [f"./{CADDYFILE}:/etc/caddy/Caddyfile:ro", "caddy-data:/data"],
             "networks": ["skyloft"],
             "depends_on": ["skyloft"],
@@ -486,8 +563,12 @@ def deployment_state(root: Path) -> DeploymentState | None:
 
 def render_caddyfile(config: InstanceConfig) -> str:
     return (
-        "# Generated by `skyloft start`. Caddy obtains and renews the certificate.\n"
+        "# Generated by `skyloft start`. No public authority can check a private name:\n"
+        "# Caddy signs the certificate itself. docs/guides/deploy.md: trust it once.\n"
+        # A browser given an address, not a name, does not say which site it wants.
+        f"{{\n\tdefault_sni {config.hostname}\n}}\n"
         f"{config.hostname} {{\n"
+        "\ttls internal\n"
         "\tencode zstd gzip\n"
         "\treverse_proxy skyloft:8000\n"
         "}\n"
@@ -578,11 +659,11 @@ def start_instance(
     runner = runner or system_runner  # looked up at call time: tests swap it
     config = load_config(root)
     report = StartReport(url=config.url, dry_run=dry_run)
-    problems = preflight(root, runner)
+    problems = preflight(root, runner) + exposure_problems(config)
     if problems:
         raise DeployError(root, "preflight failed\n" + "\n".join(problems),
                           "fix the lines above, then run `skyloft start` again")  # fmt: skip
-    report.steps.append("preflight: docker, compose and lock ok")
+    report.steps.append("preflight: docker, compose, lock and private network ok")
     uid = os.getuid() if uid is None else uid
     gid = os.getgid() if gid is None else gid
     _write(root / COMPOSE, render_compose(root, config, uid, gid), report, dry_run)

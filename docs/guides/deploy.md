@@ -1,6 +1,6 @@
 # Deploying an instance
 
-One machine, Docker and a name the browser will use. `skyloft init` writes the
+One machine with Docker, on a private network. `skyloft init` writes the
 deployment root; `skyloft start` turns it into running containers, then checks that
 the core is healthy. Both are safe to run again.
 
@@ -8,7 +8,7 @@ the core is healthy. Both are safe to run again.
 # the `skyloft` command (not on PyPI yet: from the repository)
 uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/skyloft-core"
 mkdir /srv/skyloft && cd /srv/skyloft
-skyloft init --hostname skyloft.example.org --backups /mnt/usb/skyloft
+skyloft init --backups /mnt/usb/skyloft   # this machine only; --listen for the network
 skyloft start --dry-run         # the plan: files to write, commands to run
 skyloft start                   # preflight, compose.yml, pull, up -d, health gate
 skyloft status                  # running or not, address, version, containers
@@ -48,13 +48,35 @@ docker build -t skyloft:local /path/to/skyloft-core
 # skyloft.toml → [server] image = "skyloft:local"
 ```
 
-## Hostname and HTTPS
+## Private network, name and HTTPS
 
-Passkeys are bound to the hostname: choose the final one. `init` refuses to change it
-without `--change-hostname`. With `proxy = "caddy"` (the default) Caddy obtains the
-certificate; ports 80 and 443 must reach the machine and the name must resolve to it.
-With `proxy = "none"`, terminate TLS elsewhere (a tunnel, an existing proxy) and point
-it at `127.0.0.1:<port>`. The core's port is only ever published on loopback.
+An instance is never public ([ADR-016](../adr/ADR-016-private-network-only.md)), and it has
+no login yet: whoever reaches it owns it. Choose who can:
+
+| You want | Do |
+|---|---|
+| This machine only (default) | `skyloft init` |
+| Your Tailscale network, with HTTPS | `skyloft init --hostname <machine>.<tailnet>.ts.net`, then `tailscale serve --bg 8000` on the host |
+| The LAN or another VPN | `skyloft init --listen 192.168.1.20` (this machine's address) |
+| The same with HTTPS | add `--proxy caddy --hostname sky.lan`; the name must lead to that address |
+
+`listen` accepts private addresses only. `start` also refuses a hostname that leads to a
+public address, and the core refuses visitors from the Internet even if a router or a
+tunnel lets them in. Do not use `tailscale funnel` nor forward a port.
+
+The core answers to addresses, names without a dot, private suffixes (`.lan`, `.local`,
+`.internal`, `.ts.net`…) and `[instance] hostname`. Any other name gets `unknown_host`.
+
+Without HTTPS the browser disables some features (installable app, clipboard, push);
+`doctor` lists them. With `proxy = "caddy"`, Caddy signs with its own authority, because no
+public one can check a private name. Trust it once on each device:
+
+```sh
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .
+```
+
+Passkeys will be bound to the hostname: choose the final one. `init` refuses to change it
+without `--change-hostname`.
 
 ## Docker
 

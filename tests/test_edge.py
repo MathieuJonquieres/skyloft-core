@@ -17,7 +17,7 @@ from skyloft.core.edge import ProxyHeadersMiddleware, parse_trusted, secure_cont
 from tests.helpers import MINIMAL, modules_root, settings_for, write_module
 
 PROXY = ("127.0.0.1", 40000)
-FORWARDED = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "sky.example"}
+FORWARDED = {"X-Forwarded-Proto": "https", "X-Forwarded-Host": "sky.lan"}
 
 
 def make_app(tmp_path: Path):
@@ -34,8 +34,8 @@ def test_forwarded_headers_from_the_proxy_are_honoured(tmp_path: Path) -> None:
 
 
 def test_forwarded_headers_from_anyone_else_are_ignored(tmp_path: Path) -> None:
-    client = TestClient(make_app(tmp_path), client=("203.0.113.9", 40000))
-    response = client.get("/api/health", headers={**FORWARDED, "Host": "sky.example"})
+    client = TestClient(make_app(tmp_path), client=("192.168.1.9", 40000))
+    response = client.get("/api/health", headers={**FORWARDED, "Host": "sky.lan"})
     assert response.json() == {
         "status": "ok",
         "version": response.json()["version"],
@@ -58,8 +58,8 @@ def test_forwarded_for_names_the_real_client() -> None:
     app = ProxyHeadersMiddleware(inner, trusted="127.0.0.1,10.0.0.0/8")
     hops = {"X-Forwarded-For": "198.51.100.7, 10.0.0.2"}
     assert TestClient(app, client=PROXY).get("/", headers=hops).json()["client"] == "198.51.100.7"
-    spoofed = TestClient(app, client=("203.0.113.9", 1)).get("/", headers=hops)
-    assert spoofed.json()["client"] == "203.0.113.9"
+    spoofed = TestClient(app, client=("192.168.1.9", 1)).get("/", headers=hops)
+    assert spoofed.json()["client"] == "192.168.1.9"
 
 
 def test_every_response_carries_the_security_headers(tmp_path: Path) -> None:
@@ -134,11 +134,11 @@ def test_trusted_proxies_are_validated() -> None:
 @pytest.mark.parametrize(
     ("scheme", "host", "secure"),
     [
-        ("https", "sky.example", True),
+        ("https", "sky.lan", True),
         ("http", "localhost:8000", True),
         ("http", "127.0.0.1:8000", True),
         ("http", "[::1]:8000", True),
-        ("http", "sky.example", False),
+        ("http", "sky.lan", False),
         ("http", "192.0.2.4:8000", False),
     ],
 )

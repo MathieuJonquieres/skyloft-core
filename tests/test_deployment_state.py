@@ -46,7 +46,7 @@ def relock(root: Path) -> None:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     root = tmp_path / "instance"
-    init_instance(root, name="home", hostname="sky.example.org", port=8001)
+    init_instance(root, name="home", hostname="sky.example.org", port=8001, proxy="caddy")
     run_make(root)
     return root
 
@@ -82,7 +82,7 @@ def test_an_edited_setting_is_named(root: Path) -> None:
 
 def test_the_command_survives_a_space_in_the_path(tmp_path: Path) -> None:
     root = tmp_path / "my instance"
-    init_instance(root, name="home", hostname="sky.example.org")
+    init_instance(root, name="home", hostname="sky.example.org", proxy="caddy")
     run_make(root)
     edit(root, "port = 8000", "port = 8002")
     assert deployment_state(root).command == f"cd '{root}' && skyloft start"
@@ -223,7 +223,7 @@ def test_a_container_module_installs_unless_its_fragment_is_unsafe(
     tmp_path: Path, monkeypatch, extra: str, accepted: bool
 ) -> None:
     root, source = tmp_path / "root", tmp_path / "container-fake"
-    init_instance(root, name="home", hostname="sky.example.org")
+    init_instance(root, name="home", hostname="sky.example.org", proxy="caddy")
     shutil.copytree(Path(__file__).parent / "fixtures" / "modules" / "container-fake", source)
     fragment = source / "compose.yaml"
     fragment.write_text(fragment.read_text() + extra)

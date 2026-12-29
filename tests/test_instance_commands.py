@@ -25,7 +25,7 @@ DOWN = [{**row, "State": "exited", "Health": ""} for row in UP]
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     root = tmp_path / "instance"
-    init_instance(root, name="home", hostname="sky.example.org", port=8001)
+    init_instance(root, name="home", hostname="sky.example.org", port=8001, proxy="caddy")
     return root
 
 
