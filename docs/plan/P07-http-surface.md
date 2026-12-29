@@ -46,3 +46,9 @@ public share link without owning any of the plumbing.
 - **Verify**: readiness flips on a failed dependency; metrics 404 unless enabled.
 - **Notes**: Gate J. No telemetry, ever. `test_observability.py`; `SKYLOFT_METRICS=true`
   enables Prometheus text at `/api/system/metrics`.
+
+### P07-08 ⬜ User files served in a sandbox (deps: P07-01, P07-06)
+- **Do**: `file_response` and `stream_response` send `Content-Security-Policy: sandbox` with
+  no script source.
+- **Verify**: in a browser, an uploaded HTML page opened inline runs no script.
+- **Notes**: From the v1 delta; threat T6 relied on the shell's CSP, which does not cover files.

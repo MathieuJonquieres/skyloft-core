@@ -89,6 +89,8 @@ pagination where relevant).
 - [x] The last successful restore test is recorded; a reminder fires when it is too old. (test_backup)
 - [x] Quota accounting hooks (bytes per space, per module) available to modules. (test_storage, test_uploads)
 - [x] Garbage collection for orphan blobs and expired jobs, runnable from the CLI. (test_storage)
+- [ ] A module has a directory for data it can rebuild: never in a backup, emptied from the
+      CLI, movable to another disk. → P04-07
 
 ## E. Events, jobs, scheduling
 
@@ -103,6 +105,8 @@ pagination where relevant).
       (test_notifications)
 - [x] Job events reach the UI (queued, running, failed, done) without polling. (test_system_page)
 - [x] A job survives a core restart and resumes or fails with a reason, never disappears. (test_jobs)
+- [ ] Supervised background tasks: started with the core, restarted with backoff after a
+      crash, stopped cleanly, visible on the system page. → P05-08
 
 ## F. HTTP surface
 
@@ -121,6 +125,7 @@ pagination where relevant).
 - [x] Static assets for modules served from the module namespace with cache headers and
       immutable hashing. (test_edge)
 - [x] Rate limiting per principal and per public token, with a documented default. (test_public_routes)
+- [ ] A user's file served inline can never run a script in the shell's origin. → P07-08
 
 ## G. Web shell and UI SDK
 
@@ -138,6 +143,8 @@ pagination where relevant).
 - [x] A new shell build is detected and a reload is offered, never swapped silently. (test_pwa)
 - [x] Audience filtering: a guest never receives the bundle of a tab they cannot open. (test_system_page)
 - [x] Theme (light/dark) and accessibility baseline (focus, labels, contrast). (test_system_page)
+- [ ] A module sets a badge on its tab, live, for everyone or for one principal. → P03-08
+- [ ] A link below a tab opens the object it names; the tab receives the rest of the path. → P03-08
 
 ## H. CLI and deployment
 
@@ -157,6 +164,10 @@ pagination where relevant).
 - [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
       health gate and rollback; the browser never gets a shell on the host. Code done
       (test_instance_update); the run on the VM → P08-10
+- [ ] The core tells when the generated deployment is out of date and names the command
+      (system page, `doctor`). → P08-12
+- [ ] The whole deployment path runs against a real Docker in CI, on a disposable
+      machine. → P08-11
 
 ## I. Lifecycle and distribution
 
