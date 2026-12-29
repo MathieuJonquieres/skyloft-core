@@ -16,7 +16,7 @@ git clone https://github.com/MathieuJonquieres/skyloft-core && cd skyloft-core
 ```
 
 From the instance's directory (`~/skyloft`): `skyloft status`, `stop`, `start`, `logs`,
-`module install`. See [deploying](docs/guides/deploy.md).
+`update`, `module install`. See [deploying](docs/guides/deploy.md).
 
 ## Status
 

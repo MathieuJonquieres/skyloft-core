@@ -187,3 +187,117 @@ def test_the_system_page_offers_the_update(deployed: Path) -> None:
         page.click("dialog button[value='yes']")
         expect(page.locator("[data-instance='pending']")).to_contain_text("9.9.9")
     assert (deployed / REQUEST).is_file()
+
+
+# -- `skyloft update` alone: the latest release -------------------------------------------
+
+
+@pytest.fixture
+def latest(monkeypatch):
+    """GitHub, the core's answer and this command's upgrade, all replaced."""
+    import skyloft.cli as cli_module
+    import skyloft.deploy as deploy
+    import skyloft.release as release
+
+    seen = {"core": "1.0.0", "command": "1.0.0", "tag": "v1.2.0", "updated": [], "upgraded": []}
+    body = "- **New**: something\r\n- more"
+    monkeypatch.setattr(
+        release, "_fetch", lambda _url: json.dumps({"tag_name": seen["tag"], "body": body}).encode()
+    )
+    monkeypatch.setattr(deploy, "core_version", lambda _url: seen["core"])
+    monkeypatch.setattr(deploy, "system_runner", FakeDocker())
+
+    def update(root, version, **_kw):
+        seen["updated"].append(version)
+        return {"state": seen.get("state", "done"), "steps": [f"running {version}"]}
+
+    monkeypatch.setattr(deploy, "run_update", update)
+    monkeypatch.setattr(release, "upgrade_command", lambda v: seen["upgraded"].append(v))
+
+    def run(root: Path, *args: str, answer: str = ""):
+        monkeypatch.setattr(cli_module, "__version__", seen["command"])
+        return CliRunner().invoke(cli, ["update", *args, "--dir", str(root)], input=answer)
+
+    seen["run"] = run
+    return seen
+
+
+def test_update_alone_gets_the_latest_release(deployed: Path, latest) -> None:
+    done = latest["run"](deployed, answer="y\n")
+    assert done.exit_code == 0, done.output
+    assert "Skyloft 1.2.0 is available; this instance runs 1.0.0" in done.output
+    assert "**New**: something" in done.output and "/releases/tag/v1.2.0" in done.output
+    assert latest["updated"] == latest["upgraded"] == ["1.2.0"]
+
+
+def test_nothing_changes_without_a_yes(deployed: Path, latest) -> None:
+    refused = latest["run"](deployed, answer="n\n")
+    assert refused.exit_code == 1 and "nothing was changed" in refused.output
+    silent = latest["run"](deployed)
+    assert silent.exit_code == 1 and "hint: skyloft update --yes" in silent.output
+    assert latest["updated"] == latest["upgraded"] == []
+    assert latest["run"](deployed, "--yes").exit_code == 0 and latest["updated"] == ["1.2.0"]
+
+
+def test_already_on_the_latest(deployed: Path, latest) -> None:
+    latest["tag"] = "v1.0.0"
+    done = latest["run"](deployed)
+    assert done.exit_code == 0 and done.output == "Skyloft 1.0.0 is the latest version\n"
+
+
+def test_only_the_command_is_behind(deployed: Path, latest) -> None:
+    latest["core"] = "1.2.0"
+    assert latest["run"](deployed, "--yes").exit_code == 0
+    assert latest["updated"] == [] and latest["upgraded"] == ["1.2.0"]
+
+
+def test_a_rolled_back_core_keeps_the_command(deployed: Path, latest) -> None:
+    latest["state"] = "rolled_back"
+    assert latest["run"](deployed, "--yes").exit_code == 1 and latest["upgraded"] == []
+
+
+def test_offline_the_message_says_what_to_do(deployed: Path, latest, monkeypatch) -> None:
+    import skyloft.release as release
+
+    def offline(_url):
+        raise OSError("no route to host")
+
+    monkeypatch.setattr(release, "_fetch", offline)
+    done = latest["run"](deployed, "--yes")
+    assert done.exit_code == 1 and "no route to host" in done.output
+    assert "hint: check the network" in done.output and latest["updated"] == []
+
+
+def test_an_image_built_from_a_clone_moves_to_the_published_one(deployed: Path, latest) -> None:
+    init_instance(deployed, name="home", hostname="skyloft.example.org", image="skyloft:local")
+    assert "published one" in latest["run"](deployed, "--yes").output
+    assert image_for("skyloft:local", "1.2.0") == "ghcr.io/mathieujonquieres/skyloft:v1.2.0"
+
+
+def test_the_published_image_is_refused_on_another_processor(deployed: Path, monkeypatch) -> None:
+    monkeypatch.setattr("skyloft.deploy.platform.machine", lambda: "aarch64")
+    before = (deployed / "skyloft.toml").read_text()
+    status = run_update(deployed, "9.9.9", runner=FakeDocker(), probe=lambda _u: True)
+    assert status["state"] == "failed" and "git pull" in " ".join(status["steps"])
+    assert (deployed / "skyloft.toml").read_text() == before
+
+
+def test_the_command_is_replaced_only_when_uv_installed_it(tmp_path: Path, monkeypatch) -> None:
+    from skyloft.deploy import DeployError
+    from skyloft.release import upgrade_command
+
+    calls = []
+    code = 0
+
+    def run(argv, **_kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, code, "", "no space")
+
+    monkeypatch.setattr("skyloft.release.shutil.which", lambda *_a, **_k: "/usr/bin/uv")
+    assert upgrade_command("1.2.0", prefix=tmp_path, run=run) is None and calls == []
+    (tmp_path / "uv-receipt.toml").write_text("")
+    assert upgrade_command("1.2.0", prefix=tmp_path, run=run) == tmp_path / "bin" / "skyloft"
+    assert calls[0][-1].endswith("/v1.2.0/skyloft-1.2.0-py3-none-any.whl")
+    code = 1
+    with pytest.raises(DeployError, match="no space"):
+        upgrade_command("1.2.0", prefix=tmp_path, run=run)

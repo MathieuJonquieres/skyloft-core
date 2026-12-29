@@ -304,7 +304,8 @@ def status_command(
 
 @app.command("update", rich_help_panel="Instance")
 def update_command(
-    version: str | None = typer.Argument(None, help="Release to run, e.g. 1.0.1"),
+    version: str | None = typer.Argument(None, help="Release to run (default: the latest)"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask before updating"),
     from_request: bool = typer.Option(
         False, "--from-request", help="Take the version an admin requested in the shell"
     ),
@@ -313,7 +314,7 @@ def update_command(
     ),
     gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
 ) -> None:
-    """Update the core: snapshot, new image, health gate; on failure, everything back."""
+    """Update Skyloft to the latest release; the data is saved first, a failure is undone."""
     import json
 
     from skyloft.deploy import REQUEST, run_update
@@ -326,15 +327,85 @@ def update_command(
             return
         version = json.loads(path.read_text(encoding="utf-8"))["version"]
         path.unlink()  # consumed: the path unit must not fire again
+    core_is_current = False
     if not version:
-        raise _fail(Exception("version: missing\n  hint: skyloft update 1.0.1"), ExitCode.USAGE)
+        version, core_is_current = _choose_latest(root, yes)
+    if not core_is_current:
+        try:
+            status = run_update(root, version, gate_seconds=gate)
+        except SkyloftError as exc:
+            raise _fail(exc) from None
+        for step in status["steps"]:
+            typer.echo(step)
+        if status["state"] != "done":
+            raise typer.Exit(ExitCode.FAILED)
+    _update_this_command(root, version)
+
+
+def _choose_latest(root: Path, yes: bool) -> tuple[str, bool]:
+    """The latest release, once accepted, and whether the core already runs it."""
+    from packaging.version import InvalidVersion, Version
+
+    from skyloft.deploy import LOCAL_IMAGE, instance_status, load_config
+    from skyloft.release import latest_release
+
     try:
-        status = run_update(root, version, gate_seconds=gate)
+        latest = latest_release()
+        image = load_config(root).image
+        core = instance_status(root).core
     except SkyloftError as exc:
         raise _fail(exc) from None
-    for step in status["steps"]:
-        typer.echo(step)
-    if status["state"] != "done":
+    if core is None:  # stopped: its image tag tells, a local one was built with this command
+        core = image.rsplit(":v", 1)[1] if ":v" in image else __version__
+    try:
+        core_is_current = Version(core) >= Version(latest.version)
+    except InvalidVersion:
+        raise _fail(Exception(
+            f"update: this instance runs '{core}', which is not a release\n"
+            f"  hint: skyloft update {latest.version}"
+        )) from None  # fmt: skip
+    if core_is_current and Version(__version__) >= Version(latest.version):
+        typer.echo(f"Skyloft {core} is the latest version")
+        raise typer.Exit(ExitCode.OK)
+    typer.echo(f"Skyloft {latest.version} is available; this instance runs {core}\n")
+    lines = latest.notes.splitlines()
+    typer.echo("\n".join(lines[:30]) + ("\n…" if len(lines) > 30 else ""))
+    typer.echo(f"\n{latest.page}")
+    if Version(latest.version).major > Version(core).major:
+        typer.echo("A major version: a module made for the previous one may need an update too.")
+    if image == LOCAL_IMAGE and not core_is_current:
+        typer.echo("The image built from your clone is replaced by the published one.")
+    if not yes:
+        try:
+            accepted = typer.confirm("Update now?", default=True)
+        except typer.Abort:  # no terminal to answer from, or Ctrl+C
+            raise _fail(Exception("\nupdate: no answer\n  hint: skyloft update --yes")) from None
+        if not accepted:
+            typer.echo("nothing was changed")
+            raise typer.Exit(ExitCode.FAILED)
+    return latest.version, core_is_current
+
+
+def _update_this_command(root: Path, version: str) -> None:
+    """The command writes the deployment files: it follows the core, then applies its own."""
+    import subprocess
+
+    from skyloft.release import command_source, upgrade_command
+
+    if version == __version__:
+        return
+    try:
+        command = upgrade_command(version)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    if command is None:
+        typer.echo(f"this command is still {__version__}: update it the way it was installed")
+        typer.echo(f'  e.g. uv tool install --force "{command_source(version)}"')
+        return
+    typer.echo(f"this command: {version}")
+    # The files of the running version have just been replaced: the new one does the rest.
+    done = subprocess.run([str(command), "start", "--dir", str(root)])
+    if done.returncode != 0:
         raise typer.Exit(ExitCode.FAILED)
 
 

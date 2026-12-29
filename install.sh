@@ -109,6 +109,9 @@ main() {
     say "the instance, in $dir"
     if [ -f "$dir/skyloft.toml" ]; then
         echo "already set up: its settings are kept"
+        if [ -n "$here" ] && ! grep -q '^image = "skyloft:local"' "$dir/skyloft.toml"; then
+            echo "it runs a published image, not this clone: \`skyloft update\` gets the latest one"
+        fi
     elif [ "$options" -eq 0 ] && has_terminal; then
         skyloft init --ask --dir "$dir" "$@" </dev/tty
     else
