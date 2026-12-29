@@ -164,10 +164,10 @@ pagination where relevant).
 - [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
       health gate and rollback; the browser never gets a shell on the host. Code done
       (test_instance_update); the run on the VM → P08-10
-- [ ] The core tells when the generated deployment is out of date and names the command
-      (system page, `doctor`). → P08-12
+- [x] The core tells when the generated deployment is out of date and names the command
+      (system page, `doctor`). (test_deployment_state)
 - [ ] One command proves the whole deployment path against a real Docker, on a disposable
-      machine. → P08-11
+      machine. Script done and tried without Docker (test_prove_deployment); VM run → P08-11
 
 ## I. Lifecycle and distribution
 

@@ -21,11 +21,11 @@ The core is complete when a module author can build everything in the
 | Milestone | Subject | State |
 |---|---|---|
 | M0 | Specifications | ✅ |
-| M1 | Runtime: loader, guard, contracts, shell | 🟡 M1a done, M1b next |
-| M2 | Core services: data, secrets, events, jobs, settings, audit | ⬜ |
-| M3 | Lifecycle, CLI, distribution | ⬜ |
-| M4 | SDK surface, contract suite, template, authoring docs | ⬜ |
-| M5 | Freeze 1.0: upgrade proof, security pass, publish the core | ⬜ |
+| M1 | Runtime: loader, guard, contracts, shell | ✅ |
+| M2 | Core services: data, secrets, events, jobs, settings, audit | ✅ |
+| M3 | Lifecycle, CLI, distribution | 🟡 built and tested; proof on the VM left (P08-11) |
+| M4 | SDK surface, contract suite, template, authoring docs | ✅ |
+| M5 | Freeze 1.0: upgrade proof, security pass, publish the core | 🟡 release decisions and tag left (P10-04, P10-05) |
 
 ### M0 — Specifications ✅
 
@@ -54,7 +54,7 @@ seam ([ADR-012](../adr/ADR-012-identity-and-authorization.md)), `skyloft serve` 
 - a guest is refused `hello:write`; a route without a declared permission is
   operator-only; `/api/system/*` is operator-only.
 
-#### M1b — Web shell (next)
+#### M1b — Web shell ✅
 
 Runtime tab registry, import map with pinned `react`/`react-dom`/`@skyloft/sdk`, module
 bundle loading, tab rendering from `/api/system/modules`, error boundary per tab. Served

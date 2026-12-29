@@ -44,6 +44,7 @@ from skyloft.core.events import EventBus
 from skyloft.core.guard import SocketRegistry, make_guard
 from skyloft.core.jobs import OWN_JOBS, JobQueue
 from skyloft.core.loader import ModuleLoader
+from skyloft.core.lockfile import LockError, Lockfile
 from skyloft.core.logs import configure_logging, request_id_middleware
 from skyloft.core.metrics import Metrics
 from skyloft.core.notifications import PERMISSION as NOTIFY_PERMISSION
@@ -88,6 +89,17 @@ class Runtime:
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
     services: CoreServicesRegistry | None = None
     notifications: CoreNotifications | None = None
+    boot_modules: str | None = None  # digest of skyloft.lock when the modules were loaded
+
+    def modules_changed(self) -> bool:
+        return lock_digest(self.settings.lock_path) != self.boot_modules
+
+
+def lock_digest(path: Path) -> str | None:
+    try:
+        return Lockfile.load(path).digest
+    except LockError:
+        return None  # reported by the loader and `doctor`
 
 
 def create_app(
@@ -267,6 +279,7 @@ def create_app(
         dependencies=[Depends(core_guard)],
     )
 
+    app.state.skyloft.boot_modules = lock_digest(settings.lock_path)
     loader.load_all(app)
     app.state.skyloft.services = services
     app.state.skyloft.notifications = notifications

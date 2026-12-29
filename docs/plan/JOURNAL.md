@@ -781,3 +781,29 @@ Long details live here, never in the step headings. One section per step, same i
   - containers ran as 10001 while their state belonged to the operator: unwritable, and
     private files would have made snapshots fail. They now share the core's identity, and
     `make` creates the mounted directories (Docker would, as root).
+
+## P08-12
+
+- `deployment_state(root)` renders what this core would generate and compares it with
+  `compose.yml`, service by service, plus the `Caddyfile`. Reads files only, so it works in
+  the container: `SKYLOFT_HOST_ROOT` gives the path on the host. The core adds "modules
+  changed since it started" by comparing the lock with the one it booted on.
+- The command shown upgrades the host's `skyloft` first when an older one generated the file.
+- The core carries the lock's digest as a label: `make` after a Python module install
+  recreates it (before, Compose saw no change and the module never loaded).
+
+## P08-11
+
+- `scripts/prove_deployment.py`: ten steps, own temporary root, compose project
+  `skyloft-proof`, port 8123, images under a registry name nobody serves. Refuses without
+  `--this-machine-is-disposable` and on any machine that has containers.
+- `tests/docker_shim.py` stands in for `docker` and runs the generated file as processes, so
+  the script itself is tested on every push. Docker's own part (image, users, mounts,
+  network, systemd units) is what the VM run proves.
+- Found by writing and trying it, fixed with a test each:
+  - a container module with `entry.health` could not be installed at all;
+  - the Docker plan named an Ubuntu package that Debian does not have;
+  - host commands ignored `[server] port`: `restore` could run under a live core;
+  - after a rollback or a restore, container modules kept writing to the replaced state;
+  - an unsafe fragment is now refused at install, not at the next `make`.
+- Remaining: the run in the VM.

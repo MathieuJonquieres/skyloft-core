@@ -49,3 +49,16 @@ jobs:
           docker run -d --name sky -p 8000:8000 skyloft:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
           docker logs sky; exit 1
+
+  deployment:
+    # The machine is thrown away afterwards: the full path against its real Docker.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: uv sync --extra dev --frozen
+      - run: uv run python scripts/prove_deployment.py --this-machine-is-disposable

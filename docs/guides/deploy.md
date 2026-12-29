@@ -29,8 +29,11 @@ Inside the root, and in any directory below it, `skyloft <command>` finds the in
 by itself (it looks upwards for `skyloft.toml`, as git looks for `.git`); `SKYLOFT_HOME`
 or `--dir` point elsewhere. The root is mounted at `/data` in the core container, so
 `skyloft module install`, `skyloft backup now` or `skyloft modules` typed in the root act
-on the same files as the running core. Restart after installing a module: `skyloft make` (or
-`docker compose restart skyloft`).
+on the same files as the running core.
+
+After installing or removing a module, or editing `skyloft.toml`, run `skyloft make`: it
+recreates only what changed, the core included. Until then the system page and
+`skyloft doctor` list what is not applied yet, with the command to run.
 
 ## Image
 
@@ -58,7 +61,7 @@ the only commands that need `sudo`:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y docker.io docker-compose-v2
+sudo apt-get install -y docker.io docker-cli docker-compose   # Ubuntu: docker.io docker-compose-v2
 sudo usermod -aG docker "$USER"
 ```
 

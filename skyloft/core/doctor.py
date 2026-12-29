@@ -289,11 +289,11 @@ def check_modules(modules: list[dict[str, object]]) -> Check:
 
 def check_docker(root: Path, runner) -> list[Check]:
     """Docker, Compose and the deployment's containers, when ``skyloft make`` deployed it."""
-    from skyloft.deploy import COMPOSE, DOCKER_PLAN
+    from skyloft.deploy import COMPOSE, compose_package, docker_plan
 
     version = runner(["docker", "version", "--format", "{{.Server.Version}}"])
     if version.returncode == 127:
-        return [Check("docker", "error", "not installed", hint="; ".join(DOCKER_PLAN[:2]))]
+        return [Check("docker", "error", "not installed", hint="; ".join(docker_plan()[:2]))]
     if version.returncode != 0:
         return [Check("docker", "error", "the daemon does not answer",
                       hint="sudo systemctl start docker; join the docker group")]  # fmt: skip
@@ -301,7 +301,7 @@ def check_docker(root: Path, runner) -> list[Check]:
     compose = runner(["docker", "compose", "version", "--short"])
     if compose.returncode != 0:
         checks.append(Check("compose", "error", "plugin missing",
-                            hint="sudo apt-get install -y docker-compose-v2"))  # fmt: skip
+                            hint=f"sudo apt-get install -y {compose_package()}"))  # fmt: skip
         return checks
     ps = runner(["docker", "compose", "-f", COMPOSE, "ps", "--all", "--format", "json"], cwd=root)
     rows = []
@@ -325,6 +325,18 @@ def check_docker(root: Path, runner) -> list[Check]:
     return checks
 
 
+def check_deployment(root: Path) -> Check:
+    from skyloft.deploy import deployment_state
+
+    state = deployment_state(root)
+    if state is None or not state.changes:
+        return Check("deployment", "ok", "generated files match skyloft.toml and the modules")
+    return Check(
+        "deployment", "warn", f"{len(state.changes)} change(s) not applied yet",
+        hint=state.command, details=state.changes,
+    )  # fmt: skip
+
+
 def run(
     url: str,
     fetch: Fetch | None = None,
@@ -344,6 +356,7 @@ def run(
         from skyloft.deploy import system_runner
 
         checks += check_docker(deployment, runner or system_runner)
+        checks.append(check_deployment(deployment))
     if host is not None:
         checks.append(check_port(*host, serving=checks[0].level != "error"))
     checks.append(check_clock(now))

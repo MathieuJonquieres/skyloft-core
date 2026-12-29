@@ -94,7 +94,16 @@ def build_venv(venv: Path, requirements: list[str]) -> None:
 
 
 def _healthcheck(module_id: str, path: Path, manifest: ModuleManifest) -> None:
-    """Import the backend and run ``entry.health`` exactly as the loader will at boot."""
+    """Import the backend and run ``entry.health`` exactly as the loader will at boot.
+
+    A container module has neither: its ``entry.health`` is a path the core probes once the
+    container runs. What can be checked before that is its compose fragment.
+    """
+    if manifest.is_container:
+        from skyloft.deploy import check_fragment
+
+        check_fragment(module_id, path / (manifest.entry.compose or ""))
+        return
     from skyloft.core.authz import DefaultAuthorizer, trusted_resolver
     from skyloft.core.contracts import ContractRegistry
     from skyloft.core.loader import ModuleLoader
@@ -111,10 +120,9 @@ def _healthcheck(module_id: str, path: Path, manifest: ModuleManifest) -> None:
     if added:
         sys.path.append(added)
     try:
-        if manifest.entry.runtime == "python":
-            target = loader._import_target(module_id, path, manifest.entry.backend)
-            if not callable(target):
-                raise SkyloftError(f"entry.backend '{manifest.entry.backend}' is not callable")
+        target = loader._import_target(module_id, path, manifest.entry.backend)
+        if not callable(target):
+            raise SkyloftError(f"entry.backend '{manifest.entry.backend}' is not callable")
         loader._run_health(module_id, path, manifest)
     finally:
         if added and added in sys.path:

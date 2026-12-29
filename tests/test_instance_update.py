@@ -113,7 +113,7 @@ def test_a_failed_health_gate_rolls_everything_back(deployed: Path) -> None:
                         sleep=lambda _s: None, uid=1000, gid=1000)  # fmt: skip
     assert status["state"] == "rolled_back" and "not healthy" in status["error"]
     assert load_config(deployed).image == old
-    assert ["docker", "compose", "-f", COMPOSE, "stop", "skyloft"] in docker.calls
+    assert ["docker", "compose", "-f", COMPOSE, "stop"] in docker.calls
     assert (deployed / "state" / "notes.txt").read_text() == "before\n"
 
 
@@ -124,7 +124,9 @@ def test_the_host_updater_consumes_the_request(deployed: Path, monkeypatch) -> N
 
     original = deploy.run_update
     monkeypatch.setattr(
-        deploy, "run_update", lambda root, version: original(root, version, probe=lambda _u: True)
+        deploy,
+        "run_update",
+        lambda root, version, **kw: original(root, version, probe=lambda _u: True, **kw),
     )
     result = CliRunner().invoke(cli, ["update", "--from-request", "--dir", str(deployed)])
     assert result.exit_code == 0, result.output
@@ -151,7 +153,7 @@ def test_the_system_page_offers_the_update(deployed: Path) -> None:
         expect = page_expect()
         expect(page.locator("[data-instance='idle']")).to_be_visible()
         page.fill("#update-version", "9.9.9")
-        page.click("[data-instance] button")
+        page.click("[data-instance] button[data-kind='primary']")
         page.click("dialog button[value='yes']")
         expect(page.locator("[data-instance='pending']")).to_contain_text("9.9.9")
     assert (deployed / REQUEST).is_file()

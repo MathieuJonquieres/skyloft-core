@@ -189,6 +189,7 @@ def update_command(
     directory: Path | None = typer.Option(
         None, "--dir", help="Deployment root (default: found from the current directory)"
     ),
+    gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
 ) -> None:
     """Update the core: snapshot, new image, health gate; on failure, everything back."""
     import json
@@ -206,7 +207,7 @@ def update_command(
     if not version:
         raise _fail(Exception("version: missing\n  hint: skyloft update 1.0.1"), ExitCode.USAGE)
     try:
-        status = run_update(root, version)
+        status = run_update(root, version, gate_seconds=gate)
     except SkyloftError as exc:
         raise _fail(exc) from None
     for step in status["steps"]:
@@ -706,6 +707,13 @@ def _installer(settings):
     )
 
 
+def _restart_hint(settings, what: str) -> None:
+    from skyloft.deploy import COMPOSE
+
+    how = "skyloft make" if (settings.home / COMPOSE).is_file() else "systemctl restart skyloft"
+    typer.echo(f"  restart the core to {what} ({how})")
+
+
 def _allow(trust: str) -> frozenset[str]:
     if trust not in ("official", "community"):
         raise _fail(
@@ -738,7 +746,7 @@ def module_install(
         typer.echo(f"would install {head}: " + " → ".join(report.steps))
         return
     typer.echo(f"installed {head}")
-    typer.echo("  restart the core to mount it (systemctl restart skyloft)")
+    _restart_hint(settings, "mount it")
 
 
 @module_app.command("update")
@@ -766,7 +774,7 @@ def module_update(
     typer.echo(
         f"updated {module_id} to {report.version}; `skyloft module rollback {module_id}` undoes it"
     )
-    typer.echo("  restart the core to load it (systemctl restart skyloft)")
+    _restart_hint(settings, "load it")
 
 
 @module_app.command("rollback")
@@ -780,7 +788,7 @@ def module_rollback(module_id: str = typer.Argument(..., help="Installed module 
     except SkyloftError as exc:
         raise _fail(exc) from None
     typer.echo(f"rolled back {module_id} to {report.version}")
-    typer.echo("  restart the core to load it (systemctl restart skyloft)")
+    _restart_hint(settings, "load it")
 
 
 @module_app.command("uninstall")
@@ -812,7 +820,7 @@ def module_uninstall(
         typer.echo(f"  purged its state, settings and {report.secrets_removed} secret(s)")
     elif report.kept_path is not None:
         typer.echo(f"  kept {report.kept_path} ({report.kept_bytes} bytes); --purge removes it")
-    typer.echo("  restart the core to unmount it (systemctl restart skyloft)")
+    _restart_hint(settings, "unmount it")
 
 
 registry_app = typer.Typer(no_args_is_help=True, help="Build a static module registry.")
@@ -1024,15 +1032,19 @@ def restore(
     from skyloft.config import Settings
     from skyloft.core.backup import BackupError
     from skyloft.core.backup import restore as restore_state
+    from skyloft.deploy import COMPOSE
 
     settings = Settings()
     archive = _snapshot_path(settings, snapshot_name)
+    deployed = (settings.home / COMPOSE).is_file()
+    # Container modules hold the state open too: stop the whole deployment.
+    stop = f"docker compose -f {COMPOSE} stop" if deployed else "systemctl stop skyloft"
     if _core_running(settings):
         raise _fail(
             BackupError(
                 f"{settings.host}:{settings.port}",
                 "the core is running; restoring would swap open databases",
-                "stop it (systemctl stop skyloft) and run the restore again",
+                f"stop it ({stop}) and run the restore again",
             ),
             ExitCode.CORE_RUNNING,
         )
@@ -1045,6 +1057,8 @@ def restore(
     typer.echo(f"restored {archive.name} into {settings.state_root}")
     if previous is not None:
         typer.echo(f"  previous state kept in {previous}")
+    start = "skyloft make" if deployed else "systemctl start skyloft"
+    typer.echo(f"  start it again: {start}")
 
 
 @app.command()
