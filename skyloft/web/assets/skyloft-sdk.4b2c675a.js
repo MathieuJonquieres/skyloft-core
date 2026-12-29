@@ -2,8 +2,8 @@
 // the page one instance, so the caches below are shared by every tab.
 //
 //   import { api, usePrincipal, usePermission, useSettings, useEvent, useJob, upload,
-//            pickFile, toast, confirm, copyText, Stack, Row, Card, Button, Field,
-//            CopyButton } from '@skyloft/sdk';
+//            pickFile, toast, confirm, copyText, PageTitle, Stack, Row, Card, Button,
+//            Field, Badge, Icon, CopyButton } from '@skyloft/sdk';
 //
 // Every request is same-origin and carries the session; errors arrive as ApiError with
 // the core's envelope ({code, message, hint, request_id}).
@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ICONS } from './icons.656bef40.js';
 
 // Version of the SDK contract, same as skyloft.sdk.SDK_VERSION.
 export const SDK_VERSION = '1.0.0';
@@ -173,7 +174,12 @@ export function confirm({ title, message = '', ok = 'OK', cancel = 'Cancel' }) {
     text.textContent = message;
     const no = Object.assign(document.createElement('button'), { value: 'no', textContent: cancel });
     const yes = Object.assign(document.createElement('button'), { value: 'yes', textContent: ok });
-    form.append(heading, text, no, yes);
+    no.className = yes.className = 'sky-button';
+    yes.dataset.kind = 'primary';
+    const buttons = document.createElement('div');
+    buttons.className = 'sky-row';
+    buttons.append(no, yes);
+    form.append(heading, text, buttons);
     dialog.append(form);
     dialog.addEventListener('close', () => {
       resolve(dialog.returnValue === 'yes');
@@ -322,6 +328,28 @@ function primitive(tag, base) {
 export const Stack = primitive('div', 'sky-stack'); // vertical, spaced
 export const Row = primitive('div', 'sky-row'); // horizontal, wraps on a phone
 export const Card = primitive('section', 'sky-card');
+
+// <PageTitle actions={<Button>Add</Button>}>Recipes</PageTitle>: the page's <h1>, once per tab.
+export function PageTitle({ actions, children }) {
+  return h('div', { className: 'sky-title' }, h('h1', null, children),
+    actions && h('div', { className: 'sky-row' }, actions));
+}
+
+// <Icon name="server" />: the names a tab may use in module.toml; decorative, so say the
+// same thing in text next to it. An unknown name draws a puzzle piece.
+export function Icon({ name, className = '', ...props }) {
+  return h('svg', {
+    viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2,
+    strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, ...props,
+    className: `sky-icon ${className}`.trim(),
+    dangerouslySetInnerHTML: { __html: Object.hasOwn(ICONS, name) ? ICONS[name] : ICONS.puzzle },
+  });
+}
+
+// <Badge state="ok|warning|error|running">Ready</Badge>, grey without a state.
+export function Badge({ state, className = '', children, ...props }) {
+  return h('span', { ...props, className: `sky-badge ${className}`.trim(), 'data-state': state }, children);
+}
 
 // <Button kind="primary|danger|plain" busy={saving}>Save</Button>
 export function Button({ kind = 'plain', busy = false, className = '', children, ...props }) {

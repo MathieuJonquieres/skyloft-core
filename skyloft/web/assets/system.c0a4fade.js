@@ -15,7 +15,7 @@ function table(caption, headers, rows) {
   const head = el('tr', {}, ...headers.map((name) => el('th', { scope: 'col' }, name)));
   const body = rows.length
     ? rows.map((cells) => el('tr', {}, ...cells.map((cell) => el('td', {}, cell))))
-    : [el('tr', {}, el('td', { colSpan: headers.length }, 'Nothing yet.'))];
+    : [el('tr', {}, el('td', { colSpan: headers.length }, el('small', {}, 'Nothing yet.')))];
   return el('div', { className: 'sky-table' },
     el('table', {}, el('caption', {}, caption), el('thead', {}, head), el('tbody', {}, ...body)));
 }
@@ -75,7 +75,7 @@ function schedulesTable(schedules) {
 // (snapshot, new image, health gate, automatic rollback). Polled while it runs.
 function instanceCard(update, reload) {
   const card = el('section', { className: 'sky-card', dataset: { instance: update.state } },
-    el('h3', {}, 'Instance'),
+    el('h2', {}, 'Instance'),
     el('p', {}, `Core ${update.current} · update ${update.state}${update.version ? ` (${update.version})` : ''}`));
   if (update.steps?.length) {
     card.append(el('ol', { className: 'sky-steps' }, ...update.steps.map((s) => el('li', {}, s))));
@@ -128,7 +128,7 @@ function instanceCard(update, reload) {
 }
 
 export async function mountSystem(panel) {
-  panel.replaceChildren(el('h2', {}, 'System'), el('p', { role: 'status' }, 'Loading…'));
+  panel.replaceChildren(el('h1', {}, 'System'), el('p', { role: 'status' }, 'Loading…'));
   const parts = { instance: null, modules: null, jobs: null, schedules: null };
   let polling = null;
 
@@ -145,7 +145,8 @@ export async function mountSystem(panel) {
   }
 
   function render() {
-    panel.replaceChildren(el('h2', {}, 'System'), parts.instance, parts.modules, parts.jobs, parts.schedules);
+    const cards = Object.values(parts).filter(Boolean);
+    panel.replaceChildren(el('h1', {}, 'System'), el('div', { className: 'sky-stack' }, ...cards));
   }
 
   async function load(which = ['modules', 'jobs', 'schedules']) {
@@ -163,7 +164,7 @@ export async function mountSystem(panel) {
       const text = error instanceof ApiError && error.status === 403
         ? 'The system page is for the instance operators.'
         : `Could not load the system state: ${error.message}`;
-      panel.replaceChildren(el('h2', {}, 'System'), el('p', { role: 'alert' }, text));
+      panel.replaceChildren(el('h1', {}, 'System'), el('p', { role: 'alert' }, text));
     }
   }
 

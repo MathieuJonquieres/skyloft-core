@@ -219,6 +219,9 @@ Resolved by the shell's import map; mark it external in a module build.
 - **`Stack`**
 - **`Row`**
 - **`Card`**
+- **`PageTitle`**: <PageTitle actions={<Button>Add</Button>}>Recipes</PageTitle>: the page's <h1>, once per tab.
+- **`Icon`**: <Icon name="server" />: the names a tab may use in module.toml; decorative, so say the same thing in text next to it. An unknown name draws a puzzle piece.
+- **`Badge`**: <Badge state="ok|warning|error|running">Ready</Badge>, grey without a state.
 - **`Button`**: <Button kind="primary|danger|plain" busy={saving}>Save</Button>
 - **`Field`**: <Field label="Name" hint="Shown to others" error={msg}><input /></Field>: the label, hint and error are tied to the control for screen readers.
 - **`copyText`**: await copyText('skyloft start') — also works on plain HTTP, where the clipboard API is off. Throws when the browser refuses.

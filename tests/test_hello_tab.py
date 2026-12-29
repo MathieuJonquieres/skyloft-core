@@ -29,7 +29,10 @@ def test_hello_tab_on_a_phone(tmp_path: Path) -> None:
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.goto(url + "/")
         tab = page.locator("[data-tabs] a[data-tab='hello:hello']")
+        expect(tab).to_be_hidden()  # in the closed drawer
+        page.locator("[data-menu]").tap()
         expect(tab).to_be_visible()
+        page.wait_for_timeout(300)  # the drawer slides in
         box = tab.bounding_box()
         assert box is not None and box["x"] + box["width"] <= 390 and box["height"] >= 44
 

@@ -9,7 +9,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 |---|---|---|---|
 | P01 — Specifications | ✅ | 14/14 | — |
 | P02 — Runtime | ✅ | 7/7 | P01 |
-| P03 — Web shell | ✅ | 8/8 | P02, P05 |
+| P03 — Web shell | ✅ | 9/9 | P02, P05 |
 | P04 — Data and secrets | ✅ | 7/7 | P02, P09 |
 | P05 — Events, jobs and scheduling | ✅ | 8/8 | P02, P04, P06 |
 | P06 — Settings and audit | ✅ | 5/5 | P02, P04 |
@@ -19,7 +19,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P10 — Freeze 1.0 | 🔄 | 4/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**83 / 99 steps done.**
+**84 / 100 steps done.**
 
 ## Next actionable
 

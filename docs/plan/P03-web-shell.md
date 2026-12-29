@@ -54,3 +54,9 @@ React instance and no rebuild when a module is added.
   notification link opens its object.
 - **Notes**: From the v1 delta up to 2026-12-27. `core/badges.py`, `/api/shell/badges`; also fixes a
   slow view replacing the one opened after it.
+
+### P03-09 ✅ The look of the hub (deps: P03-08)
+- **Do**: the private hub's colours, shapes and menu: sidebar with icons and groups, a drawer
+  on a phone, tiles at home, cards, switches; `PageTitle`, `Badge`, `Icon` in the UI SDK.
+- **Verify**: contrast of every token pair in both themes; the drawer by keyboard and finger.
+- **Notes**: Asked by the owner before the freeze: tokens and primitives are part of 1.0.

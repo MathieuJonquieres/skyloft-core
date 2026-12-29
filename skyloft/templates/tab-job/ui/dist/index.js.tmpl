@@ -1,7 +1,7 @@
 // {{name}} tab. Plain ES module: React and @skyloft/sdk are external, resolved by the
 // shell's import map. With a bundler, mark them external and emit this shape.
 import { createElement as h, useEffect, useState } from 'react';
-import { Button, Card, api, useJob, usePermission, toast } from '@skyloft/sdk';
+import { Button, Card, PageTitle, Stack, api, useJob, usePermission, toast } from '@skyloft/sdk';
 
 const mod = api.module('{{id}}');
 
@@ -31,10 +31,18 @@ export default function Tab() {
 
   const busy = job != null && !['done', 'failed', 'cancelled'].includes(job.state);
   return h(
-    Card,
+    Stack,
     null,
-    h('h2', null, '{{name}}'),
-    h('p', { 'data-status': '' }, status?.last ? `${status.label} at ${status.last}` : 'Never ran'),
-    h(Button, { kind: 'primary', onClick: refresh, busy, disabled: canWrite !== true }, 'Refresh now'),
+    h(
+      PageTitle,
+      { actions: h(Button, { kind: 'primary', onClick: refresh, busy, disabled: canWrite !== true }, 'Refresh now') },
+      '{{name}}',
+    ),
+    h(
+      Card,
+      null,
+      h('h2', null, 'Last run'),
+      h('p', { 'data-status': '' }, status?.last ? `${status.label} at ${status.last}` : 'Never ran'),
+    ),
   );
 }

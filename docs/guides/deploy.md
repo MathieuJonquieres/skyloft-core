@@ -41,6 +41,18 @@ skyloft restart
 skyloft stop                    # everything stops, nothing is deleted; start resumes
 ```
 
+### Opening it from another device
+
+By default only the machine itself reaches the instance. For a quick look from a computer
+that has SSH access to it, leave this running there and open `http://localhost:8000`:
+
+```sh
+ssh -L 8000:127.0.0.1:8000 you@the-machine      # `skyloft status` tells the port
+```
+
+For every day, and for a phone, give the instance a private address instead: see
+[Private network, name and HTTPS](#private-network-name-and-https).
+
 ## The deployment root
 
 | Path | What |

@@ -119,6 +119,8 @@ main() {
     with_docker skyloft start --dir "$dir"
 
     printf '\nInstalled in %s. From there: skyloft status, stop, start, logs, doctor.\n' "$dir"
+    printf "Only this machine reaches it? From another one: ssh -L 8000:127.0.0.1:8000 %s@THIS-MACHINE,\n" "$(id -un)"
+    echo "then open http://localhost:8000 there (skyloft status tells the port)."
     echo "If a line above starts with \`then:\`, run that command now."
     echo "If the skyloft command is not found, open a new terminal."
     if [ "$restart" = yes ]; then

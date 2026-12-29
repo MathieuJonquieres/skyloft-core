@@ -98,6 +98,8 @@ health = "/api/tags"
 |---|---|---|
 | `module.id` | yes | lowercase kebab-case, unique, matches the directory name |
 | `module.version` | yes | semver |
+| `ui.tabs[].icon` | no | a name from the list below; another one shows a puzzle piece |
+| `ui.tabs[].group` | no | heading in the menu; `main` comes first, the others in alphabetical order |
 | `module.api` | yes | module API major; the core refuses an unknown major |
 | `module.sdk` | yes | SDK version range. Caret ranges (`^1.0`) are accepted and translated to PEP 440 |
 | `entry.runtime` | yes | `python` (in-process) or `container` |
@@ -120,6 +122,25 @@ health = "/api/tags"
 | `jobs[]` | no | background job kinds: `id` (kebab-case), `timeout` (s, default 300), `attempts` (default 3); handler registered with `@ctx.job(id)`, queued with `ctx.enqueue(id, payload)`; progress with `job.progress(pct, message)`, streamed as `core.job.*` events to principals holding `<id>:jobs` |
 | `public.paths` | no | route patterns of the module (e.g. `/share/{token}`) mounted without the guard; the module validates its token, the core throttles per token (first path parameter) or client address |
 | `schedules[]` | no | `id`, `job` (from `jobs[]`), exactly one of `cron` (5 fields) or `every` (s), optional `tz` (IANA, default UTC) and `payload`; one-shot and dynamic schedules come from code (`ctx.schedule_once/every/cron`) |
+
+### Icons
+
+Tabs and the SDK's `<Icon name="…" />` share these [Lucide](https://lucide.dev/icons) names
+(`scripts/vendor_icons.py`):
+
+`activity`, `archive`, `arrow-left`, `arrow-right`, `bell`, `book-marked`, `bot`, `bug`,
+`calendar`, `camera`, `chart-line`, `check`, `chevron-right`, `circle-alert`, `circle-play`,
+`clipboard-list`, `clock`, `cloud`, `code`, `container`, `cpu`, `credit-card`, `database`,
+`download`, `external-link`, `file`, `file-text`, `film`, `folder`, `folder-git-2`,
+`gamepad-2`, `gauge`, `git-branch`, `globe`, `hard-drive`, `heart`, `history`, `home`, `image`,
+`inbox`, `info`, `key-round`, `layout-dashboard`, `lightbulb`, `link`, `list`, `list-checks`,
+`lock`, `mail`, `map-pin`, `menu`, `message-square`, `messages-square`, `mic`, `monitor`,
+`monitor-cog`, `moon`, `music`, `network`, `package`, `panel-left`, `pencil`, `phone`, `plug`,
+`plus`, `power`, `printer`, `puzzle`, `qr-code`, `radio`, `refresh-cw`, `rocket`, `router`,
+`rss`, `save`, `scroll-text`, `search`, `send`, `server`, `settings`, `share-2`, `shield`,
+`shopping-cart`, `smartphone`, `sparkles`, `square-terminal`, `star`, `sun`, `tag`, `terminal`,
+`thermometer`, `ticket`, `timer`, `trash-2`, `trending-up`, `truck`, `tv`, `upload`, `user`,
+`users`, `utensils`, `video`, `wallet`, `waypoints`, `wifi`, `wrench`, `zap`.
 
 ## Contracts
 

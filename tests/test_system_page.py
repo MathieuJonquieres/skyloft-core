@@ -257,12 +257,15 @@ def test_owner_system_page_inbox_and_theme(tmp_path: Path) -> None:
 
         page.evaluate("fetch('/api/m/work/notify', {method: 'POST'})")
         expect(page.locator("[data-unread]")).to_have_text("1")  # live, no reload
+        page.click("[data-menu]")
         page.click("[data-bell]")
         link = page.locator(".sky-inbox a", has_text="Crunch finished")
         expect(link).to_have_attribute("href", "#/m/work/main")
 
-        page.click("[data-theme-toggle]")  # system → light
-        page.click("[data-theme-toggle]")  # light → dark
+        page.click("[data-menu]")
+        page.click("[data-theme-toggle] [value=light]")
+        assert page.evaluate("document.documentElement.dataset.theme") == "light"
+        page.click("[data-theme-toggle] [value=dark]")
         assert page.evaluate("document.documentElement.dataset.theme") == "dark"
         page.reload()
         assert page.evaluate("document.documentElement.dataset.theme") == "dark"

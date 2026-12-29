@@ -186,9 +186,23 @@ page is displayed but never runs a script. Your own pages belong in the tab bund
 
 In the tab, `@skyloft/sdk` covers the rest: `useJob(id)` follows a job live,
 `useEvent('weather.*', handler)` receives the module's events, `pickFile` and `upload`
-send a photo from the camera roll in resumable chunks, and `Stack`, `Row`, `Card`,
-`Button` and `Field` render with the shell's design tokens (`var(--sky-*)`), light or
-dark. `CopyButton` and `copyText` copy a command, on plain HTTP too. A tab bundle is only served to roles that may open one of its tabs.
+send a photo from the camera roll in resumable chunks. `CopyButton` and `copyText` copy a
+command, on plain HTTP too. A tab bundle is only served to roles that may open one of its tabs.
+
+**Look.** Build the page from `PageTitle`, `Stack`, `Row`, `Card`, `Button`, `Field`, `Badge`
+and `Icon`: they follow the shell, light or dark, mouse or finger. A checkbox in a `Field` is
+drawn as a switch. For your own rules, use the tokens and never a fixed colour:
+
+| Tokens | For |
+|---|---|
+| `--sky-bg`, `--sky-surface`, `--sky-hover` | the page, a card, what is hovered or selected |
+| `--sky-text`, `--sky-muted`, `--sky-link` | text, secondary text, links and icons |
+| `--sky-accent` with `--sky-accent-text` | the main button; not a text colour |
+| `--sky-success`, `--sky-warning`, `--sky-danger` | text that states a result |
+| `--sky-border`, `--sky-input`, `--sky-focus` | lines, the edge of a control, focus |
+| `--sky-radius`, `--sky-radius-card`, `--sky-shadow`, `--sky-space`, `--sky-touch` | shapes and sizes |
+
+The tab's `icon` in `module.toml` is one of [these names](../planning/module-format.md#icons).
 
 ## 6. Settings and secrets
 

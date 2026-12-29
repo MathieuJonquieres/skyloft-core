@@ -41,7 +41,7 @@ const INPUTS = {
 
 export function renderForm(description, save) {
   const form = document.createElement('form');
-  form.className = 'settings-form';
+  form.className = 'settings-form sky-card';
   form.dataset.scope = description.scope;
   const title = document.createElement('h2');
   title.textContent = description.scope === 'instance' ? 'Instance' : description.scope.replace('module:', '');
@@ -68,6 +68,8 @@ export function renderForm(description, save) {
   const button = document.createElement('button');
   button.type = 'submit';
   button.textContent = 'Save';
+  button.className = 'sky-button';
+  button.dataset.kind = 'primary';
   form.append(button, status);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -94,5 +96,10 @@ export async function mountSettings(container) {
     const { detail } = await reply.json();
     return detail?.field ? `${detail.field}: ${detail.message}` : 'Not saved.';
   };
-  container.replaceChildren(...scopes.map((scope) => renderForm(scope, save)));
+  const title = document.createElement('h1');
+  title.textContent = 'Settings';
+  const forms = document.createElement('div');
+  forms.className = 'sky-stack';
+  forms.append(...scopes.map((scope) => renderForm(scope, save)));
+  container.replaceChildren(title, forms);
 }
