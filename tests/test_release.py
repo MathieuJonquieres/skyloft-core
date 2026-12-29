@@ -6,6 +6,7 @@ import functools
 import importlib.util
 import shutil
 import threading
+import tomllib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -159,3 +160,10 @@ def test_the_release_stops_before_anything_is_public() -> None:
         "--trust official",
     ):
         assert 0 < text.index(step) < public, step
+
+
+def test_the_source_archive_names_what_it_ships() -> None:
+    config = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    names = config["tool"]["hatch"]["build"]["targets"]["sdist"]["only-include"]
+    assert {"skyloft", "CHANGELOG.md"} <= set(names)
+    assert all((REPO / name).exists() for name in names)
