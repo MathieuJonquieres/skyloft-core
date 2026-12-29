@@ -15,7 +15,7 @@ from skyloft.config import Settings
 from skyloft.core.backup import restore, snapshot
 from skyloft.core.cache import clear, module_cache_dir
 from skyloft.core.db import migrate_core
-from skyloft.deploy import init_instance, load_config, make, render_compose
+from skyloft.deploy import init_instance, load_config, render_compose, start_instance
 from tests.helpers import MINIMAL, modules_root, settings_for, write_module
 from tests.test_deploy import FakeDocker, with_container_module
 
@@ -138,6 +138,6 @@ def test_make_creates_the_mounted_directories_itself(tmp_path: Path) -> None:
     root = tmp_path / "root"
     init_instance(root, name="home", hostname="sky.example.org")
     with_container_module(root)
-    make(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
+    start_instance(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
     assert (root / "state" / "modules" / "container-fake").is_dir()
     assert (root / "state" / "cache" / "modules" / "container-fake").is_dir()

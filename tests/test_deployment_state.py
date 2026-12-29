@@ -1,4 +1,4 @@
-"""P08-12: the core says when `skyloft make` must run again, and what for."""
+"""P08-12: the core says when `skyloft start` must run again, and what for."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from skyloft.deploy import (
     deployment_state,
     docker_plan,
     init_instance,
-    make,
     render_compose,
+    start_instance,
 )
 from skyloft.exit_codes import ExitCode
 from tests.browser import browser_page, live_server, page_expect
@@ -35,7 +35,7 @@ from tests.test_deploy import FakeDocker, with_container_module
 
 
 def run_make(root: Path) -> None:
-    make(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
+    start_instance(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
 
 
 def relock(root: Path) -> None:
@@ -63,7 +63,7 @@ def test_a_container_module_waits_for_make(root: Path) -> None:
     with_container_module(root)
     state = deployment_state(root)
     assert state.changes == ["service mod-container-fake-app: not created yet"]
-    assert state.command == f"cd {root} && skyloft make"
+    assert state.command == f"cd {root} && skyloft start"
     assert check_deployment(root).level == "warn" and check_deployment(root).hint == state.command
     run_make(root)
     assert deployment_state(root).changes == [] and check_deployment(root).level == "ok"
@@ -85,12 +85,12 @@ def test_the_command_survives_a_space_in_the_path(tmp_path: Path) -> None:
     init_instance(root, name="home", hostname="sky.example.org")
     run_make(root)
     edit(root, "port = 8000", "port = 8002")
-    assert deployment_state(root).command == f"cd '{root}' && skyloft make"
+    assert deployment_state(root).command == f"cd '{root}' && skyloft start"
 
 
 def test_a_broken_file_is_reported_not_raised(root: Path) -> None:
     (root / COMPOSE).write_text("services: {}\n")
-    assert deployment_state(root).changes == ["compose.yml: not a file `skyloft make` wrote"]
+    assert deployment_state(root).changes == ["compose.yml: not a file `skyloft start` wrote"]
     run_make(root)
     (root / "skyloft.toml").write_text("format = [")
     assert "invalid TOML" in deployment_state(root).changes[0]
@@ -112,14 +112,14 @@ def test_the_same_answer_from_inside_the_container(tmp_path: Path, monkeypatch) 
     state = deployment_state(inside)
     assert state.changes == []
     edit(inside, "port = 8000", "port = 8002")
-    assert deployment_state(inside).command == f"cd {root} && skyloft make"  # the host's path
+    assert deployment_state(inside).command == f"cd {root} && skyloft start"  # the host's path
 
 
 def test_an_older_command_on_the_host_is_updated_first(root: Path, monkeypatch) -> None:
     monkeypatch.setattr(deploy, "__version__", "99.0.0")
     edit(root, "port = 8001", "port = 8002")
     assert deployment_state(root).command == (
-        f"cd {root} && uv tool upgrade skyloft && skyloft make"
+        f"cd {root} && uv tool upgrade skyloft && skyloft start"
     )
 
 
@@ -146,7 +146,7 @@ def test_the_core_knows_its_modules_changed_since_it_started(root: Path) -> None
     relock(root)
     body = client.get("/api/system/update").json()["deployment"]
     assert body["changes"] == ["modules: changed since the core started"]
-    assert body["command"].endswith("skyloft make")
+    assert body["command"].endswith("skyloft start")
 
 
 def test_the_system_page_shows_what_to_run(root: Path) -> None:
@@ -158,7 +158,7 @@ def test_the_system_page_shows_what_to_run(root: Path) -> None:
         page.goto(url + "/#/system")
         notice = page.locator("[data-outdated]")
         page_expect()(notice).to_contain_text("service skyloft: ports changed")
-        page_expect()(notice.locator("code")).to_have_text(f"cd {root} && skyloft make")
+        page_expect()(notice.locator("code")).to_have_text(f"cd {root} && skyloft start")
 
 
 def test_a_restored_state_recreates_the_containers(root: Path) -> None:
@@ -191,9 +191,9 @@ def test_restore_refuses_while_the_deployed_core_runs(root: Path, monkeypatch) -
     )
     refused = CliRunner().invoke(cli, ["restore", snap.id, "--yes"])
     assert refused.exit_code == ExitCode.CORE_RUNNING and asked == [8003]
-    assert "docker compose -f compose.yml stop" in refused.output
+    assert "skyloft stop" in refused.output
     done = CliRunner().invoke(cli, ["restore", snap.id, "--yes"])
-    assert done.exit_code == 0 and "start it again: skyloft make" in done.output
+    assert done.exit_code == 0 and "start it again: skyloft start" in done.output
 
 
 @pytest.mark.parametrize(

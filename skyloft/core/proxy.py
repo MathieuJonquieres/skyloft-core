@@ -5,7 +5,7 @@ The core stays the only entry point (ADR-009). The guard runs first: a request n
 The container then receives who is calling in ``X-Skyloft-Principal`` (JSON: id, name,
 role) and the request id in ``X-Request-ID``; any ``X-Skyloft-*`` header sent by the
 client is dropped, so a container can trust what it gets. Its service has no host port
-(``make`` refuses one), so only the core reaches it.
+(``start`` refuses one), so only the core reaches it.
 
 Bodies stream both ways (uploads, SSE). A container that does not answer gives a 502
 ``module_unavailable`` with the commands to look at it; the core keeps serving.
@@ -41,7 +41,7 @@ def access_permission(module_id: str) -> str:
 
 
 def upstream_url(module_id: str, upstream: str, overrides: dict[str, str]) -> str:
-    """``app:8080`` → ``http://mod-<id>-app:8080`` (the service ``make`` generated)."""
+    """``app:8080`` → ``http://mod-<id>-app:8080`` (the service ``start`` generated)."""
     if module_id in overrides:
         return overrides[module_id].rstrip("/")
     service, port = upstream.rsplit(":", 1)
@@ -101,7 +101,7 @@ class ContainerProxy:
         return ApiError(
             502, "module_unavailable",
             f"container module '{self.module_id}' does not answer at {self.base_url}",
-            hint=f"skyloft module logs {self.module_id}; then skyloft make",
+            hint=f"skyloft module logs {self.module_id}; then skyloft start",
         )  # fmt: skip
 
     async def forward(self, request: Request, path: str) -> StreamingResponse:

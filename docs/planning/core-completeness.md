@@ -150,8 +150,10 @@ pagination where relevant).
 
 - [ ] `skyloft init`: instance name, hostname, paths, optional remote, writes
       `skyloft.toml`. Code done (test_deploy); VM run → P08-06
-- [ ] `skyloft make`: idempotent, `--dry-run`, generates Compose, builds, starts, health
+- [ ] `skyloft start`: idempotent, `--dry-run`, generates Compose, builds, starts, health
       gate, prints the URL. Code done against a fake Docker (test_deploy); VM run → P08-06
+- [x] `skyloft stop` and `skyloft status`: stop without deleting, say what runs with a
+      meaningful exit code. (test_instance_commands)
 - [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
       disk space, backup age, module state — one line per check, exit code meaningful.
       Host and Docker checks done (test_cli, test_deploy); VM run → P08-06
@@ -172,7 +174,7 @@ pagination where relevant).
 ## I. Lifecycle and distribution
 
 - [x] Presence = installed; no enable flag anywhere.
-- [ ] `skyloft.lock` written on install, committed, read on `make`; drift detected.
+- [ ] `skyloft.lock` written on install, committed, read on `start`; drift detected.
       Code done (test_lockfile, test_deploy); VM run → P08-06
 - [x] Artifact verification: sha256 + Ed25519, trust levels (`official`, `community`,
       `--trust`), key rotation documented. (test_artifacts; key rotation in releasing.md)

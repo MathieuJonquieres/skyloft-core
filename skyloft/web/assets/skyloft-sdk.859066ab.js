@@ -356,7 +356,7 @@ export function Field({ label, hint, error, children }) {
   );
 }
 
-// await copyText('skyloft make') — also works on plain HTTP, where the clipboard API is off.
+// await copyText('skyloft start') — also works on plain HTTP, where the clipboard API is off.
 // Throws when the browser refuses.
 export async function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {

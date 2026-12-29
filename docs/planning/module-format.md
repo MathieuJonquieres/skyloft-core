@@ -187,7 +187,7 @@ The core proxies `/api/m/<id>/…` to `entry.upstream` after its guard: a reques
 `<id>:access` (role floor in `[access]`, operator-only otherwise). The container gets the
 caller in `X-Skyloft-Principal` (JSON `id`, `name`, `role`), `X-Request-ID` and
 `X-Forwarded-Prefix`; client-sent `X-Skyloft-*` headers are dropped. Bodies stream both
-ways. A container module cannot provide contracts in 1.0. `skyloft make` merges the
+ways. A container module cannot provide contracts in 1.0. `skyloft start` merges the
 fragment and hardens it (see docs/guides/deploy.md).
 - **Development:** `skyloft serve --reload`, run from the instance directory, restarts the
   process when a file under it changes, modules included. Never in production.

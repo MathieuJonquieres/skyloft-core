@@ -73,7 +73,7 @@ class Settings(BaseSettings):
             data = tomllib.loads((self.home / ROOT_MARKER).read_text(encoding="utf-8"))
             return data.get(section, {}).get(key)
         except (OSError, ValueError, AttributeError):
-            return None  # not deployed, or broken: `make` and `doctor` report the file
+            return None  # not deployed, or broken: `start` and `doctor` report the file
 
     def _deployed_path(self, section: str, key: str) -> Path | None:
         value = self._deployed(section, key)

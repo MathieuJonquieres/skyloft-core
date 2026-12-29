@@ -1,6 +1,6 @@
 # P08 — Lifecycle, CLI and distribution
 
-Goal: `skyloft make` on a clean host, `skyloft module install <name>` for anything else,
+Goal: `skyloft start` on a clean host, `skyloft module install <name>` for anything else,
 and a deployment that is reproducible from `skyloft.lock`.
 
 ### P08-01 ✅ Lockfile read, write and drift detection (deps: P02-02)
@@ -34,10 +34,10 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: In-process restart is automatic; containers restart hot. `Installer.update/rollback`, CLI and
   `POST /api/system/modules/{id}/update|rollback` (admin); `core/restart.py` self-restarts when supervised.
 
-### P08-06 🔄 `init`, `make`, `doctor` (deps: P08-05, P07-06, P04-04)
+### P08-06 🔄 `init`, `start`, `doctor` (deps: P08-05, P07-06, P04-04)
 - **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks,
   exercised on the VM from a pristine snapshot.
-- **Verify**: snapshot → `make` → healthy UI in under 10 minutes; doctor exit code meaningful.
+- **Verify**: snapshot → `start` → healthy UI in under 10 minutes; doctor exit code meaningful.
 - **Notes**: `sudo` only for missing Docker, with a plan shown first. Never on the laptop.
   Code + tests against a fake Docker done (`skyloft/deploy.py`); the VM run remains.
 
@@ -70,7 +70,7 @@ and a deployment that is reproducible from `skyloft.lock`.
   The update then forced rollback on the VM remains.
 
 ### P08-11 🔄 Deployment proof against a real Docker, in one command (deps: P08-05, P08-09)
-- **Do**: one script for a disposable machine (the VM, or CI on demand): `init`, `make`,
+- **Do**: one script for a disposable machine (the VM, or CI on demand): `init`, `start`,
   `doctor`, `container-fake` through the core, stop/start, update then forced rollback.
 - **Verify**: it ends on `ok` in the VM; it refuses to run next to another deployment.
 - **Notes**: Its run closes P08-06, P08-07 and P08-10. `scripts/prove_deployment.py` is done and
@@ -79,6 +79,12 @@ and a deployment that is reproducible from `skyloft.lock`.
 ### P08-12 ✅ Say when the deployment is out of date (deps: P08-05, P06-04)
 - **Do**: compare `compose.yml` and `Caddyfile` with what this core would generate; show the
   difference and the command on the system page and in `doctor`.
-- **Verify**: installing a container module without `make` is reported, then cleared by it.
-- **Notes**: From the v1 delta. `deployment_state` in `deploy.py`; `make` now also recreates the
+- **Verify**: installing a container module without `start` is reported, then cleared by it.
+- **Notes**: From the v1 delta. `deployment_state` in `deploy.py`; `start` now also recreates the
   core when the installed modules change.
+
+### P08-13 ✅ `start`, `stop`, `status` (deps: P08-05)
+- **Do**: `skyloft start` replaces `skyloft make`; `stop` keeps containers and data; `status`
+  says what runs and what `start` would apply.
+- **Verify**: exit code 0 only when the instance runs; `make` no longer exists.
+- **Notes**: Asked by the owner: words a user expects. Nothing was released with `make`.

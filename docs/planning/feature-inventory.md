@@ -91,7 +91,7 @@ and a line of the [gate](core-completeness.md), closed before the freeze:
 | Files opened from the hub are isolated | an uploaded page served inline could run scripts in the shell's origin | P07-08 |
 | Sampling every 10 s, runner watcher, long-lived agents | jobs only: no supervised long-running task | P05-08 |
 | Builds on the slow disk, left out of backups | no place for data that can be rebuilt | P04-07 |
-| Deploy dialog names only what is not installed yet | nothing told that `skyloft make` must run again | P08-12 |
+| Deploy dialog names only what is not installed yet | nothing told that `skyloft start` must run again | P08-12 |
 
 No core change is needed for the rest:
 

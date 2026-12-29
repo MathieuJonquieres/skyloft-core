@@ -55,7 +55,7 @@ export default function Tab({ tab, path }) {
   return h('div', null,
     h('p', { id: 'path' }, `${tab}:${path}`),
     h('button', { id: 'count', onClick: () => setCount(count + 1) }, String(count)),
-    h(CopyButton, { id: 'copy', text: 'skyloft make' }),
+    h(CopyButton, { id: 'copy', text: 'skyloft start' }),
     h('textarea', { id: 'paste' }));
 }
 """
@@ -199,4 +199,4 @@ def test_copy_button_copies_with_and_without_the_clipboard_api(tmp_path: Path, s
         page_expect()(page.locator("#copy")).to_have_text("Copied")
         page.focus("#paste")
         page.keyboard.press("ControlOrMeta+V")
-        page_expect()(page.locator("#paste")).to_have_value("skyloft make")
+        page_expect()(page.locator("#paste")).to_have_value("skyloft start")

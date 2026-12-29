@@ -40,8 +40,8 @@ skyloft doctor
 Anything written between the upgrade and the rollback is in the replaced state directory
 (`state.pre-restore-<time>`), not in the restored one.
 
-On an instance deployed with `skyloft make`, stop it with `docker compose stop` in the root and
-start it with `skyloft make`: container modules then get the restored state too.
+On an instance deployed with `skyloft start`, stop it with `skyloft stop` and
+start it with `skyloft start`: container modules then get the restored state too.
 
 A release without a schema change needs no restore: reinstalling the previous version is
 enough. Module updates have their own rollback: `skyloft module rollback <id>`.

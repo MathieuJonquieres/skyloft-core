@@ -25,7 +25,7 @@ The default instance has no login page, no user record and no password. One synt
 introduces users; that is the only path.
 
 ```sh
-skyloft make                        # solo: trusted mode, no account
+skyloft start                        # solo: trusted mode, no account
 skyloft module install accounts     # multi-user: wizard + login
 ```
 

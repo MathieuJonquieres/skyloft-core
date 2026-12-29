@@ -95,7 +95,7 @@ function instanceCard(update, reload) {
       el('div', { className: 'sky-row' }, el('code', {}, todo.command), copy)));
   }
   if (!update.deployed) {
-    card.append(el('small', {}, 'Not deployed with skyloft make: update it the way it was installed.'));
+    card.append(el('small', {}, 'Not deployed with skyloft start: update it the way it was installed.'));
     return card;
   }
   if (['pending', 'running'].includes(update.state)) return card;

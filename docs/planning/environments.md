@@ -148,7 +148,7 @@ own disk. Git is also what makes the deploy reproducible and reversible.
 ## Prove the deployment (once, then before a release)
 
 One command in the VM does what an operator does, against a real Docker: build, `init`,
-`make`, `doctor`, install a container module, stop and start it, snapshot, update from the
+`start`, `doctor`, install a container module, stop and start it, snapshot, update from the
 shell, and roll back from a release that never starts. Snapshot the VM first.
 
 ```sh

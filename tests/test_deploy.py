@@ -1,4 +1,4 @@
-"""P08-06: `skyloft init` and `skyloft make` against a fake Docker (the VM runs the real one)."""
+"""P08-06: `skyloft init` and `skyloft start` against a fake Docker (the VM runs the real one)."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from skyloft.deploy import (
     DeployError,
     init_instance,
     load_config,
-    make,
     render_compose,
+    start_instance,
 )
 from skyloft.exit_codes import ExitCode
 
@@ -150,7 +150,7 @@ def test_unsafe_fragments_are_refused(root: Path, extra: str, field: str) -> Non
 
 def test_dry_run_changes_nothing(root: Path) -> None:
     docker = FakeDocker()
-    report = make(root, runner=docker, dry_run=True, uid=1000, gid=1000)
+    report = start_instance(root, runner=docker, dry_run=True, uid=1000, gid=1000)
     assert not (root / COMPOSE).exists() and not (root / CADDYFILE).exists()
     assert any(step.startswith("would run: docker compose") for step in report.steps)
     assert not docker.ran("up")
@@ -158,30 +158,30 @@ def test_dry_run_changes_nothing(root: Path) -> None:
 
 def test_make_starts_gates_and_is_idempotent(root: Path) -> None:
     docker = FakeDocker()
-    report = make(root, runner=docker, probe=lambda _url: True, uid=1000, gid=1000)
+    report = start_instance(root, runner=docker, probe=lambda _url: True, uid=1000, gid=1000)
     assert report.changed[:2] == [COMPOSE, CADDYFILE] and report.steps[-1] == "health gate: ok"
     assert "skyloft-updater.path" in report.changed  # the host side of updates
     assert docker.ran("up") and docker.ran("pull")
     assert "reverse_proxy skyloft:8000" in (root / CADDYFILE).read_text()
-    again = make(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
+    again = start_instance(root, runner=FakeDocker(), probe=lambda _url: True, uid=1000, gid=1000)
     assert again.changed == [] and f"{COMPOSE}: unchanged" in again.steps
 
 
 def test_a_failed_health_gate_shows_the_logs(root: Path) -> None:
     with pytest.raises(DeployError) as exc:
-        make(root, runner=FakeDocker(), probe=lambda _url: False, gate_seconds=0,
+        start_instance(root, runner=FakeDocker(), probe=lambda _url: False, gate_seconds=0,
              sleep=lambda _s: None, uid=1000, gid=1000)  # fmt: skip
     assert "not healthy" in str(exc.value) and "Traceback: boom" in str(exc.value)
 
 
 def test_preflight_shows_the_docker_plan_and_lock_drift(root: Path) -> None:
     with pytest.raises(DeployError) as exc:
-        make(root, runner=FakeDocker(missing=True))
+        start_instance(root, runner=FakeDocker(missing=True))
     assert "sudo apt-get install -y docker.io" in str(exc.value)
     with_container_module(root)
     (root / "modules" / "container-fake" / "compose.yaml").write_text("services: {}\n")
     with pytest.raises(DeployError) as exc:
-        make(root, runner=FakeDocker())
+        start_instance(root, runner=FakeDocker())
     assert "lock drift: container-fake" in str(exc.value)
 
 
@@ -203,7 +203,7 @@ def test_cli_init_then_make_dry_run(tmp_path: Path, monkeypatch) -> None:
     assert bad.exit_code == ExitCode.USAGE and "--change-hostname" in bad.output
     docker = FakeDocker()
     monkeypatch.setattr("skyloft.deploy.system_runner", docker)  # never the host's Docker
-    plan = runner.invoke(app, ["make", "--dry-run", "--dir", str(root)])
+    plan = runner.invoke(app, ["start", "--dry-run", "--dir", str(root)])
     assert plan.exit_code == 0, plan.output
     assert "dry run: nothing written or started" in plan.output
     assert docker.calls and not (root / COMPOSE).exists()
