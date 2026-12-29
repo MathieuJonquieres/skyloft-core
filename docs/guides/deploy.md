@@ -11,7 +11,7 @@ git clone https://github.com/MathieuJonquieres/skyloft-core && cd skyloft-core
 
 The script installs what is missing (Docker on Debian and Ubuntu, `uv`, the `skyloft`
 command), asks who can reach the instance, and starts it in `~/skyloft`. It asks before using
-`sudo`, only for Docker. Run it again after a `git pull` to update. Without questions:
+`sudo`, only for Docker. Later, `skyloft update` gets the latest version. Without questions:
 
 ```sh
 ./install.sh --yes --dir /srv/skyloft -- --listen 192.168.1.20 --backups /mnt/usb/skyloft
@@ -191,10 +191,16 @@ Then `skyloft start`. `skyloft gc --cache` empties it; add `--dry-run` to see th
 
 ## Updating the core
 
-An instance installed from a clone runs the image built there: `git pull`, then
-`./install.sh` again. What follows is for an instance on the published image.
+```sh
+skyloft update                  # the latest release: shows what changes, then asks
+skyloft update 1.0.1            # that one; --yes answers the question of the first form
+```
 
-From the system page (admins): enter the release number, confirm. The browser only
+It asks GitHub for the latest release, only when you type it. The core is updated first, then
+the `skyloft` command itself. An instance installed from a clone moves to the published image;
+to keep following the clone, `git pull` and `./install.sh` instead (the only way on ARM).
+
+Or from the system page (admins): enter the release number, confirm. The browser only
 leaves a request; the host runs the update, so no command is reachable from a session.
 `start` writes the host side once, in `systemd/`:
 
@@ -206,6 +212,5 @@ loginctl enable-linger "$USER"     # keep user units running without a session
 
 The update is a transaction: snapshot of `state/`, the new image in `skyloft.toml`,
 `start` with its health gate. If the new core is not healthy, the previous image and the
-snapshot are put back and the page says `rolled_back`. From a terminal:
-`skyloft update 1.0.1`. Going back to an older release is a restore of the
+snapshot are put back and the page says `rolled_back`. Going back to an older release is a restore of the
 `pre-update` snapshot, never an update.

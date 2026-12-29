@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -45,6 +46,7 @@ CADDYFILE = "Caddyfile"
 FORMAT = 1
 LOOPBACK = "127.0.0.1"
 IMAGE = f"ghcr.io/mathieujonquieres/skyloft:v{__version__}"
+LOCAL_IMAGE = "skyloft:local"  # what install.sh builds from a clone
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9-]{1,63})*$")
 # Containers, and a proxy on the host, reach the core from Docker's private range. A LAN in
@@ -973,6 +975,10 @@ VERSION = re.compile(r"^\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.-]+)?$")
 
 
 def image_for(image: str, version: str) -> str:
+    """The image of another release. One built from a clone (`skyloft:local`) has no other
+    release: the published image takes over."""
+    if image == LOCAL_IMAGE:
+        image = IMAGE
     repository = image.rsplit(":", 1)[0] if ":" in image.rsplit("/", 1)[-1] else image
     return f"{repository}:v{version}"
 
@@ -1022,6 +1028,15 @@ def request_update(root: Path, version: str, requested_by: str, current: str) ->
     return {"state": "pending", **request}
 
 
+def _no_image_here(image: str) -> list[str]:
+    if image.startswith(IMAGE.rsplit(":", 1)[0]) and platform.machine() not in ("x86_64", "AMD64"):
+        return [
+            f"the published image does not run on this processor ({platform.machine()})\n"
+            "  hint: update from a clone: git pull && ./install.sh"
+        ]
+    return []
+
+
 def run_update(
     root: Path,
     version: str,
@@ -1056,7 +1071,7 @@ def run_update(
 
     step(f"update to {version} started")
     # Before anything changes: if Docker refuses us, a rollback could not work either.
-    problems = preflight(root, runner) + exposure_problems(config)
+    problems = preflight(root, runner) + exposure_problems(config) + _no_image_here(new_image)
     if problems:
         status["state"] = "failed"
         status["error"] = "; ".join(problem.splitlines()[0] for problem in problems)

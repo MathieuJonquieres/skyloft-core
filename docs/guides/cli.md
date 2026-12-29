@@ -13,7 +13,7 @@ the commands, the read commands that take `--json`, completion and the exit code
 | `skyloft uninstall [--purge]` | Remove the containers and generated files; the data stays. `--purge` deletes it too, after you type the instance name. Backups always stay. |
 | `skyloft logs [-f] [--tail N] [--all]` | What the core wrote; `--all` adds Caddy and the modules' containers. |
 | `skyloft status [--json]` | Running or not, address, version, containers, what `start` would apply. |
-| `skyloft update [VERSION] [--from-request]` | Snapshot, new image, health gate; rolls back on failure. |
+| `skyloft update [VERSION] [--yes]` | The latest release by default, after a question: snapshot, new image, health gate, then the command itself; rolls back on failure. |
 | `skyloft serve [--host] [--port]` | Run the core alone, without Docker. `--reload` only with `SKYLOFT_DEV=1`. |
 | `skyloft doctor [--url] [--json]` | Check the instance and its host, one line per check. |
 | `skyloft module list [--json]` | Discovered modules, state and errors. |
