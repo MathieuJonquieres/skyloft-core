@@ -45,8 +45,9 @@ ALLOWED_PROPERTY_KEYS = {
 INSTANCE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "name": {"type": "string", "title": "Instance name", "default": "Skyloft", "minLength": 1, "maxLength": 64},
-        "timezone": {"type": "string", "title": "Time zone", "description": "IANA name, used by schedules and the UI.", "default": "UTC"},
+        "name": {"type": "string", "title": "Instance name", "description": "Shown in the menu and the page title.", "default": "Skyloft", "minLength": 1, "maxLength": 64},
+        "timezone": {"type": "string", "title": "Time zone", "description": "IANA name, e.g. Europe/Paris. Quiet hours follow it.", "default": "UTC"},
+        "backup_keep": {"type": "integer", "title": "Daily backups to keep", "description": "One is taken every day. 0 stops them. Those made by hand are never deleted.", "default": 7, "minimum": 0, "maximum": 365},
         "restore_test_days": {"type": "integer", "title": "Restore drill reminder (days)", "default": 30, "minimum": 1, "maximum": 365},
         "secret_expiry_warning_days": {"type": "integer", "title": "Warn before a secret expires (days)", "default": 14, "minimum": 1, "maximum": 365},
         "quiet_hours_start": {"type": "string", "title": "Quiet hours start", "description": "HH:MM in the instance time zone; empty for none. Critical messages still go through.", "default": "", "maxLength": 5},

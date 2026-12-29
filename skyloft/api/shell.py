@@ -28,7 +28,7 @@ from skyloft.core.authz import ROLE_RANK, Principal, Role
 from skyloft.core.current import principal_var
 from skyloft.core.errors import ApiError
 from skyloft.core.jobs import JobError, principal_id
-from skyloft.core.settings import module_scope
+from skyloft.core.settings import INSTANCE, module_scope
 
 router = APIRouter(prefix="/api/shell", tags=["shell"])
 
@@ -49,6 +49,7 @@ def tabs(request: Request) -> dict[str, object]:
     principal = _principal(request)
     rank = ROLE_RANK[principal.role]
     return {
+        "instance": request.app.state.skyloft.settings_registry.get(INSTANCE)["name"],
         "principal": _describe(principal),
         "tabs": [_for(tab, rank) for tab in request.app.state.skyloft.registry.tabs()],
     }

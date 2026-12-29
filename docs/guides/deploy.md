@@ -168,9 +168,14 @@ for more is refused with the field and a hint.
 
 ## Backups
 
-`init` warns until there are two copies on different media, one offsite (3-2-1). Set
-`[backup] local` to another disk; mounted at `/backups` in the container. Commands typed on
-the host (`skyloft backup now`, `doctor`) read the same setting.
+The core takes a snapshot every day and keeps the last 7 (Settings, **Daily backups to
+keep**; 0 stops them). Those made with `skyloft backup now` or before an update are never
+deleted by it. A failure, or a month without `skyloft backup verify`, shows in the inbox.
+
+They stay on this machine: set `[backup] local` to another disk, and copy that directory to
+another machine from time to time (3-2-1). The master key is not in them: keep
+`state/secrets.key` apart. The directory is mounted at `/backups` in the container; commands
+typed on the host (`skyloft backup now`, `doctor`) read the same setting.
 
 ## A slower disk for what can be rebuilt
 

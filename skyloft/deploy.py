@@ -108,7 +108,6 @@ class InstanceConfig:
     proxy: str = "none"  # plain HTTP, or HTTPS made elsewhere (tailscale serve); or "caddy"
     image: str = IMAGE
     backups: str = "backups"  # relative to the root, or absolute (another disk)
-    remote: str | None = None  # an offsite target the operator configures (3-2-1)
     cache: str | None = None  # another disk for what can be rebuilt; default state/cache
     listen: str = LOOPBACK  # a private address of this machine: LAN or VPN, never public
 
@@ -154,8 +153,6 @@ class InstanceConfig:
             "[backup]",
             f"local = {json.dumps(self.backups)}   # another disk is better: 3-2-1",
         ]
-        if self.remote:
-            lines.append(f"remote = {json.dumps(self.remote)}")
         return "\n".join(lines) + "\n"
 
 
@@ -240,7 +237,6 @@ def load_config(root: Path) -> InstanceConfig:
             listen=server.get("listen", LOOPBACK),
             image=server.get("image", IMAGE),
             backups=backup.get("local", "backups"),
-            remote=backup.get("remote") or None,
             cache=server.get("cache") or None,
         )
     except KeyError as exc:
@@ -266,7 +262,6 @@ def init_instance(
     proxy: str = "none",
     listen: str = LOOPBACK,
     backups: str = "backups",
-    remote: str | None = None,
     cache: str | None = None,
     image: str | None = None,
     change_hostname: bool = False,
@@ -279,7 +274,7 @@ def init_instance(
         else:
             hostname = "localhost" if listen == LOOPBACK or ":" in listen else listen
     config = _validate(
-        InstanceConfig(name, hostname, port, proxy, image or IMAGE, backups, remote, cache, listen),
+        InstanceConfig(name, hostname, port, proxy, image or IMAGE, backups, cache, listen),
         path,
     )
     report = InitReport(root)
@@ -319,13 +314,10 @@ def init_instance(
         report.warnings.append(
             f"network: there is no login yet; whoever reaches {listen} owns this instance"
         )
-    if not remote:
-        report.warnings.append(
-            "backups: one copy only; add [backup] remote (offsite) to meet 3-2-1"
-        )
     if not Path(backups).is_absolute():
         report.warnings.append(
-            "backups: stored on the same disk as the instance; point [backup] local at another disk"
+            "backups: on the same disk as the instance; point [backup] local at another disk, "
+            "and copy them to another machine too (3-2-1)"
         )
     return report
 

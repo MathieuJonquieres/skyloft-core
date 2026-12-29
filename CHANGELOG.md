@@ -17,8 +17,8 @@ First public release: the core, complete and frozen, without any feature module 
 - **For modules**: a database each, encrypted secrets, jobs and schedules, live events,
   notifications, resumable uploads, generated settings, audit, versioned contracts.
 - **Interface** for computer and phone, light and dark, installable.
-- **Backups** with verification and restore; core updates undone when the new version is
-  not healthy.
+- **Backups** every day (the last 7 are kept), with verification and restore; core updates
+  undone when the new version is not healthy.
 
-Known limits: the published image is for `amd64` only (on ARM, install from a clone); the
-interface is in English; accounts and feature modules come next.
+Known limits: the published image is for `amd64` only (on ARM, install from a clone); backups
+stay on the machine until you copy them elsewhere; the interface is in English; accounts and feature modules come next.

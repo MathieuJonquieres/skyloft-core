@@ -53,50 +53,7 @@ ANY = ("0.0.0.0", "::")  # in the container, or a VM: the core still refuses pub
 JsonOption = typer.Option(False, "--json", help="Machine-readable output")
 
 
-@app.command()
-def serve(
-    host: str | None = typer.Option(None, help="Bind address (default: from settings)"),
-    port: int | None = typer.Option(None, help="Bind port (default: from settings)"),
-    reload: bool = typer.Option(
-        False, "--reload", help="Auto-reload on code changes (dev mode only)"
-    ),
-) -> None:
-    """Run the core alone in this terminal, without Docker (development, own service)."""
-    import uvicorn
-
-    from skyloft.config import Settings
-    from skyloft.core.private import is_private
-
-    settings = Settings()
-    if reload and not settings.dev:
-        raise _fail(
-            Exception(
-                "--reload: only in dev mode (it re-imports code on every save)\n"
-                "  hint: SKYLOFT_DEV=1 skyloft serve --reload, never on a real instance"
-            ),
-            ExitCode.USAGE,
-        )
-    if is_private(host or settings.host) is False and (host or settings.host) not in ANY:
-        raise _fail(
-            Exception(
-                f"--host: {host or settings.host} is a public address\n"
-                "  hint: Skyloft is never public; bind a LAN, VPN or loopback address"
-            ),
-            ExitCode.USAGE,
-        )
-    _migrate_or_exit(settings)
-    uvicorn.run(
-        "skyloft.app:create_app",
-        factory=True,
-        host=host or settings.host,
-        port=port or settings.port,
-        reload=reload,
-        log_level=settings.log_level,
-        proxy_headers=False,  # the core's own middleware reads them, from trusted proxies
-    )
-
-
-@app.command("doctor")
+@app.command("doctor", rich_help_panel="Instance")
 def doctor(
     url: str | None = typer.Option(
         None, "--url", help="Address the browser uses (default: http://host:port)"
@@ -134,7 +91,7 @@ def doctor(
     raise typer.Exit(code)
 
 
-@app.command("init")
+@app.command("init", rich_help_panel="Instance")
 def init_command(
     listen: str | None = typer.Option(
         None, "--listen", help="Private address to answer on: LAN, VPN (default: 127.0.0.1)"
@@ -146,7 +103,6 @@ def init_command(
     port: int = typer.Option(8000, "--port", help="Port of the core"),
     proxy: str = typer.Option("none", "--proxy", help="none, or caddy (HTTPS, own certificate)"),
     backups: str = typer.Option("backups", "--backups", help="Local backup target"),
-    remote: str | None = typer.Option(None, "--remote", help="Offsite backup target"),
     cache: str | None = typer.Option(None, "--cache", help="Disk for what can be rebuilt"),
     image: str | None = typer.Option(None, "--image", help="Core image (default: this release)"),
     ask: bool | None = typer.Option(
@@ -177,7 +133,7 @@ def init_command(
     try:
         report = init_instance(
             directory, name=name, hostname=hostname, port=port, proxy=proxy, listen=listen,
-            backups=backups, remote=remote, cache=cache, change_hostname=change_hostname,
+            backups=backups, cache=cache, change_hostname=change_hostname,
             image=image,
         )  # fmt: skip
     except SkyloftError as exc:
@@ -194,7 +150,7 @@ def init_command(
         typer.echo(f"  then: {command}")
 
 
-@app.command("start")
+@app.command("start", rich_help_panel="Instance")
 def start_command(
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the plan, change nothing"),
     directory: Path | None = typer.Option(
@@ -217,7 +173,7 @@ def start_command(
     typer.echo(f"Skyloft is up: {report.url}")
 
 
-@app.command("stop")
+@app.command("stop", rich_help_panel="Instance")
 def stop_command(
     directory: Path | None = typer.Option(
         None, "--dir", help="Deployment root (default: found from the current directory)"
@@ -233,7 +189,7 @@ def stop_command(
     typer.echo("Skyloft is stopped; the data is kept. Start it again: skyloft start")
 
 
-@app.command("uninstall")
+@app.command("uninstall", rich_help_panel="Instance")
 def uninstall_command(
     purge: bool = typer.Option(
         False, "--purge", help="Also delete the data, modules and settings; never the backups"
@@ -272,7 +228,7 @@ def uninstall_command(
     typer.echo("  this command: uv tool uninstall skyloft")
 
 
-@app.command("restart")
+@app.command("restart", rich_help_panel="Instance")
 def restart_command(
     directory: Path | None = typer.Option(
         None, "--dir", help="Deployment root (default: found from the current directory)"
@@ -289,7 +245,7 @@ def restart_command(
     typer.echo(f"Skyloft is up: {report.url}")
 
 
-@app.command("logs")
+@app.command("logs", rich_help_panel="Instance")
 def logs_command(
     tail: int = typer.Option(100, "--tail", min=1, help="Lines per container"),
     follow: bool = typer.Option(False, "--follow", "-f", help="Keep printing; Ctrl+C ends"),
@@ -309,7 +265,7 @@ def logs_command(
         raise typer.Exit(ExitCode.FAILED)
 
 
-@app.command("status")
+@app.command("status", rich_help_panel="Instance")
 def status_command(
     directory: Path | None = typer.Option(
         None, "--dir", help="Deployment root (default: found from the current directory)"
@@ -346,7 +302,7 @@ def status_command(
         raise typer.Exit(ExitCode.FAILED)
 
 
-@app.command("update")
+@app.command("update", rich_help_panel="Instance")
 def update_command(
     version: str | None = typer.Argument(None, help="Release to run, e.g. 1.0.1"),
     from_request: bool = typer.Option(
@@ -385,7 +341,7 @@ def update_command(
 secret_app = typer.Typer(
     no_args_is_help=True, help="Manage encrypted secrets (values never shown)."
 )
-app.add_typer(secret_app, name="secret")
+app.add_typer(secret_app, name="secret", rich_help_panel="Data")
 
 
 def _secret_store():
@@ -488,7 +444,7 @@ def secret_rm(name: str, module: str | None = ModuleOption) -> None:
     typer.echo(f"secret '{name}' deleted")
 
 
-@app.command()
+@app.command(rich_help_panel="Data")
 def gc(
     dry_run: bool = typer.Option(False, "--dry-run", help="Report without deleting"),
     jobs_days: int = typer.Option(30, help="Delete finished jobs older than this many days"),
@@ -519,7 +475,50 @@ def gc(
             typer.echo(f"{verb} the cache of {module_id}: {size} bytes")
 
 
-@app.command("lock")
+@app.command(rich_help_panel="Advanced")
+def serve(
+    host: str | None = typer.Option(None, help="Bind address (default: from settings)"),
+    port: int | None = typer.Option(None, help="Bind port (default: from settings)"),
+    reload: bool = typer.Option(
+        False, "--reload", help="Auto-reload on code changes (dev mode only)"
+    ),
+) -> None:
+    """Run the core alone in this terminal, without Docker (development, own service)."""
+    import uvicorn
+
+    from skyloft.config import Settings
+    from skyloft.core.private import is_private
+
+    settings = Settings()
+    if reload and not settings.dev:
+        raise _fail(
+            Exception(
+                "--reload: only in dev mode (it re-imports code on every save)\n"
+                "  hint: SKYLOFT_DEV=1 skyloft serve --reload, never on a real instance"
+            ),
+            ExitCode.USAGE,
+        )
+    if is_private(host or settings.host) is False and (host or settings.host) not in ANY:
+        raise _fail(
+            Exception(
+                f"--host: {host or settings.host} is a public address\n"
+                "  hint: Skyloft is never public; bind a LAN, VPN or loopback address"
+            ),
+            ExitCode.USAGE,
+        )
+    _migrate_or_exit(settings)
+    uvicorn.run(
+        "skyloft.app:create_app",
+        factory=True,
+        host=host or settings.host,
+        port=port or settings.port,
+        reload=reload,
+        log_level=settings.log_level,
+        proxy_headers=False,  # the core's own middleware reads them, from trusted proxies
+    )
+
+
+@app.command("lock", rich_help_panel="Advanced")
 def lock_command(
     check: bool = typer.Option(
         False, "--check", help="Only compare skyloft.lock with modules/; exit 1 on drift"
@@ -564,12 +563,12 @@ def lock_command(
 
 
 module_app = typer.Typer(no_args_is_help=True, help="Install, inspect, build and check modules.")
-app.add_typer(module_app, name="module")
+app.add_typer(module_app, name="module", rich_help_panel="Modules")
 trust_app = typer.Typer(no_args_is_help=True, help="Keys this instance trusts.")
-app.add_typer(trust_app, name="trust")
+app.add_typer(trust_app, name="trust", rich_help_panel="Modules")
 
 
-@module_app.command("list")
+@module_app.command("list", rich_help_panel="Use modules")
 def module_list(as_json: bool = JsonOption) -> None:
     """List discovered modules and their state."""
     import json
@@ -599,7 +598,7 @@ def module_list(as_json: bool = JsonOption) -> None:
             typer.echo(f"{'':<12} {'':<16} {'':<8} warning: {warning}")
 
 
-@module_app.command("new")
+@module_app.command("new", rich_help_panel="Write a module")
 def module_new(
     module_id: str = typer.Argument(..., help="Module id, kebab-case"),
     template: str = typer.Option("minimal", "--template", help="minimal or tab-job"),
@@ -617,7 +616,7 @@ def module_new(
     typer.echo(f"  next: cd {made.root} && uv sync && uv run pytest")
 
 
-@module_app.command("lint")
+@module_app.command("lint", rich_help_panel="Write a module")
 def module_lint(
     directory: Path = typer.Argument(Path("."), help="Module source directory"),
     strict: bool = typer.Option(False, "--strict", help="Fail on warnings too"),
@@ -683,7 +682,7 @@ def _module_info(settings, module_id: str) -> dict[str, object]:
     return info
 
 
-@module_app.command("info")
+@module_app.command("info", rich_help_panel="Use modules")
 def module_info(
     module_id: str = typer.Argument(..., help="Installed module id"),
     as_json: bool = JsonOption,
@@ -714,7 +713,7 @@ def module_info(
     typer.echo(f"  state: {info['state_bytes']} bytes")
 
 
-@module_app.command("audit")
+@module_app.command("audit", rich_help_panel="Use modules")
 def module_audit(
     module_id: str = typer.Argument(..., help="Module id (installed or not)"),
     since: str | None = typer.Option(None, "--since", help="ISO date or datetime"),
@@ -761,7 +760,7 @@ def _container(module_id: str, action: str, *extra: str, directory: Path | None)
 DirOption = typer.Option(None, "--dir", help="Deployment root (default: SKYLOFT_HOME)")
 
 
-@module_app.command("logs")
+@module_app.command("logs", rich_help_panel="Use modules")
 def module_logs(
     module_id: str = typer.Argument(..., help="Container module id"),
     tail: int = typer.Option(100, "--tail", min=1, help="Lines per container"),
@@ -772,7 +771,7 @@ def module_logs(
                           directory=directory), nl=False)  # fmt: skip
 
 
-@module_app.command("start")
+@module_app.command("start", rich_help_panel="Use modules")
 def module_start(
     module_id: str = typer.Argument(..., help="Container module id"),
     directory: Path | None = DirOption,
@@ -782,7 +781,7 @@ def module_start(
     typer.echo(f"started {module_id}")
 
 
-@module_app.command("stop")
+@module_app.command("stop", rich_help_panel="Use modules")
 def module_stop(
     module_id: str = typer.Argument(..., help="Container module id"),
     directory: Path | None = DirOption,
@@ -792,7 +791,7 @@ def module_stop(
     typer.echo(f"stopped {module_id}")
 
 
-@module_app.command("keygen")
+@module_app.command("keygen", rich_help_panel="Write a module")
 def module_keygen(
     out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),
 ) -> None:
@@ -818,7 +817,7 @@ def module_keygen(
     typer.echo(f"public key:  {public}")
 
 
-@module_app.command("pack")
+@module_app.command("pack", rich_help_panel="Write a module")
 def module_pack(
     directory: Path = typer.Argument(..., help="Module source directory"),
     key: Path | None = typer.Option(None, "--key", help="Private key to sign with"),
@@ -834,7 +833,7 @@ def module_pack(
     typer.echo(f"{target}  sha256 {sha256_file(target)}{'' if key else '  (unsigned)'}")
 
 
-@module_app.command("verify")
+@module_app.command("verify", rich_help_panel="Write a module")
 def module_verify(
     artifact: Path = typer.Argument(..., help="Artifact file"),
     sha256: str | None = typer.Option(None, "--sha256", help="Expected sha256 (from a registry)"),
@@ -899,7 +898,7 @@ def _allow(trust: str) -> frozenset[str]:
     return frozenset({"official"} if trust == "official" else {"official", "community"})
 
 
-@module_app.command("install")
+@module_app.command("install", rich_help_panel="Use modules")
 def module_install(
     source: str = typer.Argument(..., help="Registry id, or a .tar.gz artifact file"),
     version: str | None = typer.Option(None, "--version", help="Exact version (registry only)"),
@@ -925,7 +924,7 @@ def module_install(
     _restart_hint(settings, "mount it")
 
 
-@module_app.command("update")
+@module_app.command("update", rich_help_panel="Use modules")
 def module_update(
     module_id: str = typer.Argument(..., help="Installed module id"),
     source: str | None = typer.Option(None, "--from", help="Artifact file instead of the registry"),
@@ -953,7 +952,7 @@ def module_update(
     _restart_hint(settings, "load it")
 
 
-@module_app.command("rollback")
+@module_app.command("rollback", rich_help_panel="Use modules")
 def module_rollback(module_id: str = typer.Argument(..., help="Installed module id")) -> None:
     """Restore the code, state and lock entry the last update replaced."""
     from skyloft.config import Settings
@@ -967,7 +966,7 @@ def module_rollback(module_id: str = typer.Argument(..., help="Installed module 
     _restart_hint(settings, "load it")
 
 
-@module_app.command("uninstall")
+@module_app.command("uninstall", rich_help_panel="Use modules")
 def module_uninstall(
     module_id: str = typer.Argument(..., help="Installed module id"),
     purge: bool = typer.Option(
@@ -1000,7 +999,7 @@ def module_uninstall(
 
 
 registry_app = typer.Typer(no_args_is_help=True, help="Build a static module registry.")
-app.add_typer(registry_app, name="registry")
+app.add_typer(registry_app, name="registry", rich_help_panel="Advanced")
 
 
 @registry_app.command("publish")
@@ -1068,7 +1067,7 @@ backup_app = typer.Typer(
     no_args_is_help=True,
     help="Snapshots of the instance state: take, list, verify. Restore with `skyloft restore`.",
 )
-app.add_typer(backup_app, name="backup")
+app.add_typer(backup_app, name="backup", rich_help_panel="Data")
 
 
 def _fail(exc: Exception, code: ExitCode = ExitCode.FAILED) -> typer.Exit:
@@ -1199,7 +1198,7 @@ def backup_verify(
     typer.echo(f"snapshot {manifest['id']}: {len(manifest['files'])} file(s) restored and match")
 
 
-@app.command()
+@app.command(rich_help_panel="Data")
 def restore(
     snapshot_name: str = typer.Argument(..., metavar="SNAPSHOT", help="Id, file name or path"),
     yes: bool = typer.Option(False, "--yes", help="Do not ask for confirmation"),
@@ -1237,7 +1236,7 @@ def restore(
     typer.echo(f"  start it again: {start}")
 
 
-@app.command()
+@app.command(rich_help_panel="Instance")
 def version(as_json: bool = JsonOption) -> None:
     """Print the core version."""
     from skyloft import MODULE_API, SDK_VERSION

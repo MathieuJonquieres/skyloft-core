@@ -49,3 +49,8 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Verify**: a snapshot never contains it; a restore works without it.
 - **Notes**: From the v1 delta. `core/cache.py`. Also: host commands now use the backup disk of
   `skyloft.toml`, and container fragments can no longer mount the host nor run as root.
+
+### P04-08 ✅ Daily backups and settings that act (deps: P04-04, P03-08)
+- **Do**: a snapshot a day with retention, failures and reminders in the inbox.
+- **Verify**: `tests/test_upkeep.py`; snapshots made by hand are never pruned.
+- **Notes**: Four instance settings had no effect and `init --remote` did nothing: see JOURNAL.

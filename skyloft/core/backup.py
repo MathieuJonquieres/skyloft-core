@@ -46,6 +46,7 @@ SKIP_SUFFIXES = ("-wal", "-shm", "-journal")
 LAST_SNAPSHOT = "backup.last_snapshot"
 LAST_RESTORE_TEST = "backup.last_restore_test"
 RESTORE_TEST_PERIOD = timedelta(days=30)
+AUTOMATIC = "automatic"  # the reason written in the daily snapshots; only these are pruned daily
 
 
 class BackupError(SkyloftError):
@@ -101,7 +102,7 @@ def _schema_label(relative: Path) -> str:
 # -- metadata in the core database -----------------------------------------
 
 
-def _meta_set(state_root: Path, key: str, value: str) -> None:
+def meta_set(state_root: Path, key: str, value: str) -> None:
     conn = connect(state_root / "core.db")
     try:
         conn.execute(
@@ -113,7 +114,7 @@ def _meta_set(state_root: Path, key: str, value: str) -> None:
         conn.close()
 
 
-def _meta_get(state_root: Path, key: str) -> str | None:
+def meta_get(state_root: Path, key: str) -> str | None:
     conn = connect(state_root / "core.db")
     try:
         row = conn.execute("SELECT value FROM instance_meta WHERE key = ?", (key,)).fetchone()
@@ -123,21 +124,27 @@ def _meta_get(state_root: Path, key: str) -> str | None:
 
 
 def last_snapshot(state_root: Path) -> str | None:
-    return _meta_get(state_root, LAST_SNAPSHOT)
+    return meta_get(state_root, LAST_SNAPSHOT)
 
 
 def last_restore_test(state_root: Path) -> str | None:
-    return _meta_get(state_root, LAST_RESTORE_TEST)
+    return meta_get(state_root, LAST_RESTORE_TEST)
 
 
 def restore_test_due(
     state_root: Path, period: timedelta = RESTORE_TEST_PERIOD, now: datetime | None = None
 ) -> bool:
-    """True when no restore test ever succeeded, or the last one is older than ``period``."""
-    last = last_restore_test(state_root)
-    if last is None:
-        return True
+    """True when the last restore test, or the instance if none was made, is older than ``period``."""
+    last = last_restore_test(state_root) or _born(state_root)
     return datetime.fromisoformat(last) + period < (now or _now())
+
+
+def _born(state_root: Path) -> str:
+    conn = connect(state_root / "core.db")
+    try:
+        return conn.execute("SELECT MIN(applied_at) FROM schema_migrations").fetchone()[0]
+    finally:
+        conn.close()
 
 
 # -- snapshot ---------------------------------------------------------------
@@ -187,7 +194,10 @@ def snapshot(
                     src.close()
                 schemas[_schema_label(relative)] = _schema_version(target)
             else:
-                shutil.copy2(source, target)
+                try:
+                    shutil.copy2(source, target)
+                except FileNotFoundError:
+                    continue  # the core is running: a finished upload has just moved
             files[relative.as_posix()] = _sha256(target)
 
         manifest = {
@@ -200,7 +210,7 @@ def snapshot(
             "key_included": include_key,
             "reason": reason,
         }
-        partial = final.with_suffix(".partial")
+        partial = Path(tmp) / final.name  # gone with the directory if the disk is full
         with tarfile.open(partial, "w:gz") as tar:
             data = json.dumps(manifest, indent=2, sort_keys=True).encode()
             info = tarfile.TarInfo(MANIFEST)
@@ -210,7 +220,7 @@ def snapshot(
             tar.add(staging, arcname=PREFIX)
         partial.replace(final)  # never leave a half-written archive under the final name
 
-    _meta_set(state_root, LAST_SNAPSHOT, manifest["created_at"])
+    meta_set(state_root, LAST_SNAPSHOT, manifest["created_at"])
     return Snapshot(final, snap_id, manifest["created_at"], schemas, len(files), include_key)
 
 
@@ -218,13 +228,26 @@ def list_snapshots(dest_dir: Path) -> list[Path]:
     return sorted(dest_dir.glob("skyloft-*.tar.gz")) if dest_dir.is_dir() else []
 
 
-def prune(dest_dir: Path, keep: int) -> list[Path]:
-    """Retention: keep the ``keep`` newest snapshots, delete the others."""
+def _reason(archive: Path) -> str | None:
+    try:
+        return read_manifest(archive).get("reason")
+    except BackupError:
+        return None  # unreadable: not ours to delete
+
+
+def prune(dest_dir: Path, keep: int, *, reason: str | None = None) -> list[Path]:
+    """Retention: keep the ``keep`` newest snapshots, delete the others.
+
+    With ``reason``, count and delete only the snapshots taken for that reason.
+    """
     if keep < 1:
         raise BackupError(
             str(dest_dir), "keep must be at least 1", "a policy that keeps nothing is a deletion"
         )
-    doomed = list_snapshots(dest_dir)[:-keep]
+    found = list_snapshots(dest_dir)
+    if reason is not None:
+        found = [path for path in found if _reason(path) == reason]
+    doomed = found[:-keep]
     for path in doomed:
         path.unlink()
     return doomed
@@ -353,5 +376,5 @@ def restore_test(archive: Path, state_root: Path, *, modules_root: Path | None =
         for relative, digest in manifest["files"].items():
             if _sha256(target / relative) != digest:
                 raise BackupError(str(archive), f"{relative}: restored file differs")
-    _meta_set(state_root, LAST_RESTORE_TEST, _now().isoformat(timespec="seconds"))
+    meta_set(state_root, LAST_RESTORE_TEST, _now().isoformat(timespec="seconds"))
     return manifest

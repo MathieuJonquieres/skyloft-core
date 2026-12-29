@@ -48,7 +48,10 @@ async function probe() {
 async function refreshTabs() {
   let principal = null;
   try {
-    ({ tabs, principal } = await loadTabs());
+    let instance;
+    ({ tabs, principal, instance } = await loadTabs());
+    for (const place of document.querySelectorAll('[data-instance]')) place.textContent = instance;
+    document.title = instance;
   } catch {
     tabs = [];
   }

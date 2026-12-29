@@ -896,6 +896,19 @@ Long details live here, never in the step headings. One section per step, same i
 - Icons: 107 Lucide shapes in one 23 KB module, shared by the menu and the SDK.
 - `main` is the first group of the menu; it used to follow `dev` or `apps`.
 
+## P04-08
+
+- `skyloft/core/upkeep.py`, one pass every 15 minutes. A snapshot is due a day after the last
+  one of any kind; only those marked `automatic` are pruned, so a manual or pre-upgrade one
+  never disappears.
+- Found while reading the settings before the freeze: `name`, `restore_test_days` and
+  `secret_expiry_warning_days` were shown and stored but read by nothing. They now act: the
+  name in the shell, the two delays in the reminders, the log and `doctor`.
+- `init --remote` and `[backup] remote` were written and never used: removed. An offsite copy
+  is P20-06 (`backup.target`), and adding an option later is a minor change.
+- `skyloft --help` groups commands: instance, data, modules, advanced; `skyloft module --help`
+  separates using a module from writing one.
+
 ## P10-05
 
 - The authoring guide was followed again on the VM with a new module (a shopping list: table,
