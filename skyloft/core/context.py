@@ -14,7 +14,9 @@ from typing import Any, TypeVar
 from starlette.responses import FileResponse
 
 from skyloft.core.authz import Authorizer, Principal
+from skyloft.core.background import BackgroundTasks
 from skyloft.core.badges import Badges
+from skyloft.core.cache import module_cache_dir
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.current import principal_var
 from skyloft.core.db import MODULE_DB, connect
@@ -69,6 +71,8 @@ class ModuleContext:
     replay: ReplayCache | None = None
     notifications: CoreNotifications | None = None
     badges: Badges | None = None
+    background_tasks: BackgroundTasks | None = None
+    cache_root: Path | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -93,6 +97,20 @@ class ModuleContext:
                         max_attempts=info.attempts,
                     )
                 )
+            return handler
+
+        return decorator
+
+    def background(self, name: str) -> Callable[[F], F]:
+        """Run an ``async`` function for as long as the core serves (a sampler, a watcher).
+
+        Started with the core, restarted with a growing delay when it raises, cancelled on
+        shutdown. Work that ends belongs to a job; blocking calls to ``asyncio.to_thread``.
+        """
+
+        def decorator(handler: F) -> F:
+            if self.background_tasks is not None:
+                self.background_tasks.register(self.module_id, name, handler)
             return handler
 
         return decorator
@@ -146,6 +164,18 @@ class ModuleContext:
             raise Forbidden(permission, "nobody")
         self.authz.require(who, permission)
         return who
+
+    @property
+    def cache_dir(self) -> Path:
+        """A directory for what this module can rebuild: builds, thumbnails, downloads.
+
+        Never in a backup, possibly on a slower disk, and emptied at any time by
+        ``skyloft gc --cache``: everything else belongs in ``state_dir``.
+        """
+        root = self.cache_root or self.state_dir / "cache"
+        path = module_cache_dir(root, self.module_id)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     @property
     def db_path(self) -> Path:

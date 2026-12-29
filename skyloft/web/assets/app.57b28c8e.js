@@ -106,7 +106,7 @@ async function route() {
     if (mine !== turn) return;
     await show(mine, mountSettings(view('settings')).then(() => null));
   } else if (location.hash === '#/system') {
-    const { mountSystem } = await import('./system.b3d92662.js');
+    const { mountSystem } = await import('./system.15afd074.js');
     if (mine !== turn) return;
     await show(mine, mountSystem(view('system')));
   } else if (location.hash === '#/notifications') {

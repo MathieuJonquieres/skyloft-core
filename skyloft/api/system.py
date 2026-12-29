@@ -19,7 +19,10 @@ router = APIRouter(tags=["system"])
 def list_modules(request: Request) -> dict[str, object]:
     runtime = request.app.state.skyloft
     return {
-        "modules": [module.to_dict() for module in runtime.registry.all()],
+        "modules": [
+            {**module.to_dict(), "background": runtime.background.describe(module.module_id)}
+            for module in runtime.registry.all()
+        ],
         "tabs": runtime.registry.tabs(),
         "contracts": runtime.contracts.available(),
     }

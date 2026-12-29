@@ -98,7 +98,7 @@ class ModuleRegistry:
         return sorted(self._modules.values(), key=lambda item: item.module_id)
 
     def note_error(self, module_id: str, where: str, message: str) -> None:
-        """Remember the latest failure of a loaded module (``where``: route, job)."""
+        """Remember the latest failure of a loaded module (``where``: route, job, background)."""
         module = self._modules.get(module_id)
         if module is None:
             return
@@ -107,6 +107,12 @@ class ModuleRegistry:
             "message": message[:500],
             "at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
+
+    def clear_error(self, module_id: str, where: str) -> None:
+        """Forget the latest failure if it came from ``where``, which works again."""
+        module = self._modules.get(module_id)
+        if module is not None and module.last_error and module.last_error["where"] == where:
+            module.last_error = None
 
     def ok(self) -> list[LoadedModule]:
         return [module for module in self.all() if module.state is ModuleState.OK]

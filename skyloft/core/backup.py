@@ -5,7 +5,7 @@ A snapshot is one ``.tar.gz`` holding ``manifest.json`` and a copy of ``state/``
 - every SQLite database (core and modules) is copied with SQLite's online backup API, so
   the copy is consistent even while the core writes (WAL mode); ``-wal``/``-shm`` files
   are never archived;
-- every other file of ``state/`` is copied as-is;
+- every other file of ``state/`` is copied as-is, except ``state/cache/`` (it can be rebuilt);
 - the manifest records the schema version of each database and the sha256 of each file.
 
 The master key (``state/secrets.key``) is **excluded by default**: an archive that holds
@@ -41,6 +41,7 @@ FORMAT = 1
 MANIFEST = "manifest.json"
 PREFIX = "state"
 KEY_FILE = "secrets.key"
+CACHE_DIR = "cache"
 SKIP_SUFFIXES = ("-wal", "-shm", "-journal")
 LAST_SNAPSHOT = "backup.last_snapshot"
 LAST_RESTORE_TEST = "backup.last_restore_test"
@@ -171,6 +172,8 @@ def snapshot(
             if source.is_dir() or source.name.endswith(SKIP_SUFFIXES):
                 continue
             if relative == Path(KEY_FILE) and not include_key:
+                continue
+            if relative.parts[0] == CACHE_DIR:
                 continue
             target = staging / relative
             target.parent.mkdir(parents=True, exist_ok=True)

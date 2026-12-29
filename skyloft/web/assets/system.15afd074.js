@@ -29,13 +29,16 @@ function when(iso) {
 }
 
 function modulesTable(modules) {
-  return table('Modules', ['Module', 'Version', 'Health', 'Last error'], modules.map((m) => {
+  return table('Modules', ['Module', 'Version', 'Health', 'Background', 'Last error'], modules.map((m) => {
     const last = m.error
       ? el('span', {}, m.error)
       : m.last_error
         ? el('span', {}, `${m.last_error.where} · ${when(m.last_error.at)}: ${m.last_error.message}`)
         : '—';
-    return [m.id, m.version ?? '—', badge(m.health ?? m.state), last];
+    const tasks = m.background?.length
+      ? el('span', {}, m.background.map((t) => `${t.name}: ${t.state}${t.restarts ? ` (${t.restarts} restarts)` : ''}`).join(', '))
+      : '—';
+    return [m.id, m.version ?? '—', badge(m.health ?? m.state), tasks, last];
   }));
 }
 

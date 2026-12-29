@@ -43,8 +43,9 @@ escape. This is the part that makes modules able to persist anything safely.
 - **Notes**: Gate B and I (orphans). Spec: [machines-config](../planning/machines-config.md).
   `core/services.py`, `test_services_registry.py`; `/api/system/services`, doctor check.
 
-### P04-07 ⬜ Rebuildable data: `ctx.cache_dir` (deps: P04-04, P04-06)
+### P04-07 ✅ Rebuildable data: `ctx.cache_dir` (deps: P04-04, P04-06)
 - **Do**: one directory per module, outside backups, emptied by `skyloft gc --cache` and on
   uninstall; `[server] cache` puts it on another disk.
 - **Verify**: a snapshot never contains it; a restore works without it.
-- **Notes**: From the v1 delta: builds on the slow disk, left out of backups.
+- **Notes**: From the v1 delta. `core/cache.py`. Also: host commands now use the backup disk of
+  `skyloft.toml`, and container fragments can no longer mount the host nor run as root.

@@ -28,7 +28,9 @@ modules/<id>/
 State lives outside the code, in `state/modules/<id>/`: `data.db` (created on install,
 migrated from `backend/migrations/`, opened with `ctx.db()`) plus any file the module
 writes there. Uninstall keeps it; `--purge` removes it. A module never opens the core
-database.
+database. Data it can rebuild goes to `ctx.cache_dir` (`state/cache/modules/<id>/`, or the
+disk named by `[server] cache`): never in a backup, emptied by `skyloft gc --cache`, removed
+on uninstall. A container module finds the two at `/state` and `/cache`.
 
 `data/` holds **data**, never libraries. Dependencies live in the manifest and are
 installed into the module venv.

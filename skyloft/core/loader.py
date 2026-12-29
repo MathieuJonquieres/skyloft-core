@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import Response
 
 from skyloft.core.authz import ROLE_RANK, Authorizer, PrincipalResolver, Role
+from skyloft.core.background import BackgroundTasks
 from skyloft.core.badges import Badges
 from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
@@ -70,6 +71,8 @@ class ModuleLoader:
         notifications: CoreNotifications | None = None,
         container_upstreams: dict[str, str] | None = None,
         badges: Badges | None = None,
+        background: BackgroundTasks | None = None,
+        cache_root: Path | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -91,6 +94,8 @@ class ModuleLoader:
         self.lock_path = lock_path
         self.notifications = notifications
         self.badges = badges
+        self.background = background
+        self.cache_root = cache_root or state_root / "cache"
         self.container_upstreams = container_upstreams or {}
         self.proxies: dict[str, ContainerProxy] = {}  # container modules, by id
 
@@ -239,6 +244,8 @@ class ModuleLoader:
                 replay=self.replay,
                 notifications=self.notifications,
                 badges=self.badges,
+                background_tasks=self.background,
+                cache_root=self.cache_root,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.
@@ -322,6 +329,7 @@ class ModuleLoader:
                 )
             )
             log.error("module '%s' failed:\n%s", module_id, exc)
+            self._forget_background(module_id)
 
         except Exception as exc:
             self.registry.add(
@@ -335,6 +343,11 @@ class ModuleLoader:
                 )
             )
             log.exception("module '%s' crashed during load", module_id)
+            self._forget_background(module_id)
+
+    def _forget_background(self, module_id: str) -> None:
+        if self.background is not None:
+            self.background.forget(module_id)
 
     def _load_container(
         self, app: FastAPI, path: Path, manifest: ModuleManifest, warnings: list[str]
