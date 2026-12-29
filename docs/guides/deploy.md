@@ -86,8 +86,10 @@ the only commands that need `sudo`:
 ```sh
 sudo apt-get update
 sudo apt-get install -y docker.io docker-cli docker-compose   # Ubuntu: docker.io docker-compose-v2
-sudo usermod -aG docker "$USER"
+sudo usermod -aG docker "$USER"      # then restart the machine
 ```
+
+The restart matters: the service that updates the core keeps the groups it started with.
 
 ## Container modules
 

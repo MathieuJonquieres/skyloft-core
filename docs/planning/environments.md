@@ -153,7 +153,7 @@ shell, and roll back from a release that never starts. Snapshot the VM first.
 
 ```sh
 sudo apt-get update && sudo apt-get install -y docker.io docker-cli docker-compose
-sudo usermod -aG docker "$USER"            # then log out and back in
+sudo usermod -aG docker "$USER"            # then restart the VM
 cd /srv/skyloft
 ~/.local/bin/uv run --extra dev python scripts/prove_deployment.py --this-machine-is-disposable
 ```
