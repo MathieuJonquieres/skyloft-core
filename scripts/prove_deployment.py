@@ -237,7 +237,8 @@ class Proof:
         with updater_units(self) as how:
             if how == "command":
                 self.skyloft("update", "--from-request", "--gate", str(self.gate))
-            self.until("the update ends", lambda: self.update_state() == "done", self.gate + 60)
+            self.until("the update ends", self.update_ended, self.gate + 60)
+        check(self.update_state() == "done", f"the update failed: {self.update_steps()}")
         check(self.image() == GOOD, f"running {self.image()}")
         self.until("the module answers after the update", self.module_answers)
         return f"to {GOOD}, through the {how}"
@@ -259,6 +260,12 @@ class Proof:
         check((self.root / "state" / "witness.txt").read_text() == "before\n", "state lost")
         self.until("the module answers after the rollback", self.module_answers)
         return f"{BROKEN} never healthy, back on {GOOD}"
+
+    def update_ended(self) -> bool:
+        return self.update_state() in ("done", "failed", "rolled_back")
+
+    def update_steps(self) -> str:
+        return "; ".join(json.loads((self.root / "update-status.json").read_text())["steps"])
 
     def update_state(self) -> str:
         path = self.root / "update-status.json"

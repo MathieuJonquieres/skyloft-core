@@ -23,7 +23,7 @@ The core is complete when a module author can build everything in the
 | M0 | Specifications | ✅ |
 | M1 | Runtime: loader, guard, contracts, shell | ✅ |
 | M2 | Core services: data, secrets, events, jobs, settings, audit | ✅ |
-| M3 | Lifecycle, CLI, distribution | 🟡 built and tested; proof on the VM left (P08-11) |
+| M3 | Lifecycle, CLI, distribution | ✅ |
 | M4 | SDK surface, contract suite, template, authoring docs | ✅ |
 | M5 | Freeze 1.0: upgrade proof, security pass, publish the core | 🟡 release decisions and tag left (P10-04, P10-05) |
 

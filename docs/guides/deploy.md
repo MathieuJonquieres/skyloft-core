@@ -86,7 +86,20 @@ the only commands that need `sudo`:
 ```sh
 sudo apt-get update
 sudo apt-get install -y docker.io docker-cli docker-compose   # Ubuntu: docker.io docker-compose-v2
-sudo usermod -aG docker "$USER"
+sudo usermod -aG docker "$USER"      # then restart the machine
+```
+
+The restart matters: the service that updates the core keeps the groups it started with.
+
+### A company network or VPN in 172.16 to 172.31
+
+Docker gives its own networks ranges from there. If one overlaps the network you connect
+from, the machine stops answering you as soon as `skyloft start` creates it. Reserve a small
+range nobody uses, before the first start, then `sudo systemctl restart docker`:
+
+```json
+// /etc/docker/daemon.json, without this line; keep the range inside 172.16.0.0/12
+{ "default-address-pools": [{ "base": "172.30.0.0/16", "size": 24 }] }
 ```
 
 ## Container modules

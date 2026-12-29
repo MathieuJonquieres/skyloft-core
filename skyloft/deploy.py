@@ -17,6 +17,7 @@ imported.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,8 @@ MODULES_LABEL = "org.skyloft.modules"
 # A restore swaps the state directory. A running container would keep the old one mounted
 # and write to it: this label changes with the directory, so Compose recreates it.
 STATE_LABEL = "org.skyloft.state"
+# Compose does not look inside a mounted file: another Caddyfile must recreate Caddy.
+CADDY_LABEL = "org.skyloft.caddyfile"
 
 
 def compose_package(os_release: Path = Path("/etc/os-release")) -> str:
@@ -82,7 +85,7 @@ def docker_plan() -> list[str]:
     return [
         "sudo apt-get update",
         f"sudo apt-get install -y docker.io {client}{plugin}",
-        'sudo usermod -aG docker "$USER"   # then log out and back in',
+        'sudo usermod -aG docker "$USER"   # then restart the machine',
     ]
 
 
@@ -470,6 +473,7 @@ def render_compose(
             "volumes": [f"./{CADDYFILE}:/etc/caddy/Caddyfile:ro", "caddy-data:/data"],
             "networks": ["skyloft"],
             "depends_on": ["skyloft"],
+            "labels": {CADDY_LABEL: hashlib.sha256(render_caddyfile(config).encode()).hexdigest()},
         }
     state = root / "state"
     state_id = str(state.stat().st_ino) if state.is_dir() else "0"
@@ -550,7 +554,7 @@ def deployment_state(root: Path) -> DeploymentState | None:
             state.changes.append(f"service {name}: no longer needed")
         else:
             keys = [k for k in sorted({*old, *new}) if old.get(k) != new.get(k)]
-            if name == "skyloft" and "labels" in keys:
+            if name in ("skyloft", "caddy") and "labels" in keys:  # said better elsewhere
                 keys.remove("labels")
             if keys:
                 state.changes.append(f"service {name}: {', '.join(keys)} changed")
@@ -620,7 +624,8 @@ def preflight(root: Path, runner: Runner) -> list[str]:
     elif docker.returncode != 0:
         problems.append(
             f"docker: the daemon does not answer ({docker.stderr.strip() or 'no output'})\n"
-            "  hint: sudo systemctl start docker; add yourself to the docker group"
+            "  hint: sudo systemctl start docker; join the docker group, then "
+            "restart the machine (services keep the groups they started with)"
         )
     elif runner(["docker", "compose", "version"]).returncode != 0:
         problems.append("docker compose: plugin missing\n  hint: sudo apt-get install -y "
@@ -917,6 +922,15 @@ def run_update(
         (root / CONFIG).write_text(new, encoding="utf-8")
 
     step(f"update to {version} started")
+    # Before anything changes: if Docker refuses us, a rollback could not work either.
+    problems = preflight(root, runner) + exposure_problems(config)
+    if problems:
+        status["state"] = "failed"
+        status["error"] = "; ".join(problem.splitlines()[0] for problem in problems)
+        for problem in problems:
+            step(" ".join(problem.split()))
+        step(f"nothing was changed: still on {old_image}")
+        return status
     snap = snapshot(root / "state", config.backup_path(root), reason=f"pre-update {version}")
     step(f"snapshot {snap.id}")
     with_image(new_image)
@@ -928,7 +942,13 @@ def run_update(
         step(f"failed: {status['error']}; rolling back")
         with_image(old_image)
         # Every container: a module still writing would keep the state being replaced.
-        runner(["docker", "compose", "-f", COMPOSE, "stop"], cwd=root)
+        stopped = runner(["docker", "compose", "-f", COMPOSE, "stop"], cwd=root)
+        if stopped.returncode != 0:  # never swap the state under running containers
+            status["state"] = "failed"
+            step(f"the containers do not stop: {(stopped.stderr or stopped.stdout).strip()[-300:]}")
+            step(f"state left as it is; `skyloft stop`, `skyloft restore {snap.path.name}`, "
+                 "then `skyloft start`")  # fmt: skip
+            return status
         restore(snap.path, root / "state", modules_root=root / "modules")
         step(f"state restored from {snap.id}")
         try:

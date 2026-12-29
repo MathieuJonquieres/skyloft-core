@@ -157,6 +157,22 @@ def test_an_address_of_another_machine_is_explained(tmp_path: Path) -> None:
         up(tmp_path)
 
 
+def test_another_name_recreates_caddy(tmp_path: Path) -> None:
+    def label() -> str:
+        services = yaml.safe_load((tmp_path / COMPOSE).read_text())["services"]
+        return services["caddy"]["labels"]["org.skyloft.caddyfile"]
+
+    init_instance(tmp_path, name="home", hostname="sky.lan", proxy="caddy")
+    up(tmp_path)
+    before = label()
+    up(tmp_path)
+    assert label() == before
+    init_instance(tmp_path, name="home", hostname="hub.lan", proxy="caddy", change_hostname=True)
+    assert deploy.deployment_state(tmp_path).changes == ["Caddyfile: changed"]
+    up(tmp_path)
+    assert label() != before
+
+
 def test_init_keeps_the_name_when_none_is_given(tmp_path: Path) -> None:
     init_instance(tmp_path, name="home", hostname="sky.lan")
     init_instance(tmp_path, name="home", port=8002)

@@ -66,13 +66,14 @@ accepted. No runtime code in this part.
   outside home and a busy port.
 - **Notes**: Smoke loop for the host only; superseded as "the server" by P01-13.
 
-### P01-13 ⬜ VM as the public server (deps: P01-12)
+### P01-13 🔄 VM as the public server (deps: P01-12)
 - **Do**: `docs/planning/environments.md` (topology, adapters, sizing, snapshots),
   `scripts/vm/bootstrap.sh` (bare repo, checkout, systemd unit, passwordless restart) and
   `scripts/vm/deploy.ps1` (push, `uv sync`, restart, health).
 - **Verify**: on a provisioned VM, `deploy.ps1` ends on `ok` and
   `http://<vmnet1>:8000/api/health` answers; the laptop listens on neither 8000 nor 8765.
-- **Notes**: The host never runs the server. Disk space on C: is the tightest resource.
+- **Notes**: `bootstrap.sh`, push and service proved on a VM of the owner's server; a run of
+  `deploy.ps1` from the laptop remains.
 
 ### P01-14 ⬜ Model endpoint exception (deps: P01-13)
 - **Do**: allow the VM to call the host's inference API only, on the host-only address,

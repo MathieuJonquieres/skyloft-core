@@ -34,19 +34,18 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: In-process restart is automatic; containers restart hot. `Installer.update/rollback`, CLI and
   `POST /api/system/modules/{id}/update|rollback` (admin); `core/restart.py` self-restarts when supervised.
 
-### P08-06 🔄 `init`, `start`, `doctor` (deps: P08-05, P07-06, P04-04)
+### P08-06 ✅ `init`, `start`, `doctor` (deps: P08-05, P07-06, P04-04)
 - **Do**: idempotent make, `--dry-run`, generated Compose, health gate, doctor checks,
   exercised on the VM from a pristine snapshot.
 - **Verify**: snapshot → `start` → healthy UI in under 10 minutes; doctor exit code meaningful.
 - **Notes**: `sudo` only for missing Docker, with a plan shown first. Never on the laptop.
-  Code + tests against a fake Docker done (`skyloft/deploy.py`); the VM run remains.
+  Proved on a Debian 13 VM on 2026-12-29: healthy in 6 s once the image is there.
 
-### P08-07 🔄 Container runtime (deps: P02-02, P04-03)
+### P08-07 ✅ Container runtime (deps: P02-02, P04-03)
 - **Do**: merge compose fragment, health gate, logs, stop/start, no host port collision.
 - **Verify**: `container-fake` fixture starts, serves, stops, restarts.
-- **Notes**: May need nested virtualization; with VBS active on the host this can fail — see
-  the fallbacks in [environments.md](../planning/environments.md). Code done: proxy,
-  health probe, start/stop/logs, hardened fragments. The Docker run on the VM remains.
+- **Notes**: Proved on the VM (P08-11): non-root, read-only, no host port. Docker in a Linux
+  VM needs no nested virtualization.
 
 ### P08-08 ✅ Backup CLI (deps: P04-04)
 - **Do**: `backup now/list/verify`, `restore <snapshot>`.
@@ -62,19 +61,19 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: Done: `module info/audit`, `--json`, completion, `ExitCode` + docs/guides/cli.md,
   doctor host checks. Docker checks stay in P08-06.
 
-### P08-10 🔄 Instance update from the shell (deps: P08-06)
+### P08-10 ✅ Instance update from the shell (deps: P08-06)
 - **Do**: admin-only update of the core from the browser: same transaction as the CLI,
   health gate and rollback, no shell access on the host.
 - **Verify**: on the VM, update then forced rollback from the UI.
-- **Notes**: Gate H. Code done: request file + host path unit, `skyloft update`, system page.
-  The update then forced rollback on the VM remains.
+- **Notes**: Gate H. Request file + host path unit, `skyloft update`, system page. Proved on the
+  VM; it now checks Docker before changing anything.
 
-### P08-11 🔄 Deployment proof against a real Docker, in one command (deps: P08-05, P08-09)
+### P08-11 ✅ Deployment proof against a real Docker, in one command (deps: P08-05, P08-09)
 - **Do**: one script for a disposable machine (the VM, or CI on demand): `init`, `start`,
   `doctor`, `container-fake` through the core, stop/start, update then forced rollback.
 - **Verify**: it ends on `ok` in the VM; it refuses to run next to another deployment.
-- **Notes**: Its run closes P08-06, P08-07 and P08-10. `scripts/prove_deployment.py` is done and
-  passes with local processes instead of Docker; the run in the VM remains.
+- **Notes**: Its run closes P08-06, P08-07 and P08-10. `scripts/prove_deployment.py` ends on
+  `ok` on a Debian 13 VM (Docker 26.1, Compose 2.26) in 2 min 20 s.
 
 ### P08-12 ✅ Say when the deployment is out of date (deps: P08-05, P06-04)
 - **Do**: compare `compose.yml` and `Caddyfile` with what this core would generate; show the

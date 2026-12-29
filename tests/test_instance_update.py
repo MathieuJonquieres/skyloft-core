@@ -117,6 +117,36 @@ def test_a_failed_health_gate_rolls_everything_back(deployed: Path) -> None:
     assert (deployed / "state" / "notes.txt").read_text() == "before\n"
 
 
+def denied(argv, *, cwd=None):
+    """The user is not in the docker group, or its session is older than that."""
+    return subprocess.CompletedProcess(argv, 1, "", "permission denied on docker.sock")
+
+
+def test_without_docker_nothing_is_touched(deployed: Path) -> None:
+    config = (deployed / "skyloft.toml").read_text()
+    inode = (deployed / "state").stat().st_ino
+    status = run_update(deployed, "9.9.9", runner=denied, probe=lambda _u: True)
+    assert status["state"] == "failed" and "permission denied" in status["error"]
+    assert any("restart the machine" in step for step in status["steps"])
+    assert "nothing was changed" in status["steps"][-1]
+    assert (deployed / "skyloft.toml").read_text() == config
+    assert (deployed / "state").stat().st_ino == inode
+    assert not list((deployed / "backups").glob("skyloft-*.tar.gz"))
+
+
+def test_the_state_is_not_swapped_under_running_containers(deployed: Path) -> None:
+    class Stuck(FakeDocker):
+        def __call__(self, argv, *, cwd=None):
+            done = super().__call__(argv, cwd=cwd)
+            return denied(argv) if argv[-1] == "stop" else done
+
+    inode = (deployed / "state").stat().st_ino
+    status = run_update(deployed, "9.9.9", runner=Stuck(), probe=lambda _u: False,
+                        gate_seconds=0, sleep=lambda _s: None, uid=1000, gid=1000)  # fmt: skip
+    assert status["state"] == "failed" and "skyloft restore skyloft-" in status["steps"][-1]
+    assert (deployed / "state").stat().st_ino == inode
+
+
 def test_the_host_updater_consumes_the_request(deployed: Path, monkeypatch) -> None:
     (deployed / REQUEST).write_text(json.dumps({"version": "9.9.9"}))
     monkeypatch.setattr("skyloft.deploy.system_runner", FakeDocker())
