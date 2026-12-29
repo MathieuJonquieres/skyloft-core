@@ -830,3 +830,19 @@ Long details live here, never in the step headings. One section per step, same i
 - Ports are always published on loopback too: the health gate and the CLI use it.
 - `Origin` is compared by name, not port or scheme: HTTPS is often made on the host.
 - Tests never ask a DNS server (`tests/conftest.py`).
+
+## P08-11: the run on a real Docker (2026-12-29)
+
+- Debian 13 VM, Docker 26.1.5, Compose 2.26.1, 4 vCPU, 4 GB. All twelve steps `ok`, the
+  update through the systemd units, the rollback from a release that never starts.
+- What the stand-in could not show, fixed with a test each:
+  - the user's systemd session had started before it joined the `docker` group: the updater
+    was refused by Docker, then "rolled back" by swapping the state under running containers,
+    and hid the cause. An update now runs the preflight before it changes anything, never
+    swaps the state when `compose stop` fails, and names the cause. The plan says to restart
+    the machine, not only to log in again;
+  - a new hostname rewrote `Caddyfile` but Compose saw no change, so Caddy kept the old
+    certificate. Its label now carries the file's digest.
+- Also tried by hand: `--listen` on the VM's address, plain and with `--proxy caddy`, with a
+  name and with the bare address; HTTPS verified against Caddy's own root.
+- Not tried: `tailscale serve`, and a visitor from another physical machine.

@@ -68,14 +68,12 @@ Disk is the constraint: a desktop-free Debian plus `uv`, Python 3.13 and the ven
 4–7 GB. One snapshot adds a few GB, not a copy. If another physical disk exists, put the VM
 there; 33.5 GB is workable but leaves little margin.
 
-Known risk, to settle at **P08-07**: with VBS/Hyper-V active, VMware runs in the Windows
-Hypervisor Platform mode and nested virtualization (Docker inside the VM) may be
-unavailable. Fallbacks, in order: enable nested virtualization in the VM's settings; run
-the container runtime on a spare machine; validate Compose in CI on a Linux runner. This is
-recorded now so it is not discovered mid-milestone.
+Docker inside a Linux VM needs no nested virtualization: containers share the VM's kernel.
 
 The checkout may also live on a Linux machine that serves something else. The rule does not
-change: there, edit and run the tests; the core and its containers run in the VM.
+change: there, edit and run the tests; the core and its containers run in the VM. That
+machine may host the VM too. Deploying from Linux is `git push` to the VM, `uv sync --extra
+dev` in `/srv/skyloft`, then `sudo systemctl restart skyloft`.
 
 ## One-time setup (host, about ten minutes)
 

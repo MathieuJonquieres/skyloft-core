@@ -19,8 +19,8 @@ skyloft module install devices
 ## Status
 
 **Core track, almost at 1.0.** The runtime, web shell, data, secrets, events, jobs, settings,
-audit, module lifecycle, CLI and SDK are built and tested. What remains before the tag: the
-deployment proof on the VM and the release decisions, listed in the
+audit, module lifecycle, CLI and SDK are built and tested. The
+deployment is proved on a VM. What remains before the tag: the release decisions, listed in the
 [plan status](docs/plan/STATUS.md). Feature modules start after 1.0. The gate is the
 [core completeness checklist](docs/planning/core-completeness.md).
 

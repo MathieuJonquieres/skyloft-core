@@ -21,9 +21,9 @@ with the plan step that delivers it after the arrow · **Fixture** = a module un
 - [x] Refuse two providers of the same contract; keep the first, name both.
 - [x] Boot with zero modules.
 - [x] Load order by contract dependency; a missing provider produces the exact install hint. (test_conformance, test_loader)
-- [ ] Container runtime: merge a compose fragment, health gate, logs, stop/start, no host
-      port collision. **Fixture:** `container-fake`. Code done (test_container_runtime,
-      test_deploy); the Docker run on the VM → P08-07
+- [x] Container runtime: merge a compose fragment, health gate, logs, stop/start, no host
+      port collision. **Fixture:** `container-fake`. (test_container_runtime,
+      test_deploy, proved on the VM)
 - [x] In-process module isolation: a module crash in a route returns 500 for that module,
       not for the core. **Fixture:** `crash-fake`. (test_error_envelope, test_conformance)
 - [x] Reload semantics documented and tested: in-process requires restart, container does
@@ -148,36 +148,36 @@ pagination where relevant).
 
 ## H. CLI and deployment
 
-- [ ] `skyloft init`: instance name, hostname, paths, optional remote, writes
-      `skyloft.toml`. Code done (test_deploy); VM run → P08-06
-- [ ] `skyloft start`: idempotent, `--dry-run`, generates Compose, builds, starts, health
-      gate, prints the URL. Code done against a fake Docker (test_deploy); VM run → P08-06
+- [x] `skyloft init`: instance name, hostname, paths, optional remote, writes
+      `skyloft.toml`. (test_deploy, proved on the VM)
+- [x] `skyloft start`: idempotent, `--dry-run`, generates Compose, builds, starts, health
+      gate, prints the URL. (test_deploy, proved on the VM)
 - [x] `skyloft stop` and `skyloft status`: stop without deleting, say what runs with a
       meaningful exit code. (test_instance_commands)
 - [x] Never public: private listen address only, public visitors, foreign host names and
       cross-site changes refused. (test_private_network)
-- [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
+- [x] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
       disk space, backup age, module state — one line per check, exit code meaningful.
-      Host and Docker checks done (test_cli, test_deploy); VM run → P08-06
+      (test_cli, test_deploy, proved on the VM)
 - [x] `skyloft serve` (dev and prod), `--host`, `--port`, `--reload` only in dev. (test_cli)
 - [x] `skyloft module install/uninstall/update/list/info/audit`, `--dry-run`, `--purge`,
       `--trust`. (test_cli)
 - [x] `skyloft backup now/list/verify`, `skyloft restore <snapshot>`. (test_backup_cli)
 - [x] Shell completion and `--json` on every read command. (test_cli)
 - [x] Exit codes documented and stable. (test_cli)
-- [ ] Instance update reachable from the shell (admin only): same transaction as the CLI,
-      health gate and rollback; the browser never gets a shell on the host. Code done
-      (test_instance_update); the run on the VM → P08-10
+- [x] Instance update reachable from the shell (admin only): same transaction as the CLI,
+      health gate and rollback; the browser never gets a shell on the host. (test_instance_update,
+      proved on the VM)
 - [x] The core tells when the generated deployment is out of date and names the command
       (system page, `doctor`). (test_deployment_state)
-- [ ] One command proves the whole deployment path against a real Docker, on a disposable
-      machine. Script done and tried without Docker (test_prove_deployment); VM run → P08-11
+- [x] One command proves the whole deployment path against a real Docker, on a disposable
+      machine. (test_prove_deployment, proved on the VM)
 
 ## I. Lifecycle and distribution
 
 - [x] Presence = installed; no enable flag anywhere.
-- [ ] `skyloft.lock` written on install, committed, read on `start`; drift detected.
-      Code done (test_lockfile, test_deploy); VM run → P08-06
+- [x] `skyloft.lock` written on install, committed, read on `start`; drift detected.
+      (test_lockfile, test_deploy, proved on the VM)
 - [x] Artifact verification: sha256 + Ed25519, trust levels (`official`, `community`,
       `--trust`), key rotation documented. (test_artifacts; key rotation in releasing.md)
 - [x] Install transaction: verify → unpack to temp → validate manifest → venv → migrate →
