@@ -6,6 +6,7 @@ computed for that principal.
 - ``tabs``: only modules that loaded appear; a failed module's tab is hidden. A tab above
   the principal's role stays listed with ``allowed: false`` and no ``entry`` so the shell
   can show it disabled; the bundle itself is refused to that principal.
+- ``badges``: the counts modules put on the tabs this principal may open.
 - ``me``: the principal (``usePrincipal``).
 - ``permissions``: yes/no per permission name (``usePermission``); the real check stays
   on every route, this only drives what the UI offers.
@@ -57,6 +58,13 @@ def _for(tab: dict[str, object], rank: int) -> dict[str, object]:
     allowed = rank >= ROLE_RANK[Role(tab["audience"])]
     # A tab above the role stays listed (shown disabled) but without its bundle URL.
     return {**tab, "allowed": allowed, "entry": tab["entry"] if allowed else None}
+
+
+@router.get("/badges")
+def badges(request: Request) -> dict[str, object]:
+    principal = _principal(request)
+    runtime = request.app.state.skyloft
+    return {"badges": runtime.badges.visible(principal, runtime.registry)}
 
 
 @router.get("/me")

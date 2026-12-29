@@ -9,25 +9,23 @@ Core first: P01-P10 must be ✅ before P20 starts.
 |---|---|---|---|
 | P01 — Specifications | 🔄 | 12/14 | — |
 | P02 — Runtime | ✅ | 7/7 | P01 |
-| P03 — Web shell | 🔄 | 7/8 | P02, P05 |
+| P03 — Web shell | ✅ | 8/8 | P02, P05 |
 | P04 — Data and secrets | 🔄 | 6/7 | P02, P09 |
 | P05 — Events, jobs and scheduling | 🔄 | 7/8 | P02, P04, P06 |
 | P06 — Settings and audit | ✅ | 5/5 | P02, P04 |
-| P07 — HTTP surface | 🔄 | 7/8 | P02, P06 |
+| P07 — HTTP surface | ✅ | 8/8 | P02, P06 |
 | P08 — Lifecycle, CLI and distribution | 🔄 | 7/12 | P02, P04, P06, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**67 / 95 steps done.**
+**69 / 95 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P03-08 ⬜ Tab badges, links to an object, copy button — `P03-web-shell.md`
 - P04-07 ⬜ Rebuildable data: `ctx.cache_dir` — `P04-data-and-secrets.md`
 - P05-08 ⬜ Supervised background tasks — `P05-events-and-jobs.md`
-- P07-08 ⬜ User files served in a sandbox — `P07-http-surface.md`
 - P08-06 🔄 `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 🔄 Container runtime — `P08-lifecycle-and-cli.md`
 - P08-11 ⬜ Deployment proof against a real Docker, in one command — `P08-lifecycle-and-cli.md`
@@ -38,7 +36,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 
 - P01-14 Model endpoint exception — waiting on P01-13
 - P08-10 Instance update from the shell — waiting on P08-06
-- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P08-06, P08-07, P08-10, P03-08, P04-07, P05-08, P07-08, P08-11, P08-12
+- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04, P08-06, P08-07, P08-10, P04-07, P05-08, P08-11, P08-12
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02

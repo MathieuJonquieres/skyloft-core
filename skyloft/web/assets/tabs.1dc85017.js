@@ -28,6 +28,10 @@ export function renderNav(nav, tabs) {
     const link = document.createElement('a');
     link.textContent = tab.label;
     link.dataset.tab = tab.id;
+    const badge = document.createElement('span');
+    badge.dataset.badge = '';
+    badge.hidden = true;
+    link.append(badge);
     if (tab.allowed) {
       link.href = tabHref(tab);
     } else {
@@ -35,6 +39,16 @@ export function renderNav(nav, tabs) {
       link.title = `Needs the ${tab.audience} role`;
     }
     nav.append(link);
+  }
+}
+
+// { 'runner:main': 3 } → a counter next to the tab; a tab that is absent has none.
+export function showBadges(nav, badges) {
+  for (const link of nav.querySelectorAll('a[data-tab]')) {
+    const count = badges[link.dataset.tab] ?? 0;
+    const badge = link.querySelector('[data-badge]');
+    badge.hidden = count === 0;
+    badge.textContent = count > 99 ? '99+' : count || '';
   }
 }
 
@@ -50,6 +64,11 @@ class TabBoundary extends Component {
 
   componentDidCatch(error) {
     console.error(`tab ${this.props.tab.id} crashed`, error);
+  }
+
+  componentDidUpdate(previous) {
+    // A broken object must not lock the tab: another link gets a fresh try.
+    if (this.state.error && previous.path !== this.props.path) this.setState({ error: null });
   }
 
   render() {
@@ -68,20 +87,21 @@ function failure(tab, error) {
   );
 }
 
-// Mounts a tab into `panel`; returns a function that unmounts it.
-export async function mountTab(panel, tab) {
+// Mounts a tab into `panel`. `update(path)` hands it another object, `unmount()` ends it.
+export async function mountTab(panel, tab, path = '') {
   const root = createRoot(panel);
-  let view;
+  let view; // (path) → element
   try {
     if (!tab.entry) throw new Error('the module declares no UI entry');
     const bundle = await import(tab.entry);
     if (typeof bundle.default !== 'function') {
       throw new Error(`${tab.entry} has no default export (a React component)`);
     }
-    view = createElement(bundle.default, { tab: tab.tab, module: tab.module });
+    view = (at) => createElement(bundle.default, { tab: tab.tab, module: tab.module, path: at });
   } catch (error) {
-    view = failure(tab, error);
+    view = () => failure(tab, error);
   }
-  root.render(createElement(TabBoundary, { tab }, view));
-  return () => root.unmount();
+  const update = (at) => root.render(createElement(TabBoundary, { tab, path: at }, view(at)));
+  update(path);
+  return { update, unmount: () => root.unmount() };
 }

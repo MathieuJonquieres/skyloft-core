@@ -47,7 +47,7 @@ public share link without owning any of the plumbing.
 - **Notes**: Gate J. No telemetry, ever. `test_observability.py`; `SKYLOFT_METRICS=true`
   enables Prometheus text at `/api/system/metrics`.
 
-### P07-08 ⬜ User files served in a sandbox (deps: P07-01, P07-06)
+### P07-08 ✅ User files served in a sandbox (deps: P07-01, P07-06)
 - **Do**: `file_response` and `stream_response` send `Content-Security-Policy: sandbox` with
   no script source.
 - **Verify**: in a browser, an uploaded HTML page opened inline runs no script.

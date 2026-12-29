@@ -14,6 +14,7 @@ from typing import Any, TypeVar
 from starlette.responses import FileResponse
 
 from skyloft.core.authz import Authorizer, Principal
+from skyloft.core.badges import Badges
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.current import principal_var
 from skyloft.core.db import MODULE_DB, connect
@@ -67,6 +68,7 @@ class ModuleContext:
     upload_store: Uploads | None = None
     replay: ReplayCache | None = None
     notifications: CoreNotifications | None = None
+    badges: Badges | None = None
 
     def job(self, kind: str) -> Callable[[F], F]:
         """Register the handler of a job kind declared in ``[[jobs]]`` of the manifest."""
@@ -222,6 +224,30 @@ class ModuleContext:
             )
         return self.events.publish(self.module_id, topic, data, permission=permission, to=to).id
 
+    def badge(self, tab: str, count: int | None, *, to: Principal | str | None = None) -> None:
+        """Show ``count`` next to one of this module's tabs in the menu; 0 or ``None`` hides it.
+
+        Everyone who may open the tab sees it, live. ``to`` sets the count of one principal,
+        which wins over the shared one. Kept in memory: set it again when the module starts.
+        """
+        declared = {item.id: item for item in self.manifest.ui.tabs}
+        if tab not in declared:
+            raise ManifestError(
+                f"modules/{self.module_id}/module.toml",
+                "ui.tabs",
+                f"badge on tab '{tab}', which is not declared",
+                f"one of: {', '.join(declared) or 'none (add it to [ui] tabs)'}",
+            )
+        if self.badges is None:
+            raise SkyloftError("no menu is configured\n  hint: start the module through the core")
+        self.badges.set(
+            self.module_id,
+            tab,
+            count,
+            audience=declared[tab].audience,
+            to=to.id if isinstance(to, Principal) else to,
+        )
+
     def file_response(
         self,
         relative: str | Path,
@@ -230,7 +256,10 @@ class ModuleContext:
         inline: bool = True,
         media_type: str | None = None,
     ) -> FileResponse:
-        """Serve a file of this module's state directory, with Range (video seek, resume)."""
+        """Serve a file of this module's state directory, with Range (video seek, resume).
+
+        A page opened this way is sandboxed: it is displayed, but its scripts never run.
+        """
         return file_response(
             self.state_dir, relative, filename=filename, inline=inline, media_type=media_type
         )

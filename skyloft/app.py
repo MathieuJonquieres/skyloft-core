@@ -33,6 +33,7 @@ from skyloft.core.authz import (
     trusted_resolver,
 )
 from skyloft.core.backup import last_snapshot, restore_test_due
+from skyloft.core.badges import AUDIENCE_PERMISSIONS, Badges
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import core_db_path, migrate_core
 from skyloft.core.edge import ProxyHeadersMiddleware, SecurityHeadersMiddleware
@@ -79,12 +80,12 @@ class Runtime:
     authz: Authorizer
     registry: ModuleRegistry
     loader: ModuleLoader
+    badges: Badges
     heartbeat_s: float = 15.0
     restart_required: str | None = None  # why the core must restart (module lifecycle)
     metrics: Metrics | None = None  # SKYLOFT_METRICS=true
     services: CoreServicesRegistry | None = None
     notifications: CoreNotifications | None = None
-    loader: ModuleLoader | None = None
 
 
 def create_app(
@@ -125,6 +126,7 @@ def create_app(
                 NOTIFY_PERMISSION: Role.GUEST,
                 OWN_JOBS: Role.GUEST,
                 "core:instance.update": Role.ADMIN,
+                **AUDIENCE_PERMISSIONS,
             }
         )
     registry = ModuleRegistry()
@@ -134,6 +136,7 @@ def create_app(
     )
     contracts.provide("services.registry", services, source="core")
     events = EventBus(authorizer)
+    badges = Badges(events)
     sockets = SocketRegistry()
     storage = Storage(core_db_path(settings.state_root))
     settings_registry = SettingsRegistry(core_db_path(settings.state_root))
@@ -171,6 +174,7 @@ def create_app(
         lock_path=settings.lock_path,
         notifications=notifications,
         container_upstreams=settings.container_upstreams,
+        badges=badges,
     )
 
     @asynccontextmanager
@@ -215,6 +219,7 @@ def create_app(
         authz=authorizer,
         registry=registry,
         loader=loader,
+        badges=badges,
     )
 
     if settings.metrics:
@@ -255,7 +260,6 @@ def create_app(
     loader.load_all(app)
     app.state.skyloft.services = services
     app.state.skyloft.notifications = notifications
-    app.state.skyloft.loader = loader
     try:
         for row in services.bindings():
             if row["state"] == "orphaned":

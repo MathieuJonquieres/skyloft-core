@@ -55,7 +55,7 @@ the author of an untrusted module, a compromised registry, and a stolen link or 
 | T3 | Claiming an upload outside the module's state | destination resolved inside `state/modules/<id>` | `tests/test_uploads.py::test_claim_cannot_leave_the_module_state` |
 | T4 | Hostile file name | the name is metadata only; storage uses the upload id | `tests/test_uploads.py::test_a_hostile_filename_is_only_metadata` |
 | T5 | Path traversal in served files | shell assets, module bundles and `ctx.file_response` resolve inside their root | `tests/test_shell.py::test_asset_traversal_is_refused`, `tests/test_edge.py::test_module_bundle_is_served_from_its_namespace`, `tests/test_streaming.py::test_download_disposition_and_traversal` |
-| T6 | Uploaded HTML or script run in the origin | `nosniff`, download disposition, strict CSP | `tests/test_streaming.py::test_download_disposition_and_traversal`, `tests/test_edge.py::test_every_response_carries_the_security_headers` |
+| T6 | Uploaded HTML, SVG or script run in the origin | served files carry `Content-Security-Policy: sandbox` without any script source, and `nosniff` | `tests/test_user_files.py::test_an_uploaded_page_opened_inline_runs_no_script`, `tests/test_user_files.py::test_every_served_file_is_sandboxed_except_pdf` |
 | T7 | Malicious backup archive on restore | `tarfile` data filter, every file's hash checked, newer schemas refused | `tests/test_backup.py::test_corrupted_archive_is_detected`, `tests/test_backup.py::test_future_core_schema_is_refused` |
 
 ## SSRF
