@@ -69,11 +69,11 @@ and a deployment that is reproducible from `skyloft.lock`.
 - **Notes**: Gate H. Code done: request file + host path unit, `skyloft update`, system page.
   The update then forced rollback on the VM remains.
 
-### P08-11 ⬜ Deployment against a real Docker in CI (deps: P08-05, P08-09)
-- **Do**: a CI job on a disposable machine: `init`, `make`, `doctor`, `container-fake`
-  through the core, stop/start, update then forced rollback.
-- **Verify**: the job is green on `main` and fails when any of these steps breaks.
-- **Notes**: The fallback of [environments.md](../planning/environments.md) for P08-06, -07, -10.
+### P08-11 ⬜ Deployment proof against a real Docker, in one command (deps: P08-05, P08-09)
+- **Do**: one script for a disposable machine (the VM, or CI on demand): `init`, `make`,
+  `doctor`, `container-fake` through the core, stop/start, update then forced rollback.
+- **Verify**: it ends on `ok` in the VM; it refuses to run next to another deployment.
+- **Notes**: Its run closes P08-06, P08-07 and P08-10. The private CI runner has no Docker.
 
 ### P08-12 ⬜ Say when the deployment is out of date (deps: P08-05, P06-04)
 - **Do**: compare `compose.yml` and `Caddyfile` with what this core would generate; show the

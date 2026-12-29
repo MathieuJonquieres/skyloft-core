@@ -166,7 +166,7 @@ pagination where relevant).
       (test_instance_update); the run on the VM → P08-10
 - [ ] The core tells when the generated deployment is out of date and names the command
       (system page, `doctor`). → P08-12
-- [ ] The whole deployment path runs against a real Docker in CI, on a disposable
+- [ ] One command proves the whole deployment path against a real Docker, on a disposable
       machine. → P08-11
 
 ## I. Lifecycle and distribution

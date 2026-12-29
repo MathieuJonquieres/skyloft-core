@@ -4,10 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# While this repository is private its jobs run on the owner's own runner, which has no
+# Docker. Once public they move to the forge's machines by themselves: a self-hosted
+# runner must never take jobs from a public repository.
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && format('skyloft-{0}', github.run_id) || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +35,8 @@ jobs:
       - run: uv run pytest -p no:warnings
 
   image:
+    # Needs Docker: every push once public, on demand (Run workflow) while private.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

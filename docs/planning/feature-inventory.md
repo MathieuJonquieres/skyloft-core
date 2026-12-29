@@ -100,8 +100,8 @@ No core change is needed for the rest:
   WebSocket, which it already does (gate E).
 - **Recovery on another PC.** v1 is managed from a laptop and needs a kit to replace it. An
   instance here is managed from its own root: a snapshot plus the master key is the kit.
-- **CI on the instance's own runner** is for private repositories. This one is public: its
-  CI stays on the forge's machines, and no self-hosted runner may be attached to it.
+- **CI on the owner's runner** is for private repositories only. This repository's workflow
+  uses it while private and moves to the forge's machines by itself once public.
 
 ## Decided: the Sky phone app stays outside
 

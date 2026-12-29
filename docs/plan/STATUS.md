@@ -30,7 +30,7 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P07-08 ⬜ User files served in a sandbox — `P07-http-surface.md`
 - P08-06 🔄 `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 🔄 Container runtime — `P08-lifecycle-and-cli.md`
-- P08-11 ⬜ Deployment against a real Docker in CI — `P08-lifecycle-and-cli.md`
+- P08-11 ⬜ Deployment proof against a real Docker, in one command — `P08-lifecycle-and-cli.md`
 - P08-12 ⬜ Say when the deployment is out of date — `P08-lifecycle-and-cli.md`
 - P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`
 
