@@ -4,10 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# While this repository is private its jobs run on the owner's own runner, which has no
+# Docker. Once public they move to the forge's machines by themselves: a self-hosted
+# runner must never take jobs from a public repository.
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && format('skyloft-{0}', github.run_id) || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -25,12 +29,16 @@ jobs:
       - name: Dependency audit
         run: |
           uv export --frozen --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          # A private cache: the tool refuses a home directory others can write to.
+          export XDG_CACHE_HOME="$(mktemp -d)"
           uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt"
       # Browser tests (shell, tabs, PWA) need Chromium; without it they skip.
       - run: uv run playwright install --with-deps chromium
       - run: uv run pytest -p no:warnings
 
   image:
+    # Needs Docker: every push once public, on demand (Run workflow) while private.
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

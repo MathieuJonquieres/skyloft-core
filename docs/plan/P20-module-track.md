@@ -58,3 +58,25 @@ part when it starts.
 - **Do**: login, sessions, invitations, passkeys, OIDC, shared dashboard.
 - **Verify**: guest sees status only; uninstall demotes to `trusted` and keeps users.
 - **Notes**: Post-1.0 by design; the seam already exists (P01-04, P02-03).
+
+### P20-12 ⬜ `terminal` (deps: P20-01)
+- **Do**: numbered shells kept open on a machine, shared between devices, over a WebSocket;
+  one key per device, checked by the machine and not by the hub.
+- **Verify**: a phone cut mid-command finds its shell again; a revoked device is closed at once.
+- **Notes**: The hub relays messages it cannot sign: a stolen session opens no shell.
+
+### P20-13 ⬜ `runner` + `docker` (deps: P20-07)
+- **Do**: local CI jobs with estimated duration, on-demand builds and history; containers,
+  images and logs.
+- **Verify**: the tab badge follows the queue; a public repository is refused a local runner.
+- **Notes**: Builds go to `ctx.cache_dir`.
+
+### P20-14 ⬜ `stats` + `info` (deps: P20-01)
+- **Do**: power, CPU, memory, temperature, network and disk history; command reference.
+- **Verify**: one year of samples stays under a fixed size; sampling survives a restart.
+- **Notes**: First user of supervised background tasks.
+
+### P20-15 ⬜ `gateway` + `network` + `android` (deps: P20-02, P20-07)
+- **Do**: public APIs of projects with keys and rights, private network overview, emulator.
+- **Verify**: a key never reaches the project; a read-only key is refused a write.
+- **Notes**: Rows of the inventory that had no step yet.

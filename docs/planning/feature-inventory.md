@@ -26,17 +26,20 @@ plumbing or out of scope.
 | Backup destinations (USB, restic remote) | module `backup-restic` | provides `backup.target` |
 | GitHub: repos, kanban, issue/PR reader, PR create/merge/close, branch merge, Renovate | module `github` | provides `vcs.remote`; requires `secrets` (user-scoped PAT) |
 | Projects: clone, list, new repository, status against the remote, pull | module `projects` | provides `projects.workspace`; requires `files.storage`, `vcs.remote` |
-| Agents: project chat (Claude Code in the project folder), Orca, usage credits, resume | module `agents` | requires `projects.workspace`, `vcs.remote`, `notifications.transport`, `devices.inventory`; optional `voice.transcription` |
+| Agents: project chat (Claude Code in the project folder), Orca, usage credits, resume, skills and rules | module `agents` | requires `projects.workspace`, `vcs.remote`, `notifications.transport`, `devices.inventory`; optional `voice.transcription` |
 | IDE: code-server, minimal editor | module `ide` | requires `files.storage` |
 | Cloud drive: upload, browse, preview, share | module `drive` | provides `files.storage`; optional `files.backend` |
 | Remote file backends: S3, WebDAV, Drive | modules `storage-s3`, `storage-webdav`, `storage-gdrive` | provides `files.backend` |
 | Sync: CRDT documents | module `sync` | requires `files.storage` |
 | Play: Parsec launch, desktop switch | module `play` | requires `devices.inventory` |
 | Docker: containers, images, logs | module `docker` | — (host Docker socket, container runtime) |
-| Runner: local CI jobs, rerun jobs refused by the forge | module `runner` | requires `vcs.remote`, `projects.workspace` |
+| Runner: local CI jobs, rerun jobs refused by the forge, on-demand builds and their history | module `runner` | requires `vcs.remote`, `projects.workspace` |
 | Android: server emulator, install a project build | module `android` | requires `projects.workspace` |
 | Gateway: public APIs of projects, per-project keys and rights, access log, app storage | module `gateway` | requires `projects.workspace`, `files.storage` |
 | Network: machines and public funnels of the private network | module `network` | requires `devices.inventory` |
+| Terminal: numbered shells kept open on a machine, one key per device | module `terminal` | requires `devices.inventory` |
+| Stats: power, CPU, memory, temperature, network and disk history | module `stats` | optional `devices.inventory` |
+| Info: searchable command reference with copy buttons | module `info` | — |
 | Accounts: login, roles, shared dashboard | module `accounts` (P11) | provides `auth.provider` |
 
 ## v1 delta up to 2026-12-18
@@ -71,6 +74,35 @@ v1 kept moving after this inventory was written. What it changes here:
 - Thin themed scrollbars: done in the shell stylesheet.
 - No mention of an assistant in generated commits, PRs or releases: an `agents` setting.
 
+## v1 delta up to 2026-12-27
+
+New modules (rows above): `terminal`, `stats`, `info`. Extended ones: `runner` (Windows and
+macOS builds, estimated duration, build history), `agents` (rules shared by every project,
+state of each project), `projects` (last change first), `drive` (a view on the projects).
+
+This time v1 also showed what a module could **not** do with the core. Each gap is a step
+and a line of the [gate](core-completeness.md), closed before the freeze:
+
+| v1 feature | What the core lacked | Step |
+|---|---|---|
+| Counters in the menu (running jobs, waiting chats) | a module could not put a badge on its tab | P03-08 |
+| "Reply" on an alert opens the conversation | a link below a tab (`#/m/<id>/<tab>/<object>`) did not open | P03-08 |
+| Copy button on scripts and commands | no shared primitive, so each module would write one | P03-08 |
+| Files opened from the hub are isolated | an uploaded page served inline could run scripts in the shell's origin | P07-08 |
+| Sampling every 10 s, runner watcher, long-lived agents | jobs only: no supervised long-running task | P05-08 |
+| Builds on the slow disk, left out of backups | no place for data that can be rebuilt | P04-07 |
+| Deploy dialog names only what is not installed yet | nothing told that `skyloft make` must run again | P08-12 |
+
+No core change is needed for the rest:
+
+- **Terminal keys.** The key pair lives in the browser and the machine that owns the shell
+  checks the signature, so the hub alone can never open one. The core only relays a
+  WebSocket, which it already does (gate E).
+- **Recovery on another PC.** v1 is managed from a laptop and needs a kit to replace it. An
+  instance here is managed from its own root: a snapshot plus the master key is the kit.
+- **CI on the owner's runner** is for private repositories only. This repository's workflow
+  uses it while private and moves to the forge's machines by itself once public.
+
 ## Decided: the Sky phone app stays outside
 
 v1 now ships a native Android app ("Sky": offline wake word, window over the lock screen,
@@ -98,7 +130,7 @@ sign the contract inventory is missing an entry, not that the core should absorb
 
 | Contract | Provided by | Consumed by |
 |---|---|---|
-| `devices.inventory` | `devices` | `ai`, `agents`, `play`, `alerts` |
+| `devices.inventory` | `devices` | `ai`, `agents`, `play`, `alerts`, `terminal`, `stats` |
 | `services.registry` | core | `ai`, `chat`, `devices` |
 | `files.storage` | `drive` | `ide`, `projects`, `sync`, `chat` |
 | `projects.workspace` | `projects` | `agents`, `ide` |
@@ -128,8 +160,8 @@ the [completeness checklist](core-completeness.md) is the gate). Modules start a
 | P5 | `chat` | first module consuming three contracts at once |
 | P6 | `backup-restic` | proves the backup engine against a real remote |
 | P7 | `github`, `projects` | external APIs and user-scoped secrets |
-| P8 | `agents`, `ide` | the heaviest processes, first container modules |
-| P9 | `sync`, `play` | small and independent |
+| P8 | `agents`, `ide`, `terminal` | the heaviest processes, first container modules |
+| P9 | `sync`, `play`, `stats`, `info` | small and independent |
 | P10 | `alerts` | last, because a notification bug during a migration is worst possible |
 | P11 | `accounts` | multi-user, shared dashboard, passkeys |
 

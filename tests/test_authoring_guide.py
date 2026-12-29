@@ -42,8 +42,9 @@ def test_every_command_and_option_exists(argv: list[str]) -> None:
     path = words[:2] if words[0] in {"module", "trust", "secret", "backup"} else words[:1]
     result = CliRunner().invoke(cli, [*path, "--help"])
     assert result.exit_code == 0, result.output
+    text = re.sub(r"\x1b\[[0-9;]*m", "", result.output)  # help is coloured under GitHub Actions
     for option in (a.split("=", 1)[0] for a in argv if a.startswith("--")):
-        assert option in result.output, f"{' '.join(path)}: {option} is not an option"
+        assert option in text, f"{' '.join(path)}: {option} is not an option"
 
 
 def test_every_sdk_name_in_python_snippets_exists() -> None:
