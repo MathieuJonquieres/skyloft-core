@@ -16,18 +16,17 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P07 — HTTP surface | ✅ | 9/9 | P02, P06, P08 |
 | P08 — Lifecycle, CLI and distribution | ✅ | 15/15 | P02, P04, P06, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
-| P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
+| P10 — Freeze 1.0 | 🔄 | 4/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**82 / 99 steps done.**
+**83 / 99 steps done.**
 
 ## Next actionable
 
-- P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`
+- P10-05 🔄 Tag `v1.0.0` and outside-author trial — `P10-freeze-1.0.md`
 
 ## Blocked
 
-- P10-05 Tag `v1.0.0` and outside-author trial — waiting on P10-04
 - P20-01 `devices` — pilot — waiting on P10-05
 - P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02
@@ -37,3 +36,4 @@ Core first: P01-P10 must be ✅ before P20 starts.
 - P20-07 `github` + `projects` — waiting on P20-02
 - P20-08 `agents` + `ide` — waiting on P20-01, P20-02
 - P20-09 `sync` + `play` — waiting on P20-01, P20-02
+- P20-10 `alerts` — waiting on P20-01, P10-05

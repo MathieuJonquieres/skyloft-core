@@ -881,3 +881,6 @@ Long details live here, never in the step headings. One section per step, same i
   printed a traceback; the default registry named an organisation nobody owns, so anyone
   could have claimed it; the guide verified an artifact before trusting its key, which is
   always refused.
+- Published 2026-12-29. The three public CI jobs pass, `deployment` included; on the VM,
+  `install.sh` and the module template work from the public address. Next: the owner's module
+  trial, then the tag, the image made public and the registry filled.
