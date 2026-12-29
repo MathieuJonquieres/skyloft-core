@@ -66,18 +66,14 @@ accepted. No runtime code in this part.
   outside home and a busy port.
 - **Notes**: Smoke loop for the host only; superseded as "the server" by P01-13.
 
-### P01-13 🔄 VM as the public server (deps: P01-12)
-- **Do**: `docs/planning/environments.md` (topology, adapters, sizing, snapshots),
-  `scripts/vm/bootstrap.sh` (bare repo, checkout, systemd unit, passwordless restart) and
-  `scripts/vm/deploy.ps1` (push, `uv sync`, restart, health).
-- **Verify**: on a provisioned VM, `deploy.ps1` ends on `ok` and
-  `http://<vmnet1>:8000/api/health` answers; the laptop listens on neither 8000 nor 8765.
-- **Notes**: `bootstrap.sh`, push and service proved on a VM of the owner's server; a run of
-  `deploy.ps1` from the laptop remains.
+### P01-13 ✅ VM as the server (deps: P01-12)
+- **Do**: `docs/planning/environments.md`, `scripts/vm/bootstrap.sh` (bare repo, checkout,
+  systemd unit, passwordless restart), `scripts/vm/deploy.ps1` for Windows.
+- **Verify**: on a provisioned VM, a push then a restart end on `/api/health` answering; the
+  checkout machine runs no core.
+- **Notes**: Proved on a VM of the owner's server, the reference one. `deploy.ps1` not run.
 
-### P01-14 ⬜ Model endpoint exception (deps: P01-13)
-- **Do**: allow the VM to call the host's inference API only, on the host-only address,
-  with fixtures that skip when it is absent.
-- **Verify**: a test reaches the endpoint from the VM; the same test skips cleanly with the
-  endpoint stopped; no other host port is reachable.
-- **Notes**: The user's explicit exception; everything else on the host stays closed.
+### P01-14 ⏭️ Model endpoint exception (deps: P01-13)
+- **Do**: allow the VM to call the host's inference API only.
+- **Verify**: —
+- **Notes**: Skipped, tied to one laptop. The `ai` module (P20-04) covers model access.

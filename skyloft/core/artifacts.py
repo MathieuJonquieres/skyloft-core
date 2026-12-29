@@ -179,6 +179,8 @@ def files_to_pack(module_dir: Path) -> list[Path]:
 
 def pack(module_dir: Path, out_dir: Path, private_key: Ed25519PrivateKey | None) -> Path:
     """Build ``<id>-<version>.tar.gz`` with checksums and, given a key, a signature."""
+    if not (module_dir / "module.toml").is_file():
+        raise ArtifactError(module_dir, "no module.toml", "give the module's own directory")
     text = (module_dir / "module.toml").read_text(encoding="utf-8")
     manifest = parse_manifest_text(text, module_dir / "module.toml")
     files = files_to_pack(module_dir)
@@ -261,6 +263,8 @@ def verify_artifact(
     allow: frozenset[str] = frozenset({"official"}),
 ) -> VerifiedArtifact:
     """Check everything before a single byte is written. ``allow`` ⊆ {official, community}."""
+    if not path.is_file():
+        raise ArtifactError(path, "no such file", "`skyloft module pack` prints the path it writes")
     digest = sha256_file(path)
     if expected_sha256 is not None and digest != expected_sha256:
         raise ArtifactError(

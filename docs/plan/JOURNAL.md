@@ -23,13 +23,10 @@ Long details live here, never in the step headings. One section per step, same i
 - `docs/planning/dev-sandbox.md` was replaced by `docs/planning/environments.md`: the VM is
   no longer a "level 2 you may use later", it is the server. The loopback runner survives
   as a throwaway smoke loop only.
-- Transport is git, not a shared folder: VMware shares lose the executable bit, kill
+- Transport is git, not a shared folder: shared folders lose the executable bit, kill
   `inotify`, and SQLite WAL on a network filesystem risks corruption. `/srv/skyloft.git`
   is bare, a `post-receive` hook checks out into `/srv/skyloft`, so `git push vm main`
   deploys.
-- Open risk recorded for P08-07: with VBS/Hyper-V active, VMware runs on the Windows
-  Hypervisor Platform and nested virtualization (Docker in the VM) may be unavailable.
-  Fallbacks documented; do not discover this mid-milestone.
 - The sudoers rule grants only `systemctl {restart,stop,start,status} skyloft.service`, so
   the deploy works over a non-interactive SSH without a password.
 - `tests/test_links.py` added after the rename: a broken relative link sends a memoryless
@@ -41,8 +38,8 @@ Long details live here, never in the step headings. One section per step, same i
 
 ## P01-14
 
-- Exception granted by the user: the model endpoint only. The VM calls the inference API on
-  `192.0.2.1`, tests skip when it is absent, nothing else on the host opens.
+- Skipped: it opened one address of a laptop to its VM. The `ai` module (P20-04) reaches a
+  model through the inventory and `check_url`, like any other service.
 
 ## P03-01
 
@@ -872,3 +869,15 @@ Long details live here, never in the step headings. One section per step, same i
 - That run found what the fake could not: `systemctl disable --now` fails on the updater's
   service, whose link it has just removed. Only the watcher is stopped now.
 - Caddy's volume stays without `--purge`: devices already trust that certificate.
+
+## Release decisions (2026-12-29)
+
+- Owner decisions: the code is published as a new repository with a cleaned
+  history, since pull request refs would keep the old commits; the official key exists (its
+  public half is shipped, the private one is with the owner); the VM on the owner's server is
+  the reference one.
+- The whole authoring guide was run on the VM. Fixed: `keygen` crashed when the folder of
+  `--out` did not exist, which is what the guide tells to type; `verify` on a missing file
+  printed a traceback; the default registry named an organisation nobody owns, so anyone
+  could have claimed it; the guide verified an artifact before trusting its key, which is
+  always refused.

@@ -27,8 +27,7 @@ deployment is proved on a VM. What remains before the tag: the release decisions
 [core completeness checklist](docs/planning/core-completeness.md).
 
 A separate private instance (v1) keeps running; this repository is the distributable line
-and shares no git history with it. The public instance runs on a **dedicated Linux VM**;
-the laptop keeps the source and the browser. See
+and shares no git history with it. A development instance runs on a **dedicated Linux VM**; see
 [environments.md](docs/planning/environments.md).
 
 On the host:
@@ -39,10 +38,7 @@ uv run python scripts/dev_instance.py     # throwaway smoke loop: 127.0.0.1:8765
 uv run pytest
 ```
 
-On the VM, after a change: `.\scripts\vm\deploy.ps1` pushes, syncs, restarts and checks
-health, then the browser talks to the server at `http://192.0.2.x:8000`. The loopback
-runner is loopback-only and refuses any state directory outside the checkout; it is not the
-server.
+The loopback runner refuses any state directory outside the checkout; it is not the server.
 
 ## Design documents
 
@@ -57,7 +53,7 @@ server.
 | [ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md) | Finish the core first; freeze the interface at 1.0 |
 | [Core completeness](docs/planning/core-completeness.md) | The normative checklist that defines core 1.0 |
 | [Plan tracker](docs/plan/STATUS.md) | Numbered parts, dependencies, status — the resume point |
-| [Environments](docs/planning/environments.md) | The VM is the server; host vs VM, deploy loop, model exception |
+| [Environments](docs/planning/environments.md) | The VM is the server; host vs VM, deploy loop |
 | [Cloud drive](docs/planning/drive.md) | Upload, browse, share, recover: the Google-Drive-like module |
 | [Feature inventory](docs/planning/feature-inventory.md) | Every v1 feature mapped to a module and a contract |
 | [Authoring guide](docs/guides/authoring.md) | From an empty folder to a signed module release |

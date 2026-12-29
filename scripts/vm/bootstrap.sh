@@ -108,9 +108,9 @@ Provisioned. Nothing is running yet: the checkout is empty until the first push.
 
 On the host:
 
-    git remote add vm ${SKYLOFT_USER}@<vmnet1-address>:${BARE}
+    git remote add vm ${SKYLOFT_USER}@<vm-address>:${BARE}
     git push vm main
-    ./scripts/vm/deploy.ps1 -Vm <vmnet1-address>
+    ./scripts/vm/deploy.ps1 -Vm <vm-address>
 
-Then browse to http://<vmnet1-address>:${SKYLOFT_PORT}
+Then browse to http://<vm-address>:${SKYLOFT_PORT}
 DONE

@@ -2,7 +2,7 @@
 
 ## Once: the official signing key
 
-Generate it on a trusted machine, never in CI:
+Done for `skyloft-project`. To create another one, on a trusted machine, never in CI:
 
 ```sh
 skyloft module keygen --out official.key
@@ -27,8 +27,12 @@ skyloft module keygen --out official.key
      (`registry.tar.gz`);
    - pushes `ghcr.io/<owner>/skyloft:<tag>`;
    - attaches everything to the GitHub release.
-5. Unpack `registry.tar.gz` into the registry repository and push it. Its
+5. Unpack `registry.tar.gz` into the `skyloft-registry` repository and push it. Its
    `registry.json` URL is the core's default `registry_url`.
+6. The first time, make the `skyloft` package public (GitHub, **Packages**, package
+   settings): a new package may start private, and `skyloft start` could not pull it.
+7. On a machine that is not yours: `install.sh` from the release, then
+   `skyloft module install hello`.
 
 ## A static registry by hand
 

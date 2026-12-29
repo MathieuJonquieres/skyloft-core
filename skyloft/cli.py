@@ -796,6 +796,8 @@ def module_keygen(
     out: Path = typer.Option(..., "--out", help="Where to write the private key (keep it secret)"),
 ) -> None:
     """Create an Ed25519 signing key; prints the public key to publish."""
+    import os
+
     from skyloft.core.artifacts import generate_key
 
     if out.exists():
@@ -803,8 +805,14 @@ def module_keygen(
             Exception(f"{out}: exists\n  hint: pick another path; keys are never overwritten")
         )
     private, public = generate_key()
-    out.write_text(private + "\n", encoding="utf-8")
-    out.chmod(0o600)
+    try:
+        out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # Private from its first byte, and never over a file that just appeared.
+        handle = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError as exc:
+        raise _fail(Exception(f"{out}: cannot write it: {exc.strerror}")) from None
+    with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        stream.write(private + "\n")
     typer.echo(f"private key: {out}")
     typer.echo(f"public key:  {public}")
 

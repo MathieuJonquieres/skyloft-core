@@ -222,8 +222,9 @@ provides a contract also runs `assert_conforms("<contract>", Provider())`.
 uv run skyloft module keygen --out ~/.skyloft/weather.key   # once; keep it secret
 uv run skyloft module lint .
 uv run skyloft module pack . --key ~/.skyloft/weather.key --out dist
-uv run skyloft module verify dist/weather-0.1.0.tar.gz --trust community
 ```
+
+To see it run, install it in an instance as in the next section.
 
 Publish the public key `keygen` printed, next to your releases. In CI, store the private
 key in the repository secret `SKYLOFT_SIGNING_KEY`: the scaffolded workflow signs with it.
@@ -235,13 +236,19 @@ rolls back to the previous version and its data.
 
 ## 9. What the operator does
 
+In the instance's directory (`~/skyloft` after [install.sh](deploy.md)):
+
 ```sh
 skyloft trust add weather-author <public-key>
+skyloft module verify weather-0.1.0.tar.gz --trust community    # optional: install does it too
 skyloft module install weather-0.1.0.tar.gz --trust community
+skyloft start                                                   # the tab appears
 skyloft module update weather --from weather-0.2.0.tar.gz --trust community
 skyloft module rollback weather
 skyloft module uninstall weather
 ```
+
+`skyloft start` applies an update, a rollback or an uninstall too.
 
 Install verifies the signature and checksums, runs your linter and migrations, calls your
 `health`, and only then moves the module into place: complete, or nothing.
