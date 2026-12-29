@@ -17,6 +17,7 @@ imported.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,8 @@ MODULES_LABEL = "org.skyloft.modules"
 # A restore swaps the state directory. A running container would keep the old one mounted
 # and write to it: this label changes with the directory, so Compose recreates it.
 STATE_LABEL = "org.skyloft.state"
+# Compose does not look inside a mounted file: another Caddyfile must recreate Caddy.
+CADDY_LABEL = "org.skyloft.caddyfile"
 
 
 def compose_package(os_release: Path = Path("/etc/os-release")) -> str:
@@ -470,6 +473,7 @@ def render_compose(
             "volumes": [f"./{CADDYFILE}:/etc/caddy/Caddyfile:ro", "caddy-data:/data"],
             "networks": ["skyloft"],
             "depends_on": ["skyloft"],
+            "labels": {CADDY_LABEL: hashlib.sha256(render_caddyfile(config).encode()).hexdigest()},
         }
     state = root / "state"
     state_id = str(state.stat().st_ino) if state.is_dir() else "0"
@@ -550,7 +554,7 @@ def deployment_state(root: Path) -> DeploymentState | None:
             state.changes.append(f"service {name}: no longer needed")
         else:
             keys = [k for k in sorted({*old, *new}) if old.get(k) != new.get(k)]
-            if name == "skyloft" and "labels" in keys:
+            if name in ("skyloft", "caddy") and "labels" in keys:  # said better elsewhere
                 keys.remove("labels")
             if keys:
                 state.changes.append(f"service {name}: {', '.join(keys)} changed")
