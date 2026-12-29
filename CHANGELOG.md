@@ -3,7 +3,7 @@
 Versions follow the [compatibility policy](docs/guides/compatibility.md): within 1.x, a
 module that works keeps working.
 
-## Unreleased
+## 1.1.0
 
 - `skyloft update` alone installs the latest release: it shows what changes, asks, updates the
   core, then the `skyloft` command itself. An instance installed from a clone can use it too.

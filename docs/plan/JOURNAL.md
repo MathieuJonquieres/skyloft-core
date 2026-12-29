@@ -922,3 +922,10 @@ Long details live here, never in the step headings. One section per step, same i
   glued its button to the field.
 - The release workflow now stops before anything is public when the tag, the version, the
   changelog or the official key is wrong.
+
+## After 1.0
+
+- 1.1.0: `skyloft update` without a version. The core goes first, with the transaction it
+  already had; only then uv installs the wheel of the same release for the command, and the new
+  command runs `start`. A clone's `skyloft:local` image has no next release, so the published
+  one takes over. Proved on the VM from a clone marked 0.9.9 to the real 1.0.0.
