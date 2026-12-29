@@ -845,4 +845,6 @@ Long details live here, never in the step headings. One section per step, same i
     certificate. Its label now carries the file's digest.
 - Also tried by hand: `--listen` on the VM's address, plain and with `--proxy caddy`, with a
   name and with the bare address; HTTPS verified against Caddy's own root.
+- One run was cut: Docker had given the proof's network the range the SSH client came from.
+  Not a core defect, but likely on a company network: deploy.md says how to reserve a range.
 - Not tried: `tailscale serve`, and a visitor from another physical machine.
