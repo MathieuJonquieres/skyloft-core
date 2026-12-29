@@ -29,6 +29,8 @@ jobs:
       - name: Dependency audit
         run: |
           uv export --frozen --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          # A private cache: the tool refuses a home directory others can write to.
+          export XDG_CACHE_HOME="$(mktemp -d)"
           uvx pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt"
       # Browser tests (shell, tabs, PWA) need Chromium; without it they skip.
       - run: uv run playwright install --with-deps chromium
