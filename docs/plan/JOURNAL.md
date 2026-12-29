@@ -848,3 +848,18 @@ Long details live here, never in the step headings. One section per step, same i
 - One run was cut: Docker had given the proof's network the range the SSH client came from.
   Not a core defect, but likely on a company network: deploy.md says how to reserve a range.
 - Not tried: `tailscale serve`, and a visitor from another physical machine.
+
+## P08-14
+
+- Proved on the Debian 13 VM with Docker removed and a new user: `./install.sh` at a
+  terminal, Enter to every question, ends on a healthy core in 64 s. Also: a second run
+  (settings kept), `--yes -- --listen <LAN address> --port 8124` in a path with a space,
+  then `status`, `logs`, `restart`, `stop`.
+- `sg docker` gives the new group to the script; the session and the updater service only
+  have it after a restart of the machine, so the script says so.
+- Two instances with the same name replaced each other's containers without a word, since
+  Compose only knows the name. The preflight now refuses the second one.
+- Tailscale: the question keeps the core on loopback and prints `tailscale serve`. A port
+  published on the VPN address must exist when Docker starts, which is not certain at boot.
+- Not tried: `tailscale serve` itself, Ubuntu, and the script through `curl`, which needs a
+  public repository and a published release.

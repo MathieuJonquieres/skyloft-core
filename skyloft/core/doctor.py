@@ -392,5 +392,5 @@ def run(
             except Exception as exc:  # the doctor reports, it never crashes
                 first = (str(exc).splitlines() or [type(exc).__name__])[0]
                 checks.append(Check("modules", "error", f"could not load the modules: {first}",
-                                    hint="skyloft modules shows each module's state"))  # fmt: skip
+                                    hint="skyloft module list shows each module's state"))  # fmt: skip
     return checks, max(EXIT[check.level] for check in checks)

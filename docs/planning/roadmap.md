@@ -42,7 +42,7 @@ written answer. Reached on 2026-12-12.
 `module.toml` validated with pydantic, actionable errors, dynamic import under a
 per-module package, `/api/m/<id>` mounting, per-module guard, contract registry, identity
 seam ([ADR-012](../adr/ADR-012-identity-and-authorization.md)), `skyloft serve` and
-`skyloft modules`, 36 tests.
+`skyloft module list`, 36 tests.
 
 **Verified**
 

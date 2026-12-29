@@ -561,7 +561,7 @@ def uninstall(
     if not (code / "module.toml").is_file():
         raise InstallError(
             "uninstall", f"module '{module_id}' is not installed",
-            "list installed modules with `skyloft modules`",
+            "list installed modules with `skyloft module list`",
         )  # fmt: skip
     blockers = dependents(modules_root, module_id)
     if blockers:

@@ -268,6 +268,7 @@ def init_instance(
     backups: str = "backups",
     remote: str | None = None,
     cache: str | None = None,
+    image: str | None = None,
     change_hostname: bool = False,
 ) -> InitReport:
     """Write ``skyloft.toml`` and the empty layout. Safe to run again."""
@@ -278,7 +279,8 @@ def init_instance(
         else:
             hostname = "localhost" if listen == LOOPBACK or ":" in listen else listen
     config = _validate(
-        InstanceConfig(name, hostname, port, proxy, IMAGE, backups, remote, cache, listen), path
+        InstanceConfig(name, hostname, port, proxy, image or IMAGE, backups, remote, cache, listen),
+        path,
     )
     report = InitReport(root)
     if path.is_file():
@@ -612,6 +614,23 @@ class StartReport:
     dry_run: bool = False
 
 
+def _same_name_elsewhere(root: Path, runner: Runner) -> list[str]:
+    """Compose tells instances apart by name only: it would replace the other's containers."""
+    name = load_config(root).name
+    label = "com.docker.compose.project"
+    done = runner(["docker", "ps", "-a", "--filter", f"label={label}=skyloft-{name}",
+                   "--format", f'{{{{.Label "{label}.working_dir"}}}}'])  # fmt: skip
+    others = {Path(line) for line in done.stdout.splitlines() if line} - {root.resolve()}
+    return [
+        f"name: another instance on this machine is already called {name!r}: {other}\n"
+        f"  hint: give this one its own [instance] name in {CONFIG}"
+        for other in sorted(others)
+        if (other / CONFIG).is_file()
+        and other.resolve() != root.resolve()
+        and load_config(other).name == name  # renamed since: what is left is not in use
+    ]
+
+
 def preflight(root: Path, runner: Runner) -> list[str]:
     """Problems that stop ``start``, each with its fix; empty when ready."""
     from skyloft.core.lockfile import LockError, Lockfile, drift
@@ -630,6 +649,8 @@ def preflight(root: Path, runner: Runner) -> list[str]:
     elif runner(["docker", "compose", "version"]).returncode != 0:
         problems.append("docker compose: plugin missing\n  hint: sudo apt-get install -y "
                         f"{compose_package()}")  # fmt: skip
+    else:
+        problems += _same_name_elsewhere(root, runner)
     try:
         found = drift(Lockfile.load(root / "skyloft.lock"), root / "modules")
     except LockError as exc:
@@ -738,6 +759,29 @@ def stop_instance(root: Path, *, runner: Runner | None = None) -> None:
         raise DeployError(root / COMPOSE, "`docker compose stop` failed: "
                           f"{(done.stderr or done.stdout).strip()[-500:]}",
                           "`skyloft doctor` checks Docker")  # fmt: skip
+
+
+def restart_instance(root: Path, *, runner: Runner | None = None, **options: Any) -> StartReport:
+    """Stop, then start; nothing stops when ``start`` could not bring it back."""
+    start_instance(root, runner=runner, dry_run=True)
+    stop_instance(root, runner=runner)
+    return start_instance(root, runner=runner, **options)
+
+
+def show_logs(
+    root: Path, *, tail: int = 100, follow: bool = False, everything: bool = False
+) -> int:
+    """Hand the terminal to ``docker compose logs``; its exit code."""
+    if not (root / COMPOSE).is_file():
+        raise DeployError(root / COMPOSE, "missing", "no log yet: run `skyloft start` first")
+    if shutil.which("docker") is None:
+        raise DeployError("docker", "not installed", "`skyloft start` prints the commands")
+    argv = ["docker", "compose", "-f", COMPOSE, "logs", "--tail", str(tail)]
+    argv += [*(["--follow"] if follow else []), *([] if everything else ["skyloft"])]
+    try:
+        return subprocess.run(argv, cwd=root, check=False).returncode
+    except KeyboardInterrupt:
+        return 0
 
 
 def core_version(url: str, timeout: float = 3.0) -> str | None:

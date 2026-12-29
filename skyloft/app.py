@@ -124,7 +124,7 @@ def create_app(
     if last_snapshot(settings.state_root) and restore_test_due(settings.state_root):
         log.warning(
             "backup: no successful restore test in the last 30 days; "
-            "a backup nobody restored is not a backup (skyloft backup verify --restore-test)"
+            "a backup nobody restored is not a backup (skyloft backup verify)"
         )
     for info in secrets.expiring():
         state = "expired" if info.expired() else "expires"
