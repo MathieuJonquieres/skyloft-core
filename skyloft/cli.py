@@ -49,6 +49,7 @@ def _echo_json(data: object) -> None:
     typer.echo(json.dumps(data, indent=2, default=str))
 
 
+ANY = ("0.0.0.0", "::")  # in the container, or a VM: the core still refuses public visitors
 JsonOption = typer.Option(False, "--json", help="Machine-readable output")
 
 
@@ -64,6 +65,7 @@ def serve(
     import uvicorn
 
     from skyloft.config import Settings
+    from skyloft.core.private import is_private
 
     settings = Settings()
     if reload and not settings.dev:
@@ -71,6 +73,14 @@ def serve(
             Exception(
                 "--reload: only in dev mode (it re-imports code on every save)\n"
                 "  hint: SKYLOFT_DEV=1 skyloft serve --reload, never on a real instance"
+            ),
+            ExitCode.USAGE,
+        )
+    if is_private(host or settings.host) is False and (host or settings.host) not in ANY:
+        raise _fail(
+            Exception(
+                f"--host: {host or settings.host} is a public address\n"
+                "  hint: Skyloft is never public; bind a LAN, VPN or loopback address"
             ),
             ExitCode.USAGE,
         )
@@ -126,10 +136,15 @@ def doctor(
 
 @app.command("init")
 def init_command(
-    hostname: str = typer.Option(..., "--hostname", help="Final name the browser uses"),
+    listen: str = typer.Option(
+        "127.0.0.1", "--listen", help="Private address of this machine to answer on (LAN, VPN)"
+    ),
+    hostname: str | None = typer.Option(
+        None, "--hostname", help="Name the browser uses, if it has one (default: the address)"
+    ),
     name: str = typer.Option("home", "--name", help="Instance name, kebab-case"),
-    port: int = typer.Option(8000, "--port", help="Core port, published on 127.0.0.1"),
-    proxy: str = typer.Option("caddy", "--proxy", help="caddy (HTTPS) or none"),
+    port: int = typer.Option(8000, "--port", help="Port of the core"),
+    proxy: str = typer.Option("none", "--proxy", help="none, or caddy (HTTPS, own certificate)"),
     backups: str = typer.Option("backups", "--backups", help="Local backup target"),
     remote: str | None = typer.Option(None, "--remote", help="Offsite backup target"),
     cache: str | None = typer.Option(None, "--cache", help="Disk for what can be rebuilt"),
@@ -143,7 +158,7 @@ def init_command(
 
     try:
         report = init_instance(
-            directory, name=name, hostname=hostname, port=port, proxy=proxy,
+            directory, name=name, hostname=hostname, port=port, proxy=proxy, listen=listen,
             backups=backups, remote=remote, cache=cache, change_hostname=change_hostname,
         )  # fmt: skip
     except SkyloftError as exc:

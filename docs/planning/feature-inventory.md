@@ -58,6 +58,12 @@ v1 kept moving after this inventory was written. What it changes here:
 - Sleep was dropped from the devices actions; shutdown and OS switch replace it.
 - Abandoned in v1, not carried over: semantic cache, in-app call screen.
 
+## Decided: never public
+
+An instance answers on a private network only
+([ADR-016](../adr/ADR-016-private-network-only.md)). `gateway`, `network` and the share links
+of `drive` are planned within that limit; v1's public funnels do not carry over.
+
 ## v1 delta up to 2026-12-24
 
 - New hub tabs map to new modules: `docker`, `runner`, `android`, `gateway`, `network`

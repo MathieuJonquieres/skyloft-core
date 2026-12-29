@@ -76,7 +76,7 @@ def check_transport(url: str, fetch: Fetch | None = None) -> Check:
     if not secure_context(parts.scheme, parts.netloc):
         return Check(
             "transport", "warn", "plain HTTP: the browser disables these features",
-            hint="serve the instance through the HTTPS reverse proxy (Caddy)",
+            hint="HTTPS: `tailscale serve`, or proxy = \"caddy\" in skyloft.toml (docs/guides/deploy.md)",
             details=list(DEGRADED_ON_HTTP),
         )  # fmt: skip
     seen = health.get("scheme")
@@ -330,6 +330,23 @@ def check_deployment(root: Path) -> Check:
     )  # fmt: skip
 
 
+def check_exposure(root: Path) -> Check:
+    """Never public (ADR-016): where the instance's name leads."""
+    from skyloft.core.errors import SkyloftError
+    from skyloft.deploy import load_config, public_addresses
+
+    try:
+        config = load_config(root)
+    except SkyloftError as exc:
+        return Check("exposure", "error", str(exc).splitlines()[0])
+    if found := public_addresses(config):
+        return Check(
+            "exposure", "error", f"{config.hostname} leads to a public address",
+            hint=f"point it at {config.listen}; Skyloft is never public", details=found,
+        )  # fmt: skip
+    return Check("exposure", "ok", f"private: listens on {', '.join(config.addresses)}")
+
+
 def run(
     url: str,
     fetch: Fetch | None = None,
@@ -350,6 +367,7 @@ def run(
 
         checks += check_docker(deployment, runner or system_runner)
         checks.append(check_deployment(deployment))
+        checks.append(check_exposure(deployment))
     if host is not None:
         checks.append(check_port(*host, serving=checks[0].level != "error"))
     checks.append(check_clock(now))

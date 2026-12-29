@@ -819,3 +819,14 @@ Long details live here, never in the step headings. One section per step, same i
   port while every container is down does not count as the instance.
 - `status` also compares the lock with the label of the last `start`, so a Python module
   installed since is listed. The proof script covers stop, status and start again.
+
+## P07-09
+
+- Before: `init` required a hostname and opened 80/443 through Caddy for a public
+  certificate, with no login behind. Now loopback by default, `--listen` for a private
+  address, `--hostname` optional, Caddy opt-in with `tls internal`.
+- `skyloft/core/private.py` sits inside the proxy-header middleware, so it judges the
+  real client and host. It runs before modules, `[public]` routes and webhooks. No opt-out.
+- Ports are always published on loopback too: the health gate and the CLI use it.
+- `Origin` is compared by name, not port or scheme: HTTPS is often made on the host.
+- Tests never ask a DNS server (`tests/conftest.py`).

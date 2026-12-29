@@ -52,3 +52,9 @@ public share link without owning any of the plumbing.
   no script source.
 - **Verify**: in a browser, an uploaded HTML page opened inline runs no script.
 - **Notes**: From the v1 delta; threat T6 relied on the shell's CSP, which does not cover files.
+
+### P07-09 ✅ Never public (deps: P07-06, P08-05)
+- **Do**: `[server] listen` on a private address; the core refuses public visitors, foreign
+  host names and cross-site changes ([ADR-016](../adr/ADR-016-private-network-only.md)).
+- **Verify**: a public address cannot be configured; a forwarded public visitor gets a 403.
+- **Notes**: Owner's decision, 2026-12-29. Caddy is opt-in and signs its own certificate.

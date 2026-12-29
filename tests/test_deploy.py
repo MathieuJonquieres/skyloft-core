@@ -57,7 +57,7 @@ class FakeDocker:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     root = tmp_path / "instance"
-    init_instance(root, name="home", hostname="skyloft.example.org")
+    init_instance(root, name="home", hostname="skyloft.example.org", proxy="caddy")
     return root
 
 
@@ -69,11 +69,11 @@ def with_container_module(root: Path) -> None:
 
 def test_init_writes_the_layout_and_is_idempotent(tmp_path: Path) -> None:
     root = tmp_path / "instance"
-    first = init_instance(root, name="home", hostname="skyloft.example.org")
+    first = init_instance(root, name="home", hostname="skyloft.example.org", proxy="caddy")
     assert {"skyloft.toml", "machines.toml", "modules/", "state/"} <= set(first.written)
     assert (root / "state").stat().st_mode & 0o777 == 0o700
     assert any("3-2-1" in w for w in first.warnings)
-    again = init_instance(root, name="home", hostname="skyloft.example.org")
+    again = init_instance(root, name="home", hostname="skyloft.example.org", proxy="caddy")
     assert again.written == [] and "skyloft.toml" in again.kept
     config = load_config(root)
     assert config.url == "https://skyloft.example.org" and config.port == 8000
@@ -81,7 +81,7 @@ def test_init_writes_the_layout_and_is_idempotent(tmp_path: Path) -> None:
 
 def test_changing_the_hostname_needs_consent(root: Path) -> None:
     with pytest.raises(DeployError) as exc:
-        init_instance(root, name="home", hostname="other.example.org")
+        init_instance(root, name="home", hostname="other.example.org", proxy="caddy")
     assert "instance.hostname" in str(exc.value) and "passkeys" in str(exc.value)
     changed = init_instance(root, name="home", hostname="other.example.org", change_hostname=True)
     assert "skyloft.toml" in changed.written and changed.warnings
@@ -109,7 +109,7 @@ def test_compose_publishes_on_loopback_and_hardens_container_modules(root: Path)
     core = doc["services"]["skyloft"]
     assert core["ports"] == ["127.0.0.1:8000:8000"] and core["user"] == "1000:1000"
     assert core["volumes"] == ["./:/data"] and core["environment"]["SKYLOFT_HOME"] == "/data"
-    assert doc["services"]["caddy"]["ports"][:2] == ["80:80", "443:443"]
+    assert doc["services"]["caddy"]["ports"][:2] == ["127.0.0.1:80:80", "127.0.0.1:443:443"]
     module = doc["services"]["mod-container-fake-app"]
     assert module["image"] == "busybox:1.36" and "ports" not in module
     # The core's identity: it must be able to back up what the module writes.

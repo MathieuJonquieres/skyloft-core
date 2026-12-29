@@ -84,7 +84,8 @@ def add(request: Request, body: dict) -> dict:
 ## 4. Public routes
 
 A route reachable without a session (a share link, a webhook) is declared, never
-implied:
+implied. It still answers on the private network only: an Internet service cannot call it
+([ADR-016](../adr/ADR-016-private-network-only.md)).
 
 ```toml
 [public]

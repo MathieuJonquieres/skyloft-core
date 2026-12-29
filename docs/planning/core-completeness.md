@@ -154,6 +154,8 @@ pagination where relevant).
       gate, prints the URL. Code done against a fake Docker (test_deploy); VM run → P08-06
 - [x] `skyloft stop` and `skyloft status`: stop without deleting, say what runs with a
       meaningful exit code. (test_instance_commands)
+- [x] Never public: private listen address only, public visitors, foreign host names and
+      cross-site changes refused. (test_private_network)
 - [ ] `skyloft doctor`: Docker, Compose, ports, permissions, HTTPS/secure context, clock,
       disk space, backup age, module state — one line per check, exit code meaningful.
       Host and Docker checks done (test_cli, test_deploy); VM run → P08-06

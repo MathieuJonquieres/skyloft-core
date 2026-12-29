@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     )
     host: str = "127.0.0.1"
     port: int = 8000
+    hostname: str | None = None  # the DNS name the browser uses, when it has one
     log_level: str = "info"
     log_format: str = "text"  # or "json": one object per line
     metrics: bool = False  # /api/system/metrics, Prometheus text; never sent anywhere
@@ -85,6 +86,12 @@ class Settings(BaseSettings):
         if "port" not in self.model_fields_set and type(port) is int:
             self.port = port
         return self
+
+    @property
+    def own_name(self) -> str | None:
+        """The one DNS name the core answers to, besides private names and addresses."""
+        value = self.hostname or self._deployed("instance", "hostname")
+        return value if isinstance(value, str) else None
 
     @property
     def modules_root(self) -> Path:

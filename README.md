@@ -76,7 +76,9 @@ server.
   ([ADR-013](docs/adr/ADR-013-browser-only-client.md)). No APK, no Electron, no desktop app.
 - No cloud dependency, no telemetry, no account to create.
 - Not a Kubernetes-scale orchestrator: one host, Docker Compose, SQLite.
-- No mandatory Tailscale, no mandatory domain, no mandatory public exposure.
+- Never public: an instance answers on a home, company or VPN network only
+  ([ADR-016](docs/adr/ADR-016-private-network-only.md)). No mandatory Tailscale, no
+  mandatory domain.
 - No package manager to reinvent: modules are signed release artifacts, not PyPI/npm.
 
 ## Baseline

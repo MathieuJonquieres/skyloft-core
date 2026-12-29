@@ -49,6 +49,7 @@ from skyloft.core.logs import configure_logging, request_id_middleware
 from skyloft.core.metrics import Metrics
 from skyloft.core.notifications import PERMISSION as NOTIFY_PERMISSION
 from skyloft.core.notifications import CoreNotifications
+from skyloft.core.private import PrivateNetworkMiddleware
 from skyloft.core.ratelimit import RateLimiter
 from skyloft.core.registry import ModuleRegistry
 from skyloft.core.scheduler import Scheduler
@@ -256,6 +257,8 @@ def create_app(
         max_body=settings.max_body_bytes,
         max_chunk=settings.upload_chunk_max_bytes,
     )
+    # Never public (ADR-016): refused before any route, module or public path sees it.
+    app.add_middleware(PrivateNetworkMiddleware, hostname=settings.own_name)
     app.add_middleware(SecurityHeadersMiddleware)
     # Outermost: scheme, host and client are the browser's before anyone looks at them.
     app.add_middleware(ProxyHeadersMiddleware, trusted=settings.trusted_proxies)

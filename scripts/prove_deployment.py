@@ -78,11 +78,13 @@ class Proof:
     def skyloft(self, *argv: str, ok: tuple[int, ...] = (0,)) -> str:
         return self.run(sys.executable, "-m", "skyloft", *argv, ok=ok)
 
-    def http(self, path: str, body: dict | None = None) -> tuple[int, str]:
+    def http(
+        self, path: str, body: dict | None = None, headers: dict | None = None
+    ) -> tuple[int, str]:
         request = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{path}",
             data=json.dumps(body).encode() if body is not None else None,
-            headers={"content-type": "application/json"},
+            headers={"content-type": "application/json", **(headers or {})},
         )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
@@ -144,6 +146,15 @@ class Proof:
         again = self.skyloft("start", "--gate", str(self.gate))
         check("compose.yml: unchanged" in again, f"start is not idempotent:\n{again}")
         return f"healthy in {took:.0f} s"
+
+    def never_public(self) -> str:
+        """Published on loopback only; a visitor a tunnel brings from the Internet is refused."""
+        found = yaml.safe_load((self.root / "compose.yml").read_text())
+        ports = found["services"]["skyloft"]["ports"]
+        check(ports == [f"127.0.0.1:{self.port}:8000"], f"published on {ports}")
+        status, body = self.http("/api/health", headers={"X-Forwarded-For": "8.8.8.8"})
+        check(status == 403 and "private_network_only" in body, f"let in: {status} {body}")
+        return "loopback only, public visitor refused"
 
     def stop_and_status(self) -> str:
         """The whole instance stops, says so, and starts again."""
@@ -265,7 +276,7 @@ class Proof:
     # -- all -------------------------------------------------------------
 
     STEPS = (
-        "build", "init_and_start", "stop_and_status", "doctor", "container_module", "isolation", "stop_and_start",
+        "build", "init_and_start", "never_public", "stop_and_status", "doctor", "container_module", "isolation", "stop_and_start",
         "backup", "update", "rollback", "uninstall",
     )  # fmt: skip
 

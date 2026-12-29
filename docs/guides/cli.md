@@ -7,7 +7,7 @@ the commands, the read commands that take `--json`, completion and the exit code
 
 | Command | What it does |
 |---|---|
-| `skyloft init --hostname <name>` | Write a deployment root (`skyloft.toml`); see deploy.md. |
+| `skyloft init [--listen <address>] [--hostname <name>]` | Write a deployment root (`skyloft.toml`); private addresses only, see deploy.md. |
 | `skyloft start [--dry-run]` | Start the instance or apply what changed: preflight, generate Compose, pull, health gate. |
 | `skyloft stop` | Stop the core and its modules; containers and data stay. |
 | `skyloft status [--json]` | Running or not, address, version, containers, what `start` would apply. |
@@ -64,4 +64,5 @@ Stable from 1.0 (`skyloft/exit_codes.py`):
 `machines.toml` exists), `permissions` (state private, key `600`), `disk`, `backup`
 (age of the latest snapshot), `modules` (each failed module with one sentence and the
 command that fixes it), and once `skyloft start` deployed the root: `docker`, `compose`
-(every container running and not unhealthy).
+(every container running and not unhealthy), `deployment` (nothing left to apply) and
+`exposure` (the hostname does not lead to the Internet).
