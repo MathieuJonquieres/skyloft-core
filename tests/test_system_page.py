@@ -233,6 +233,7 @@ def test_a_member_follows_a_job_live_on_a_phone(tmp_path: Path) -> None:
         box = page.locator("#start").bounding_box()
         assert box is not None and box["height"] >= 44  # touch target
         assert page.locator("[data-system]").is_hidden()  # not an operator
+        assert page.locator("[data-settings]").is_hidden()
         assert errors == []
 
 

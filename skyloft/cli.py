@@ -136,8 +136,8 @@ def doctor(
 
 @app.command("init")
 def init_command(
-    listen: str = typer.Option(
-        "127.0.0.1", "--listen", help="Private address of this machine to answer on (LAN, VPN)"
+    listen: str | None = typer.Option(
+        None, "--listen", help="Private address to answer on: LAN, VPN (default: 127.0.0.1)"
     ),
     hostname: str | None = typer.Option(
         None, "--hostname", help="Name the browser uses, if it has one (default: the address)"
@@ -148,18 +148,37 @@ def init_command(
     backups: str = typer.Option("backups", "--backups", help="Local backup target"),
     remote: str | None = typer.Option(None, "--remote", help="Offsite backup target"),
     cache: str | None = typer.Option(None, "--cache", help="Disk for what can be rebuilt"),
+    image: str | None = typer.Option(None, "--image", help="Core image (default: this release)"),
+    ask: bool | None = typer.Option(
+        None, "--ask/--no-ask", help="Ask the questions (default: at a terminal, the first time)"
+    ),
     change_hostname: bool = typer.Option(
         False, "--change-hostname", help="Accept a new hostname (signs passkeys out)"
     ),
     directory: Path = typer.Option(Path("."), "--dir", help="Deployment root"),
 ) -> None:
     """Create a deployment root: skyloft.toml, machines.toml, modules/, state/."""
-    from skyloft.deploy import init_instance
+    import sys
+
+    from skyloft.deploy import CONFIG, LOOPBACK, init_instance, system_runner
+
+    after: list[str] = []
+    if ask is None:
+        given = listen is not None or hostname is not None
+        ask = sys.stdin.isatty() and not given and not (directory / CONFIG).exists()
+    if ask:
+        from skyloft import questions
+
+        answers = questions.ask(questions.private_networks(system_runner), port)
+        listen, hostname, proxy = answers.listen, answers.hostname, answers.proxy
+        backups, after = answers.backups, answers.after
+    listen = listen or LOOPBACK
 
     try:
         report = init_instance(
             directory, name=name, hostname=hostname, port=port, proxy=proxy, listen=listen,
             backups=backups, remote=remote, cache=cache, change_hostname=change_hostname,
+            image=image,
         )  # fmt: skip
     except SkyloftError as exc:
         raise _fail(exc, ExitCode.USAGE) from None
@@ -170,6 +189,8 @@ def init_command(
     for warning in report.warnings:
         typer.echo(f"warning: {warning}", err=True)
     typer.echo(f"  next: cd {directory} && skyloft start   (any skyloft command works from there)")
+    for command in after:
+        typer.echo(f"  then: {command}")
 
 
 @app.command("start")
@@ -209,6 +230,43 @@ def stop_command(
     except SkyloftError as exc:
         raise _fail(exc) from None
     typer.echo("Skyloft is stopped; the data is kept. Start it again: skyloft start")
+
+
+@app.command("restart")
+def restart_command(
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
+    gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
+) -> None:
+    """Stop, then start: the core and its modules."""
+    from skyloft.deploy import restart_instance
+
+    try:
+        report = restart_instance(_root(directory), gate_seconds=gate)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"Skyloft is up: {report.url}")
+
+
+@app.command("logs")
+def logs_command(
+    tail: int = typer.Option(100, "--tail", min=1, help="Lines per container"),
+    follow: bool = typer.Option(False, "--follow", "-f", help="Keep printing; Ctrl+C ends"),
+    everything: bool = typer.Option(False, "--all", help="Caddy and the modules' containers too"),
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
+) -> None:
+    """The last lines the core wrote."""
+    from skyloft.deploy import show_logs
+
+    try:
+        code = show_logs(_root(directory), tail=tail, follow=follow, everything=everything)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    if code != 0:
+        raise typer.Exit(ExitCode.FAILED)
 
 
 @app.command("status")
@@ -282,36 +340,6 @@ def update_command(
         typer.echo(step)
     if status["state"] != "done":
         raise typer.Exit(ExitCode.FAILED)
-
-
-@app.command("modules")
-def modules_command(as_json: bool = JsonOption) -> None:
-    """List discovered modules and their state."""
-    import json
-
-    from skyloft.app import create_app
-    from skyloft.config import Settings
-
-    settings = Settings()
-    _migrate_or_exit(settings)
-    runtime = create_app(settings).state.skyloft
-    modules = runtime.registry.all()
-
-    if as_json:
-        typer.echo(json.dumps([module.to_dict() for module in modules], indent=2))
-        return
-
-    if not modules:
-        typer.echo(f"no modules found in {runtime.settings.modules_root}")
-        return
-
-    for module in modules:
-        version = module.version or "-"
-        typer.echo(
-            f"{module.state.value:<12} {module.module_id:<16} {version:<8} {module.error or ''}"
-        )
-        for warning in module.warnings:
-            typer.echo(f"{'':<12} {'':<16} {'':<8} warning: {warning}")
 
 
 secret_app = typer.Typer(
@@ -501,6 +529,36 @@ trust_app = typer.Typer(no_args_is_help=True, help="Keys this instance trusts.")
 app.add_typer(trust_app, name="trust")
 
 
+@module_app.command("list")
+def module_list(as_json: bool = JsonOption) -> None:
+    """List discovered modules and their state."""
+    import json
+
+    from skyloft.app import create_app
+    from skyloft.config import Settings
+
+    settings = Settings()
+    _migrate_or_exit(settings)
+    runtime = create_app(settings).state.skyloft
+    modules = runtime.registry.all()
+
+    if as_json:
+        typer.echo(json.dumps([module.to_dict() for module in modules], indent=2))
+        return
+
+    if not modules:
+        typer.echo(f"no modules found in {runtime.settings.modules_root}")
+        return
+
+    for module in modules:
+        version = module.version or "-"
+        typer.echo(
+            f"{module.state.value:<12} {module.module_id:<16} {version:<8} {module.error or ''}"
+        )
+        for warning in module.warnings:
+            typer.echo(f"{'':<12} {'':<16} {'':<8} warning: {warning}")
+
+
 @module_app.command("new")
 def module_new(
     module_id: str = typer.Argument(..., help="Module id, kebab-case"),
@@ -553,7 +611,9 @@ def _module_info(settings, module_id: str) -> dict[str, object]:
     module = runtime.registry.get(module_id)
     if module is None:
         raise _fail(
-            Exception(f"module '{module_id}' is not installed\n  hint: skyloft modules lists them"),
+            Exception(
+                f"module '{module_id}' is not installed\n  hint: skyloft module list lists them"
+            ),
             ExitCode.USAGE,
         )
     info = module.to_dict()

@@ -20,12 +20,12 @@ because of one. Delivered as M1a.
 
 ### P02-04 ✅ Contract registry and `hello` reference module (deps: P02-02)
 - **Do**: providers register before consumers, conflicts refused, `hello` shipped.
-- **Verify**: `uv run skyloft modules` shows `ok hello`.
+- **Verify**: `uv run skyloft module list` shows `ok hello`.
 - **Notes**: `hello` is an SDK smoke test, not a product feature.
 
 ### P02-05 ✅ CLI `serve` and `modules` (deps: P02-02)
 - **Do**: typer entry point, `--json` on `modules`.
-- **Verify**: `uv run skyloft serve` and `uv run skyloft modules`.
+- **Verify**: `uv run skyloft serve` and `uv run skyloft module list`.
 - **Notes**: Install/uninstall arrive in P08.
 
 ### P02-06 ✅ Test suite for the runtime (deps: P02-01, P02-02, P02-03, P02-04)

@@ -6,7 +6,7 @@ import { loadTabs, mountTab, renderNav, showBadges } from './tabs.1dc85017.js';
 const app = document.querySelector('#app');
 const nav = document.querySelector('[data-tabs]');
 const status = document.querySelector('[data-status]');
-const systemLink = document.querySelector('[data-system]');
+const operatorLinks = document.querySelectorAll('[data-system], [data-settings]');
 const themeButton = document.querySelector('[data-theme-toggle]');
 const OPERATORS = new Set(['owner', 'admin']);
 const THEMES = ['system', 'light', 'dark'];
@@ -47,7 +47,7 @@ async function refreshTabs() {
     tabs = [];
   }
   renderNav(nav, tabs);
-  systemLink.hidden = !OPERATORS.has(principal?.role);
+  for (const link of operatorLinks) link.hidden = !OPERATORS.has(principal?.role);
   await refreshBadges();
 }
 

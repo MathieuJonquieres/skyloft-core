@@ -5,14 +5,39 @@ deployment root; `skyloft start` turns it into running containers, then checks t
 the core is healthy. Both are safe to run again.
 
 ```sh
-# the `skyloft` command (not on PyPI yet: from the repository)
+git clone https://github.com/MathieuJonquieres/skyloft-core && cd skyloft-core
+./install.sh                     # as your own user, on Linux
+```
+
+The script installs what is missing (Docker on Debian and Ubuntu, `uv`, the `skyloft`
+command), asks who can reach the instance, and starts it in `~/skyloft`. It asks before using
+`sudo`, only for Docker. Run it again after a `git pull` to update. Without questions:
+
+```sh
+./install.sh --yes --dir /srv/skyloft -- --listen 192.168.1.20 --backups /mnt/usb/skyloft
+```
+
+What follows `--` goes to `skyloft init`. A second instance on the same
+machine needs its own directory, port and name (`-- --name office --port 8010`). From a clone the image is built on the machine; once
+releases are published, the script also works alone, through `curl`.
+
+By hand, with Docker already there:
+
+```sh
 uv tool install "skyloft @ git+https://github.com/MathieuJonquieres/skyloft-core"
-mkdir /srv/skyloft && cd /srv/skyloft
-skyloft init --backups /mnt/usb/skyloft   # this machine only; --listen for the network
+mkdir ~/skyloft && cd ~/skyloft
+skyloft init                    # asks at a terminal; every answer has an option
 skyloft start --dry-run         # the plan: files to write, commands to run
 skyloft start                   # preflight, compose.yml, pull, up -d, health gate
+```
+
+Then, in that directory:
+
+```sh
 skyloft status                  # running or not, address, version, containers
+skyloft logs -f                 # what the core writes; --all for every container
 skyloft doctor                  # one line per check; exit 0, 1 or 2
+skyloft restart
 skyloft stop                    # everything stops, nothing is deleted; start resumes
 ```
 
@@ -30,7 +55,7 @@ skyloft stop                    # everything stops, nothing is deleted; start re
 Inside the root, and in any directory below it, `skyloft <command>` finds the instance
 by itself (it looks upwards for `skyloft.toml`, as git looks for `.git`); `SKYLOFT_HOME`
 or `--dir` point elsewhere. The root is mounted at `/data` in the core container, so
-`skyloft module install`, `skyloft backup now` or `skyloft modules` typed in the root act
+`skyloft module install`, `skyloft backup now` or `skyloft module list` typed in the root act
 on the same files as the running core.
 
 After installing or removing a module, or editing `skyloft.toml`, run `skyloft start`: it
@@ -45,7 +70,7 @@ a registry is skipped):
 
 ```sh
 docker build -t skyloft:local /path/to/skyloft-core
-# skyloft.toml → [server] image = "skyloft:local"
+skyloft init --image skyloft:local
 ```
 
 ## Private network, name and HTTPS

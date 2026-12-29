@@ -31,7 +31,7 @@ def test_commands_find_the_root_from_any_subdirectory(tmp_path: Path, monkeypatc
     deep = root / "modules" / "demo" / "backend"
     monkeypatch.chdir(deep)
     assert find_home() == root.resolve() and Settings().home == root.resolve()
-    listed = json.loads(CliRunner().invoke(app, ["modules", "--json"]).stdout)
+    listed = json.loads(CliRunner().invoke(app, ["module", "list", "--json"]).stdout)
     assert [m["id"] for m in listed] == ["demo"]
     assert (root / "state" / "core.db").exists()  # state went to the root, not the cwd
     assert not (deep / "state").exists()

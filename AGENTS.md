@@ -84,7 +84,7 @@ The gate for 1.0 is `docs/planning/core-completeness.md`.
 ```sh
 uv sync --extra dev
 uv run skyloft serve        # http://127.0.0.1:8000/api/docs
-uv run skyloft modules
+uv run skyloft module list
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run python scripts/plan_status.py --check

@@ -35,7 +35,7 @@ if ! id "${SKYLOFT_USER}" >/dev/null 2>&1; then
     adduser --disabled-password --gecos "" "${SKYLOFT_USER}"
 fi
 # Debian skips this when a root password was set during install.
-if ! groups "${SKYLOFT_USER}" | grep -qw sudo; then
+if ! id -nG "${SKYLOFT_USER}" | grep -w sudo >/dev/null; then
     usermod -aG sudo "${SKYLOFT_USER}"
 fi
 

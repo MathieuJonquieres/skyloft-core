@@ -11,10 +11,12 @@ The core is finished before the first feature module is written, so adding a mod
 means editing the core ([ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md)).
 
 ```sh
-skyloft init          # name, domain, machines, paths
-skyloft start          # generate compose, build, start, healthcheck
-skyloft module install devices
+git clone https://github.com/MathieuJonquieres/skyloft-core && cd skyloft-core
+./install.sh          # Docker if missing, a few questions, then the instance is up
 ```
+
+From the instance's directory (`~/skyloft`): `skyloft status`, `stop`, `start`, `logs`,
+`module install`. See [deploying](docs/guides/deploy.md).
 
 ## Status
 

@@ -87,3 +87,9 @@ and a deployment that is reproducible from `skyloft.lock`.
   says what runs and what `start` would apply.
 - **Verify**: exit code 0 only when the instance runs; `make` no longer exists.
 - **Notes**: Asked by the owner: words a user expects. Nothing was released with `make`.
+
+### P08-14 ✅ Install in one command (deps: P08-13, P07-09)
+- **Do**: `install.sh` (Docker, uv, the command, the image, `init`, `start`); `skyloft init`
+  asks who reaches the instance; `skyloft restart`, `logs`, `module list`; a Settings link.
+- **Verify**: on a pristine Debian VM without Docker, one command ends on a healthy core.
+- **Notes**: Asked by the owner. `skyloft modules` became `skyloft module list`.

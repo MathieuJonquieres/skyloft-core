@@ -62,7 +62,7 @@ def run(*args: str):
 @pytest.mark.parametrize(
     "argv",
     [
-        ["modules"],
+        ["module", "list"],
         ["module", "info", "demo"],
         ["module", "audit", "demo"],
         ["secret", "list"],
@@ -91,7 +91,7 @@ def test_module_info_and_audit(home: Path) -> None:
     assert "lock" in info and "state_bytes" in info
     assert "demo" in run("module", "info", "demo").stdout
     missing = run("module", "info", "nope")
-    assert missing.exit_code == ExitCode.USAGE and "skyloft modules" in missing.output
+    assert missing.exit_code == ExitCode.USAGE and "skyloft module list" in missing.output
 
     migrate_core(home / "state")
     log = AuditLog(core_db_path(home / "state"))
@@ -139,7 +139,7 @@ def test_the_cli_only_exits_with_named_codes() -> None:
 
 def test_doctor_explains_a_failed_module_with_the_fix(home: Path) -> None:
     write_module(home / "modules", "broken", BROKEN)
-    assert run("modules").exit_code == 0  # the instance booted once: state exists
+    assert run("module", "list").exit_code == 0  # the instance booted once: state exists
     result = run("doctor", "--json")
     report = json.loads(result.stdout)
     modules = next(c for c in report["checks"] if c["name"] == "modules")

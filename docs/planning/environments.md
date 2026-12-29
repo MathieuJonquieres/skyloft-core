@@ -220,7 +220,7 @@ Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 8000,8765
 
 - [ ] VM installed, two adapters, no bridged adapter, key-only SSH.
 - [ ] `pristine-install` snapshot taken.
-- [ ] `bootstrap.sh` run; `uv run skyloft modules` shows `ok hello` in the VM.
+- [ ] `bootstrap.sh` run; `uv run skyloft module list` shows `ok hello` in the VM.
 - [ ] `git push vm main` deploys; `http://192.0.2.x:8000/api/health` returns ok.
 - [ ] The laptop's firewall shows no listener on 8000 or 8765.
 - [ ] The VM cannot reach the private instance or the tailnet (test: `curl` its name,

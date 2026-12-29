@@ -156,7 +156,7 @@ def test_cli_reports_future_schema_without_traceback(
     conn.close()
     monkeypatch.setenv("SKYLOFT_HOME", str(tmp_path))
     monkeypatch.setenv("SKYLOFT_MODULES_DIR", str(modules_root(tmp_path)))
-    result = CliRunner().invoke(cli, ["modules"])
+    result = CliRunner().invoke(cli, ["module", "list"])
     assert result.exit_code == 1
     assert "schema version 9999" in result.output
     assert "hint:" in result.output

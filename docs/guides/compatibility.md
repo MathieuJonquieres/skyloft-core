@@ -25,7 +25,7 @@ here is enforced by `tests/test_compat.py`, `tests/test_sdk_surface.py` and
      made for `^2.0`.
    `skyloft module lint` also refuses a range with no upper bound.
 3. **The core loads module API N and N-1.** A core with API v2 loads v2 and v1 modules,
-   warning on v1 (`skyloft modules` shows it). API v3 drops v1. A module newer than the
+   warning on v1 (`skyloft module list` shows it). API v3 drops v1. A module newer than the
    core is refused with "upgrade Skyloft".
 4. **Deprecation lasts one minor at least.** A deprecated SDK name keeps working, warns
    with its replacement and the removal version, and goes away at the next major only.

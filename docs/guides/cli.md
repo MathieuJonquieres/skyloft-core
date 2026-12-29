@@ -7,14 +7,15 @@ the commands, the read commands that take `--json`, completion and the exit code
 
 | Command | What it does |
 |---|---|
-| `skyloft init [--listen <address>] [--hostname <name>]` | Write a deployment root (`skyloft.toml`); private addresses only, see deploy.md. |
+| `skyloft init [--listen <address>] [--hostname <name>]` | Write a deployment root (`skyloft.toml`); private addresses only, see deploy.md. Asks at a terminal the first time; `--no-ask` never does. |
 | `skyloft start [--dry-run]` | Start the instance or apply what changed: preflight, generate Compose, pull, health gate. |
-| `skyloft stop` | Stop the core and its modules; containers and data stay. |
+| `skyloft stop`, `skyloft restart` | Stop the core and its modules; containers and data stay. `restart` checks first that it can start again. |
+| `skyloft logs [-f] [--tail N] [--all]` | What the core wrote; `--all` adds Caddy and the modules' containers. |
 | `skyloft status [--json]` | Running or not, address, version, containers, what `start` would apply. |
 | `skyloft update [VERSION] [--from-request]` | Snapshot, new image, health gate; rolls back on failure. |
 | `skyloft serve [--host] [--port]` | Run the core alone, without Docker. `--reload` only with `SKYLOFT_DEV=1`. |
 | `skyloft doctor [--url] [--json]` | Check the instance and its host, one line per check. |
-| `skyloft modules [--json]` | Discovered modules, state and errors. |
+| `skyloft module list [--json]` | Discovered modules, state and errors. |
 | `skyloft module info <id> [--json]` | One module: state, health, manifest, lock entry, state size. |
 | `skyloft module audit <id> [--since] [--action] [--json]` | One module's audit log. |
 | `skyloft module start/stop/logs <id>` | A container module's containers only; the core keeps running. |
@@ -31,9 +32,9 @@ the commands, the read commands that take `--json`, completion and the exit code
 ## Read commands and `--json`
 
 Every command that only reads takes `--json` and prints one JSON document on stdout:
-`status`, `doctor`, `modules`, `module info`, `module audit`, `module lint`, `module verify`,
+`status`, `doctor`, `module list`, `module info`, `module audit`, `module lint`, `module verify`,
 `secret list`, `backup list`, `lock --check`, `trust list`, `version`. Messages for
-humans go to stderr, so `skyloft modules --json | jq` always parses.
+humans go to stderr, so `skyloft module list --json | jq` always parses.
 
 ## Completion
 

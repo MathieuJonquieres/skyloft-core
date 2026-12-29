@@ -119,7 +119,61 @@ def test_a_refused_stop_is_reported(root: Path, monkeypatch) -> None:
     assert result.exit_code == ExitCode.FAILED and "permission denied" in result.output
 
 
-@pytest.mark.parametrize("command", ["start", "stop", "status"])
+def test_restart_stops_only_what_can_start_again(root: Path) -> None:
+    started(root)
+    docker = FakeDocker()
+    deploy.restart_instance(root, runner=docker, probe=lambda _u: True, uid=1000, gid=1000)
+    verbs = [call[4] for call in docker.calls if call[:3] == ["docker", "compose", "-f"]]
+    assert verbs == ["stop", "pull", "up"]
+    absent = FakeDocker(missing=True)
+    with pytest.raises(deploy.DeployError, match="not installed"):
+        deploy.restart_instance(root, runner=absent)
+    assert not absent.ran("stop")
+
+
+def test_two_instances_cannot_share_a_name(root: Path, tmp_path: Path) -> None:
+    other = tmp_path / "other"
+    deploy.init_instance(other, name="home")
+
+    class Neighbour(FakeDocker):
+        at = other
+
+        def __call__(self, argv, *, cwd=None):
+            done = super().__call__(argv, cwd=cwd)
+            if argv[:2] == ["docker", "ps"]:
+                assert "label=com.docker.compose.project=skyloft-home" in argv
+                done.stdout = f"{self.at}\n"
+            return done
+
+    docker = Neighbour()
+    with pytest.raises(deploy.DeployError, match="already called 'home'") as refused:
+        deploy.start_instance(root, runner=docker)
+    assert str(other) in str(refused.value) and not docker.ran("up")
+    deploy.init_instance(tmp_path / "renamed", name="office")
+    for harmless in (root, tmp_path / "moved-away", tmp_path / "renamed"):
+        docker.at = harmless
+        assert deploy.preflight(root, docker) == []
+
+
+def test_logs_hand_over_to_compose(root: Path, monkeypatch) -> None:
+    calls = []
+
+    def run(argv, **_options):
+        calls.append(argv[4:])
+        return subprocess.CompletedProcess(argv, 0)
+
+    at = ["--dir", str(root)]
+    early = CliRunner().invoke(app, ["logs", *at])
+    assert early.exit_code == ExitCode.FAILED and "skyloft start" in early.output
+    started(root)
+    monkeypatch.setattr(deploy.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(deploy.subprocess, "run", run)
+    assert CliRunner().invoke(app, ["logs", *at]).exit_code == 0
+    assert CliRunner().invoke(app, ["logs", "-f", "--tail", "5", "--all", *at]).exit_code == 0
+    assert calls == [["logs", "--tail", "100", "skyloft"], ["logs", "--tail", "5", "--follow"]]
+
+
+@pytest.mark.parametrize("command", ["start", "stop", "status", "restart"])
 def test_outside_an_instance_they_name_init(tmp_path: Path, command: str) -> None:
     result = CliRunner().invoke(app, [command, "--dir", str(tmp_path)])
     assert result.exit_code == ExitCode.FAILED and "skyloft init" in result.output
