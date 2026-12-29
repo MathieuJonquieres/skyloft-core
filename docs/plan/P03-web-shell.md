@@ -47,9 +47,10 @@ React instance and no rebuild when a module is added.
 - **Notes**: Done: SDK `useEvent`/`useJob`/`upload`/primitives/theme, `#/system`, inbox,
   bundles refused below the tab audience, module `health` + `last_error`.
 
-### P03-08 ⬜ Tab badges, links to an object, copy button (deps: P03-07)
+### P03-08 ✅ Tab badges, links to an object, copy button (deps: P03-07)
 - **Do**: `ctx.badge(tab, value, to=…)` shown live in the menu; `#/m/<id>/<tab>/<path>` opens
   the tab with `path`; `copyText` and `CopyButton` in the UI SDK.
 - **Verify**: a badge changes without a reload; a guest never sees a member tab's badge; a
   notification link opens its object.
-- **Notes**: From the v1 delta up to 2026-12-27.
+- **Notes**: From the v1 delta up to 2026-12-27. `core/badges.py`, `/api/shell/badges`; also fixes a
+  slow view replacing the one opened after it.

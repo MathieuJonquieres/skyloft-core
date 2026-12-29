@@ -2,7 +2,8 @@
 // the page one instance, so the caches below are shared by every tab.
 //
 //   import { api, usePrincipal, usePermission, useSettings, useEvent, useJob, upload,
-//            pickFile, toast, confirm, Stack, Row, Card, Button, Field } from '@skyloft/sdk';
+//            pickFile, toast, confirm, copyText, Stack, Row, Card, Button, Field,
+//            CopyButton } from '@skyloft/sdk';
 //
 // Every request is same-origin and carries the session; errors arrive as ApiError with
 // the core's envelope ({code, message, hint, request_id}).
@@ -353,6 +354,37 @@ export function Field({ label, hint, error, children }) {
     hint && h('small', { id: `${id}-hint` }, hint),
     error && h('small', { id: `${id}-error`, role: 'alert', className: 'sky-error' }, error),
   );
+}
+
+// await copyText('skyloft make') — also works on plain HTTP, where the clipboard API is off.
+// Throws when the browser refuses.
+export async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  area.className = 'sky-offscreen';
+  const focused = document.activeElement;
+  // Inside an open dialog the rest of the page is inert: select from there.
+  (focused?.closest?.('dialog[open]') ?? document.body).append(area);
+  area.select();
+  const copied = document.execCommand('copy');
+  area.remove();
+  focused?.focus?.();
+  if (!copied) throw new Error('The browser refused to copy. Select the text and copy it by hand.');
+}
+
+// <CopyButton text={command} />: copies, then says so for two seconds.
+export function CopyButton({ text, children = 'Copy', copied = 'Copied', ...props }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return undefined;
+    const timer = setTimeout(() => setDone(false), 2000);
+    return () => clearTimeout(timer);
+  }, [done]);
+  const copy = () => copyText(text).then(() => setDone(true), toast);
+  return h(Button, { ...props, onClick: copy }, h('span', { 'aria-live': 'polite' }, done ? copied : children));
 }
 
 // -- theme ---------------------------------------------------------------------------

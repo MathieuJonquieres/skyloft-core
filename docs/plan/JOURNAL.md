@@ -742,3 +742,21 @@ Long details live here, never in the step headings. One section per step, same i
   and `--dir` still win. `make`, `update` and `module start|stop|logs` use it.
 - `make` pulls with `--ignore-pull-failures`, so a locally built image works before
   releases exist. Install docs and the scaffold point at the real repository.
+
+## P03-08
+
+- `ctx.badge(tab, count, to=None)` → `core/badges.py`: in memory, a shared count and
+  per-principal ones that win. `core.tab.badge` carries only the tab id, under a permission
+  per audience (`core:tabs.<role>`); each shell then reads its own `/api/shell/badges`.
+- Shell route `#/m/<id>/<tab>/<path>`: `path` prop, decoded once. Same tab, new path:
+  the prop changes and the state stays; the error boundary retries on a new path.
+- Every navigation has a turn number: a view whose code arrives after a newer navigation is
+  dropped (before, it replaced the newer one).
+- UI SDK: `copyText` (falls back to a hidden selection on plain HTTP), `CopyButton`.
+
+## P07-08
+
+- `file_response` and `stream_response` add `sandbox; default-src 'none'; style-src
+  'unsafe-inline'; img-src data:`. PDF is exempt: browsers refuse their viewer in a sandbox.
+- Not covered on purpose: what a module returns by itself (`HTMLResponse`, a container
+  behind the proxy) is module code, trusted at installation (threat U8).

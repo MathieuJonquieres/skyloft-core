@@ -31,6 +31,7 @@ SDK version 1.0.0. Import only from `skyloft.sdk`; nothing else is public.
   - `progress(self, percent: 'float', message: 'str | None' = None) -> 'None'`: Report progress (0-100). Stored, and pushed to the UI as ``core.job.progress``.
 - **`Machine`** (class): A machine of the inventory, as ``devices.inventory`` returns it.
 - **`ModuleContext`** (class): Everything a module is allowed to touch.
+  - `badge(self, tab: 'str', count: 'int | None', *, to: 'Principal | str | None' = None) -> 'None'`: Show ``count`` next to one of this module's tabs in the menu; 0 or ``None`` hides it.
   - `contract(self, name: 'str') -> 'object'`: The provider of a contract declared in ``[requires]``, in the accepted range.
   - `db(self) -> 'sqlite3.Connection'`: Open a connection to this module's database (WAL, foreign keys, busy timeout).
   - `db_path` (property): This module's own database. The core database is never reachable from here.
@@ -218,5 +219,7 @@ Resolved by the shell's import map; mark it external in a module build.
 - **`Card`**
 - **`Button`**: <Button kind="primary|danger|plain" busy={saving}>Save</Button>
 - **`Field`**: <Field label="Name" hint="Shown to others" error={msg}><input /></Field>: the label, hint and error are tied to the control for screen readers.
+- **`copyText`**: await copyText('skyloft make') — also works on plain HTTP, where the clipboard API is off. Throws when the browser refuses.
+- **`CopyButton`**: <CopyButton text={command} />: copies, then says so for two seconds.
 - **`getTheme`**: -- theme --------------------------------------------------------------------------- 'system' (default), 'light' or 'dark'; remembered on this device.
 - **`setTheme`**

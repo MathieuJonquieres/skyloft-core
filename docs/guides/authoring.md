@@ -157,11 +157,23 @@ ctx.contract("notifications.transport").send(
 ctx.on_notification_action(lambda answer: ...)  # answer.action, answer.reply
 ```
 
+**Link to an object.** What follows the tab in a link is handed to your component as
+`path`: `#/m/weather/main/lyon` renders `<Main path="lyon" />`, and moving to another object
+of the same tab changes the prop without losing the tab's state. Encode ids with
+`encodeURIComponent`; it is decoded once for you.
+
+**Badge.** `ctx.badge("main", 3)` shows a counter next to the tab in the menu, live, for
+everyone who may open it; `ctx.badge("main", 1, to=principal)` for one person; 0 or `None`
+hides it. It lives in memory: set it again when your module starts.
+
+**Files.** `ctx.file_response` and `stream_response` sandbox what they serve: an uploaded
+page is displayed but never runs a script. Your own pages belong in the tab bundle.
+
 In the tab, `@skyloft/sdk` covers the rest: `useJob(id)` follows a job live,
 `useEvent('weather.*', handler)` receives the module's events, `pickFile` and `upload`
 send a photo from the camera roll in resumable chunks, and `Stack`, `Row`, `Card`,
 `Button` and `Field` render with the shell's design tokens (`var(--sky-*)`), light or
-dark. A tab bundle is only served to roles that may open one of its tabs.
+dark. `CopyButton` and `copyText` copy a command, on plain HTTP too. A tab bundle is only served to roles that may open one of its tabs.
 
 ## 6. Settings and secrets
 

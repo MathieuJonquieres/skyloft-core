@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import Response
 
 from skyloft.core.authz import ROLE_RANK, Authorizer, PrincipalResolver, Role
+from skyloft.core.badges import Badges
 from skyloft.core.context import ModuleContext
 from skyloft.core.contracts import ContractRegistry
 from skyloft.core.db import migrate_module, module_state_dir
@@ -68,6 +69,7 @@ class ModuleLoader:
         lock_path: Path | None = None,
         notifications: CoreNotifications | None = None,
         container_upstreams: dict[str, str] | None = None,
+        badges: Badges | None = None,
     ) -> None:
         self.modules_root = modules_root
         self.state_root = state_root
@@ -88,6 +90,7 @@ class ModuleLoader:
         self.replay = replay
         self.lock_path = lock_path
         self.notifications = notifications
+        self.badges = badges
         self.container_upstreams = container_upstreams or {}
         self.proxies: dict[str, ContainerProxy] = {}  # container modules, by id
 
@@ -235,6 +238,7 @@ class ModuleLoader:
                 upload_store=self.uploads,
                 replay=self.replay,
                 notifications=self.notifications,
+                badges=self.badges,
             )
             ctx.state_dir.mkdir(parents=True, exist_ok=True)
             # Schema before code: register() may query its own tables.

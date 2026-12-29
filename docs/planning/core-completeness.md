@@ -125,7 +125,7 @@ pagination where relevant).
 - [x] Static assets for modules served from the module namespace with cache headers and
       immutable hashing. (test_edge)
 - [x] Rate limiting per principal and per public token, with a documented default. (test_public_routes)
-- [ ] A user's file served inline can never run a script in the shell's origin. → P07-08
+- [x] A user's file served inline can never run a script in the shell's origin. (test_user_files)
 
 ## G. Web shell and UI SDK
 
@@ -143,8 +143,8 @@ pagination where relevant).
 - [x] A new shell build is detected and a reload is offered, never swapped silently. (test_pwa)
 - [x] Audience filtering: a guest never receives the bundle of a tab they cannot open. (test_system_page)
 - [x] Theme (light/dark) and accessibility baseline (focus, labels, contrast). (test_system_page)
-- [ ] A module sets a badge on its tab, live, for everyone or for one principal. → P03-08
-- [ ] A link below a tab opens the object it names; the tab receives the rest of the path. → P03-08
+- [x] A module sets a badge on its tab, live, for everyone or for one principal. (test_badges)
+- [x] A link below a tab opens the object it names; the tab receives the rest of the path. (test_badges)
 
 ## H. CLI and deployment
 
