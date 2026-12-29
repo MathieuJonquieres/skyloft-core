@@ -60,7 +60,7 @@ def test_a_foreign_domain_pointed_at_the_instance_is_refused(core) -> None:
         refused = client.get("/api/system/info", headers={"Host": host})
         assert refused.status_code == 403 and refused.json()["code"] == "unknown_host", host
     for host in ("sky.example.org", "SKY.example.org:443", "192.168.1.20:8000", "[fd00::1]:8000",
-                 "nas", "nas.lan", "sky.example.org", "localhost:8000"):  # fmt: skip
+                 "nas", "nas.lan", "sky.net" + ".ts.net", "localhost:8000"):  # fmt: skip
         assert client.get("/api/health", headers={"Host": host}).status_code == 200, host
     assert not known_host("example.org", None)
 
