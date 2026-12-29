@@ -1,0 +1,852 @@
+/* Design tokens: modules style with these (var(--sky-*)) and the SDK primitives, never
+   with the shell's own selectors. Light by default, dark from the system or the choice in
+   the menu; text/background pairs meet WCAG AA contrast (tests/test_shell_look.py). */
+:root {
+  color-scheme: light;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  --sky-bg: #ffffff;
+  --sky-surface: #ffffff;
+  --sky-sidebar: #fafafa;
+  --sky-hover: #eeeeee;
+  --sky-text: #0a0a0a;
+  --sky-muted: #6b6b6b;
+  --sky-border: #e5e5e5;
+  --sky-input: #e5e5e5;
+  --sky-accent: #1d4ed8;
+  --sky-accent-text: #ffffff;
+  --sky-link: #1d4ed8;
+  --sky-danger: #e7000b;
+  --sky-danger-fill: #e7000b;
+  --sky-warning: #bb4d00;
+  --sky-success: #007a55;
+  --sky-focus: #1d4ed8;
+  --sky-radius: 0.5rem; /* controls */
+  --sky-radius-card: 0.875rem;
+  --sky-shadow: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+  --sky-space: 1rem;
+  --sky-touch: 2.25rem; /* height of a control: a finger gets more, below */
+  --sky-font-small: 0.875rem;
+  --sky-control-font: 0.875rem;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --sky-touch: 2.75rem;
+    --sky-control-font: 1rem; /* smaller, and iOS zooms into the field */
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --sky-bg: #0a0a0a;
+    --sky-surface: #171717;
+    --sky-sidebar: #171717;
+    --sky-hover: #262626;
+    --sky-text: #fafafa;
+    --sky-muted: #a1a1a1;
+    --sky-border: rgb(255 255 255 / 10%);
+    --sky-input: rgb(255 255 255 / 15%);
+    --sky-accent: #2363eb;
+    --sky-accent-text: #ffffff;
+    --sky-link: #2b7fff;
+    --sky-danger: #ff6467;
+    --sky-danger-fill: #b3262b;
+    --sky-warning: #ffb900;
+    --sky-success: #00d492;
+    --sky-focus: #2b7fff;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sky-bg: #0a0a0a;
+  --sky-surface: #171717;
+  --sky-sidebar: #171717;
+  --sky-hover: #262626;
+  --sky-text: #fafafa;
+  --sky-muted: #a1a1a1;
+  --sky-border: rgb(255 255 255 / 10%);
+  --sky-input: rgb(255 255 255 / 15%);
+  --sky-accent: #2363eb;
+  --sky-accent-text: #ffffff;
+  --sky-link: #2b7fff;
+  --sky-danger: #ff6467;
+  --sky-danger-fill: #b3262b;
+  --sky-warning: #ffb900;
+  --sky-success: #00d492;
+  --sky-focus: #2b7fff;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--sky-bg);
+  color: var(--sky-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-focus);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--sky-link);
+  text-underline-offset: 4px;
+}
+
+/* Focused by the shell when a view opens, for screen readers: nothing to show. */
+main:focus-visible {
+  outline: none;
+}
+
+.skip-link {
+  position: fixed;
+  inset-inline-start: 1rem;
+  top: -4rem;
+  padding: 0.5rem 1rem;
+  background: var(--sky-accent);
+  color: var(--sky-accent-text);
+  border-radius: var(--sky-radius);
+  z-index: 40;
+}
+
+.skip-link:focus {
+  top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.sky-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+/* -- frame: menu on the left, a drawer on a phone ------------------------------- */
+.sky-shell {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.sky-sidebar {
+  position: sticky;
+  top: 0;
+  width: 16rem;
+  height: 100dvh;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--sky-sidebar);
+  border-inline-end: 1px solid var(--sky-border);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.sky-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--sky-touch);
+  margin: 0.5rem 0.5rem 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--sky-radius);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sky-brand .sky-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--sky-link);
+}
+
+[data-tabs] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+
+[data-tools] {
+  display: grid;
+  padding: 0.5rem;
+  margin-inline: 0.5rem;
+  padding-inline: 0;
+  border-top: 1px solid var(--sky-border);
+}
+
+.tab-group {
+  margin-block-end: 0.5rem;
+}
+
+.tab-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--sky-radius);
+  color: var(--sky-muted);
+  font-size: var(--sky-font-small);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tab-group summary span {
+  text-transform: capitalize;
+}
+
+.tab-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.tab-group summary .sky-icon {
+  transition: transform 0.15s;
+}
+
+.tab-group[open] summary .sky-icon {
+  transform: rotate(90deg);
+}
+
+.sky-sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: max(2rem, var(--sky-touch) - 0.25rem);
+  margin-block-end: 0.25rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--sky-radius);
+  color: inherit;
+  font-size: var(--sky-font-small);
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .sky-sidebar nav a {
+    min-height: var(--sky-touch);
+  }
+}
+
+.sky-sidebar nav a > .sky-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sky-sidebar a[href]:hover,
+.sky-sidebar a[aria-current],
+.tab-group summary:hover {
+  background: var(--sky-hover);
+}
+
+.sky-sidebar a[aria-current] {
+  font-weight: 500;
+}
+
+.sky-sidebar a[aria-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+[data-unread],
+[data-badge] {
+  margin-inline-start: auto;
+  min-width: 1.25rem;
+  padding-inline: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+[data-theme-toggle] {
+  display: flex;
+  gap: 0.25rem;
+}
+
+[data-theme-toggle] button,
+[data-menu] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(2rem, var(--sky-touch) - 0.25rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sky-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-theme-toggle] button {
+  flex: 1;
+}
+
+[data-theme-toggle] button:hover,
+[data-theme-toggle] button[aria-pressed="true"],
+[data-menu]:hover {
+  background: var(--sky-hover);
+}
+
+.sky-page {
+  flex: 1;
+  min-width: 0; /* a long line scrolls in its block instead of widening the page */
+  display: flex;
+  flex-direction: column;
+}
+
+.sky-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: calc(3rem + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(0.75rem, env(safe-area-inset-right)) 0
+    max(0.75rem, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--sky-border);
+  background: color-mix(in srgb, var(--sky-bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.sky-header strong {
+  font-weight: 600;
+}
+
+[data-menu] {
+  position: relative;
+  min-width: max(2rem, var(--sky-touch) - 0.25rem);
+}
+
+.sky-backdrop {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .sky-header strong {
+    display: none;
+  }
+
+  :root[data-menu-closed] .sky-sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .sky-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 30;
+    width: min(18rem, 85vw);
+    visibility: hidden; /* out of the tab order too */
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+
+  :root[data-drawer] .sky-sidebar {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s ease; /* visible at once: the focus moves in right away */
+  }
+
+  :root[data-drawer] .sky-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgb(0 0 0 / 50%);
+  }
+
+  :root[data-drawer] body {
+    overflow: hidden;
+  }
+
+  /* Something waits in the closed menu. */
+  .sky-shell:has([data-unread]:not([hidden]), [data-badge]:not([hidden])) [data-menu]::after {
+    content: "";
+    position: absolute;
+    inset: 0.3rem 0.3rem auto auto;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--sky-link);
+  }
+}
+
+[data-offline],
+[data-update] {
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-size: var(--sky-font-small);
+  background: #92400e;
+  color: #fff;
+}
+
+[data-update] {
+  background: var(--sky-accent);
+}
+
+[data-update] button {
+  margin-inline-start: 0.5rem;
+}
+
+main {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1rem max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 48rem) {
+  main {
+    padding: 1.5rem;
+  }
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+h2,
+h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+main p {
+  margin: 0;
+}
+
+small,
+[data-status],
+[data-view] > p {
+  color: var(--sky-muted);
+  font-size: var(--sky-font-small);
+}
+
+code {
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--sky-hover);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* -- home ----------------------------------------------------------------------- */
+[data-home] {
+  display: grid;
+  gap: 1rem;
+}
+
+[data-home] h1 {
+  margin: 0;
+}
+
+.sky-tiles {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+}
+
+a.sky-card {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.sky-card:hover {
+  background: color-mix(in srgb, var(--sky-hover) 60%, var(--sky-surface));
+}
+
+a.sky-card .sky-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--sky-link);
+}
+
+/* -- SDK primitives ------------------------------------------------------------- */
+.sky-stack {
+  display: grid;
+  gap: var(--sky-space);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sky-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sky-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.sky-title h1 {
+  margin: 0;
+}
+
+.sky-stack > .sky-title {
+  margin: 0;
+}
+
+.sky-card {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--sky-surface);
+  border: 1px solid var(--sky-border);
+  border-radius: var(--sky-radius-card);
+  box-shadow: var(--sky-shadow);
+}
+
+/* A bare control in a page looks like the others; :where() lets any module rule win. */
+.sky-button,
+:where(main, .sdk-dialog, [data-update]) :where(button:not([class])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  justify-self: start;
+  min-height: var(--sky-touch);
+  padding: 0 1rem;
+  border: 1px solid var(--sky-input);
+  border-radius: var(--sky-radius);
+  background: var(--sky-bg);
+  color: var(--sky-text);
+  font: inherit;
+  font-size: var(--sky-font-small);
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.sky-button:hover,
+:where(main, .sdk-dialog, [data-update]) :where(button:not([class])):hover {
+  background: var(--sky-hover);
+}
+
+.sky-button[data-kind="primary"] {
+  background: var(--sky-accent);
+  border-color: transparent;
+  color: var(--sky-accent-text);
+}
+
+.sky-button[data-kind="danger"] {
+  background: var(--sky-danger-fill);
+  border-color: transparent;
+  color: #fff;
+}
+
+.sky-button[data-kind="primary"]:hover {
+  background: color-mix(in srgb, var(--sky-accent) 88%, #000);
+}
+
+.sky-button[data-kind="danger"]:hover {
+  background: color-mix(in srgb, var(--sky-danger-fill) 88%, #000);
+}
+
+.sky-button:disabled,
+:where(main) :where(button:not([class])):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sky-offscreen {
+  position: fixed;
+  inset-inline-start: -100vw;
+}
+
+.sky-field,
+.settings-form label {
+  display: grid;
+  gap: 0.375rem;
+  font-size: var(--sky-font-small);
+  font-weight: 500;
+}
+
+:where(.sky-field, .settings-form) :where(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--sky-touch);
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sky-input);
+  border-radius: var(--sky-radius);
+  background: var(--sky-bg);
+  color: var(--sky-text);
+  font: inherit;
+  font-size: var(--sky-control-font);
+  font-weight: 400;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);
+}
+
+:where(.sky-field, .settings-form) :where(input, select, textarea):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(.sky-field, .settings-form) [aria-invalid="true"] {
+  border-color: var(--sky-danger);
+}
+
+/* A checkbox in a form is a switch. */
+:where(.sky-field, .settings-form) input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 2rem;
+  min-height: 0;
+  height: 1.15rem;
+  margin: 0.25rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sky-text) 45%, var(--sky-bg));
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+:where(.sky-field, .settings-form) input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  inset: 0.125rem auto auto 0.125rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+:where(.sky-field, .settings-form) input[type="checkbox"]:checked {
+  background: var(--sky-accent);
+}
+
+:where(.sky-field, .settings-form) input[type="checkbox"]:checked::before {
+  transform: translateX(0.85rem);
+}
+
+.sky-field small,
+.settings-form small {
+  font-weight: 400;
+}
+
+.sky-field .sky-error {
+  color: var(--sky-danger);
+}
+
+.sky-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--sky-hover);
+  color: var(--sky-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sky-badge[data-state="ok"],
+.sky-badge[data-state="done"] {
+  background: #007a55;
+  color: #fff;
+}
+
+.sky-badge[data-state="degraded"],
+.sky-badge[data-state="warning"] {
+  background: #fe9a00;
+  color: #000;
+}
+
+.sky-badge[data-state="running"] {
+  background: var(--sky-accent);
+  color: var(--sky-accent-text);
+}
+
+.sky-badge[data-state="failed"],
+.sky-badge[data-state="error"],
+.sky-badge[data-state="unsupported"] {
+  background: var(--sky-danger-fill);
+  color: #fff;
+}
+
+.sky-table {
+  overflow-x: auto; /* wide tables scroll on a phone instead of breaking the page */
+  padding: 1rem 1.25rem;
+  background: var(--sky-surface);
+  border: 1px solid var(--sky-border);
+  border-radius: var(--sky-radius-card);
+  box-shadow: var(--sky-shadow);
+}
+
+.sky-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--sky-font-small);
+}
+
+.sky-table caption {
+  text-align: start;
+  font-size: 1rem;
+  font-weight: 600;
+  padding-block-end: 0.5rem;
+}
+
+.sky-table th,
+.sky-table td {
+  text-align: start;
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--sky-border);
+  vertical-align: middle;
+}
+
+.sky-table th {
+  color: var(--sky-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sky-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sky-inbox [data-read="false"] {
+  border-inline-start: 3px solid var(--sky-link);
+}
+
+.sky-inbox [data-level="critical"] {
+  border-inline-start: 3px solid var(--sky-danger);
+}
+
+.settings-form {
+  display: grid;
+  gap: 1rem;
+}
+
+[data-tab-error] {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sky-border);
+  border-radius: 0.625rem;
+  background: var(--sky-surface);
+}
+
+[data-tab-error] strong {
+  color: var(--sky-danger);
+}
+
+[data-sdk-toasts] {
+  position: fixed;
+  inset-inline: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.sdk-toast {
+  pointer-events: auto;
+  width: min(22rem, 100%);
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--sky-border);
+  border-radius: var(--sky-radius);
+  background: var(--sky-surface);
+  color: var(--sky-text);
+  font-size: var(--sky-font-small);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.sdk-toast[data-kind="error"] {
+  border-inline-start: 3px solid var(--sky-danger);
+}
+
+.sdk-toast small {
+  font-family: ui-monospace, monospace;
+}
+
+.sdk-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--sky-border);
+  border-radius: 0.625rem;
+  background: var(--sky-bg);
+  color: var(--sky-text);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 20%);
+}
+
+.sdk-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.sdk-dialog form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sdk-dialog h2 {
+  font-size: 1.125rem;
+}
+
+.sdk-dialog p {
+  margin: 0;
+  color: var(--sky-muted);
+  font-size: var(--sky-font-small);
+}
+
+.sdk-dialog .sky-row {
+  justify-content: flex-end;
+  margin-block-start: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Thin scrollbars that follow the theme. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sky-muted) 45%, transparent) transparent;
+}

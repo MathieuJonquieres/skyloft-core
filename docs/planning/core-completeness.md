@@ -143,6 +143,8 @@ pagination where relevant).
 - [x] A new shell build is detected and a reload is offered, never swapped silently. (test_pwa)
 - [x] Audience filtering: a guest never receives the bundle of a tab they cannot open. (test_system_page)
 - [x] Theme (light/dark) and accessibility baseline (focus, labels, contrast). (test_system_page)
+- [x] Menu on the left, a drawer on a phone, tab icons, one tile per tab at home, contrast
+      checked in both themes. (test_shell_look)
 - [x] A module sets a badge on its tab, live, for everyone or for one principal. (test_badges)
 - [x] A link below a tab opens the object it names; the tab receives the rest of the path. (test_badges)
 

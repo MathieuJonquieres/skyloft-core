@@ -1,15 +1,16 @@
 import { api, getTheme, setTheme, subscribe } from '@skyloft/sdk';
-import { watchUnread } from './notifications.6d4f666d.js';
+import { closeDrawer, drawIcons, startMenu } from './menu.f49075d4.js';
+import { watchUnread } from './notifications.6b9d50a9.js';
 import { probeOnline, startPwa } from './pwa.d64b2f5e.js';
-import { loadTabs, mountTab, renderNav, showBadges } from './tabs.1dc85017.js';
+import { loadTabs, mountTab, renderNav, renderTiles, showBadges } from './tabs.a11fbb30.js';
 
 const app = document.querySelector('#app');
 const nav = document.querySelector('[data-tabs]');
+const home = document.querySelector('[data-home]');
 const status = document.querySelector('[data-status]');
 const operatorLinks = document.querySelectorAll('[data-system], [data-settings]');
-const themeButton = document.querySelector('[data-theme-toggle]');
+const themeButtons = document.querySelectorAll('[data-theme-toggle] button');
 const OPERATORS = new Set(['owner', 'admin']);
-const THEMES = ['system', 'light', 'dark'];
 let tabs = [];
 let unmount = null;
 let open = null; // the mounted tab: { id, update(path) }
@@ -17,15 +18,20 @@ let turn = 0; // a view that finishes loading after a newer navigation is droppe
 
 function showTheme() {
   const theme = getTheme();
-  themeButton.textContent = `Theme: ${theme}`;
+  for (const button of themeButtons) button.setAttribute('aria-pressed', button.value === theme);
   if (theme !== 'system') document.documentElement.dataset.theme = theme;
 }
 
-themeButton.addEventListener('click', () => {
-  setTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]);
-  showTheme();
-});
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    setTheme(button.value);
+    showTheme();
+  });
+}
 showTheme();
+drawIcons(document);
+startMenu();
+home.hidden = /^#\/./.test(location.hash); // a link to a view does not flash the home page
 
 async function probe() {
   try {
@@ -47,6 +53,7 @@ async function refreshTabs() {
     tabs = [];
   }
   renderNav(nav, tabs);
+  renderTiles(document.querySelector('[data-tiles]'), tabs, principal);
   for (const link of operatorLinks) link.hidden = !OPERATORS.has(principal?.role);
   await refreshBadges();
 }
@@ -64,12 +71,14 @@ function clearView() {
   unmount = null;
   open = null;
   app.querySelector('[data-view]')?.remove();
+  home.hidden = false;
 }
 
 function view(name) {
   clearView();
   const panel = document.createElement('section');
   panel.dataset.view = name;
+  home.hidden = true;
   app.append(panel);
   app.focus({ preventScroll: true }); // screen readers land on the new view
   return panel;
@@ -94,6 +103,7 @@ function decoded(path) {
 // #/m/<module>/<tab>/<path>: what follows the tab goes to the module as `path`.
 async function route() {
   turn += 1;
+  closeDrawer();
   const mine = turn;
   for (const link of document.querySelectorAll('[data-tabs] a, [data-tools] a')) {
     const href = link.getAttribute('href');
@@ -102,15 +112,15 @@ async function route() {
   }
   const match = location.hash.match(/^#\/m\/([a-z0-9-]+)\/([a-z0-9-]+)(?:\/(.*))?$/);
   if (location.hash === '#/settings') {
-    const { mountSettings } = await import('./settings.2268eec1.js');
+    const { mountSettings } = await import('./settings.34f3675c.js');
     if (mine !== turn) return;
     await show(mine, mountSettings(view('settings')).then(() => null));
   } else if (location.hash === '#/system') {
-    const { mountSystem } = await import('./system.953b6af2.js');
+    const { mountSystem } = await import('./system.c0a4fade.js');
     if (mine !== turn) return;
     await show(mine, mountSystem(view('system')));
   } else if (location.hash === '#/notifications') {
-    const { mountNotifications } = await import('./notifications.6d4f666d.js');
+    const { mountNotifications } = await import('./notifications.6b9d50a9.js');
     if (mine !== turn) return;
     await show(mine, mountNotifications(view('notifications')));
   } else if (match) {

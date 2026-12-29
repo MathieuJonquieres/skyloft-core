@@ -11,7 +11,7 @@ function el(tag, { dataset = {}, ...props } = {}, ...children) {
   return node;
 }
 
-// Unread count on the header link; returns an unsubscribe.
+// Unread count on the menu link; returns an unsubscribe.
 export function watchUnread(link) {
   const count = link.querySelector('[data-unread]');
   async function refresh() {
@@ -87,7 +87,7 @@ export async function mountNotifications(panel) {
   async function load() {
     const { notifications } = await api.get('/api/notifications');
     panel.replaceChildren(
-      el('h2', {}, 'Notifications'),
+      el('h1', {}, 'Notifications'),
       notifications.length
         ? el('ul', { className: 'sky-stack sky-inbox' }, ...notifications.map((n) => item(n, load)))
         : el('p', {}, 'No notifications.'),
@@ -97,7 +97,7 @@ export async function mountNotifications(panel) {
   try {
     await load();
   } catch (error) {
-    panel.replaceChildren(el('h2', {}, 'Notifications'), el('p', { role: 'alert' }, error.message));
+    panel.replaceChildren(el('h1', {}, 'Notifications'), el('p', { role: 'alert' }, error.message));
   }
   const off = subscribe('core.notification', () => load().catch(() => {}));
   return off;

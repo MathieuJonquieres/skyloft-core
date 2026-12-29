@@ -3,6 +3,7 @@
 // never the shell: the import is caught here and rendering sits behind an error boundary.
 import { Component, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { icon } from './menu.f49075d4.js';
 
 export async function loadTabs() {
   const response = await fetch('/api/shell/tabs', { headers: { accept: 'application/json' } });
@@ -17,29 +18,63 @@ export function tabHref(tab) {
 export function renderNav(nav, tabs) {
   nav.replaceChildren();
   let group = null;
+  let list = null;
   for (const tab of tabs) {
     if (tab.group !== group) {
       group = tab.group;
-      const heading = document.createElement('span');
-      heading.className = 'tab-group';
-      heading.textContent = group;
-      nav.append(heading);
+      list = document.createElement('details');
+      list.className = 'tab-group';
+      list.open = true;
+      const heading = document.createElement('summary');
+      const name = document.createElement('span');
+      name.textContent = group;
+      heading.append(name, icon('chevron-right'));
+      list.append(heading);
+      nav.append(list);
     }
     const link = document.createElement('a');
-    link.textContent = tab.label;
+    const label = document.createElement('span');
+    label.className = 'sky-label';
+    label.textContent = tab.label;
     link.dataset.tab = tab.id;
     const badge = document.createElement('span');
     badge.dataset.badge = '';
     badge.hidden = true;
-    link.append(badge);
+    link.append(icon(tab.icon), label, badge);
     if (tab.allowed) {
       link.href = tabHref(tab);
     } else {
       link.setAttribute('aria-disabled', 'true');
       link.title = `Needs the ${tab.audience} role`;
     }
-    nav.append(link);
+    list.append(link);
   }
+}
+
+// The home page: one tile per tab the visitor may open, or how to get a first one.
+export function renderTiles(place, tabs, principal) {
+  const tiles = tabs.filter((tab) => tab.allowed).map((tab) => {
+    const tile = document.createElement('a');
+    tile.className = 'sky-card';
+    tile.href = tabHref(tab);
+    const label = document.createElement('span');
+    label.textContent = tab.label;
+    tile.append(icon(tab.icon), label);
+    return tile;
+  });
+  if (tiles.length === 0 && ['owner', 'admin'].includes(principal?.role)) {
+    const empty = document.createElement('section');
+    empty.className = 'sky-card';
+    const title = document.createElement('h2');
+    title.textContent = 'No module yet';
+    const how = document.createElement('p');
+    const command = document.createElement('code');
+    command.textContent = 'skyloft module install <module>';
+    how.append('Modules add the pages. On the server: ', command);
+    empty.append(title, how);
+    tiles.push(empty);
+  }
+  place.replaceChildren(...tiles);
 }
 
 // { 'runner:main': 3 } → a counter next to the tab; a tab that is absent has none.

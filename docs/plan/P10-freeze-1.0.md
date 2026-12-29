@@ -21,13 +21,13 @@ working on every 1.x, and a module can be added without editing the core.
 - **Notes**: Additive-only minors; breaking change = major. `test_compat.py`,
   [compatibility policy](../guides/compatibility.md); errors name the side to upgrade.
 
-### P10-04 🔄 Release artifacts and clean repository (deps: P10-02, P10-03)
+### P10-04 ✅ Release artifacts and clean repository (deps: P10-02, P10-03)
 - **Do**: images, `skyloft-registry` seed, CONTRIBUTING, authoring guide published.
 - **Verify**: no personal data or secret in git history; registry serves `hello`.
 - **Notes**: Registry serves `hello` (tested), image + release workflow, tree clean, official
-  key shipped. Open: publish to a new repository with a cleaned history (owner's choice).
+  key shipped. Published as `skyloft-core` with a cleaned history.
 
-### P10-05 ⬜ Tag `v1.0.0` and outside-author trial (deps: P10-04, P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-06, P08-07, P08-09, P08-10, P03-08, P04-07, P05-08, P07-08, P08-11, P08-12, P08-13, P08-14, P08-15, P07-09)
+### P10-05 🔄 Tag `v1.0.0` and outside-author trial (deps: P10-04, P02-07, P03-07, P04-06, P05-07, P06-05, P07-07, P08-06, P08-07, P08-09, P08-10, P03-08, P03-09, P04-07, P05-08, P07-08, P08-11, P08-12, P08-13, P08-14, P08-15, P07-09)
 - **Do**: tag, release notes, a third party builds and installs a module from the docs.
 - **Verify**: their module works, `doctor` is clean, no core patch was needed.
 - **Notes**: The core is now frozen; modules start at P20.

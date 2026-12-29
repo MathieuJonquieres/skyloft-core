@@ -881,3 +881,17 @@ Long details live here, never in the step headings. One section per step, same i
   printed a traceback; the default registry named an organisation nobody owns, so anyone
   could have claimed it; the guide verified an artifact before trusting its key, which is
   always refused.
+- Published 2026-12-29. The three public CI jobs pass, `deployment` included; on the VM,
+  `install.sh` and the module template work from the public address. Next: the owner's module
+  trial, then the tag, the image made public and the registry filled.
+
+## P03-09
+
+- Still no build step: the hub's Tailwind classes were rewritten as plain CSS over the
+  `--sky-*` tokens. Tokens added: `sidebar`, `hover`, `input`, `link`, `danger-fill`,
+  `radius-card`, `shadow`, `control-font`.
+- One deliberate difference: in the dark theme white on the hub's blue is 3.8:1. The button
+  fill is slightly darker (5.2:1) and the hub's blue stays for links (`--sky-link`).
+- Controls are 36 px high with a mouse, 44 px with a finger (`pointer: coarse`).
+- Icons: 107 Lucide shapes in one 23 KB module, shared by the menu and the SDK.
+- `main` is the first group of the menu; it used to follow `dev` or `apps`.

@@ -121,4 +121,6 @@ class ModuleRegistry:
         tabs: list[dict[str, object]] = []
         for module in self.ok():
             tabs.extend(module.tabs)
-        return sorted(tabs, key=lambda tab: (tab["group"], tab["order"], tab["id"]))
+        return sorted(
+            tabs, key=lambda tab: (tab["group"] != "main", tab["group"], tab["order"], tab["id"])
+        )

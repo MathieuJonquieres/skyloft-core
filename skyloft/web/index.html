@@ -4,36 +4,67 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#101828" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/assets/icon-192.b2a78cbf.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-192.775dff59.png" />
     <title>Skyloft</title>
-    <link rel="icon" href="/assets/icon.8aa2fedc.svg" />
-    <link rel="stylesheet" href="/assets/shell.9704b302.css" />
+    <link rel="icon" href="/assets/icon.c49fac2e.svg" />
+    <link rel="stylesheet" href="/assets/shell.0d6fbcdb.css" />
     <!-- skyloft:importmap -->
-    <script type="module" src="/assets/app.27ce633e.js"></script>
+    <script type="module" src="/assets/app.43f0a4b0.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#app">Skip to content</a>
-    <div data-offline hidden role="status">Offline — reconnect to see current data.</div>
-    <div data-update hidden role="status">
-      A new version of Skyloft is ready. <button type="button">Reload</button>
+    <div class="sky-shell">
+      <div class="sky-sidebar" id="menu">
+        <a class="sky-brand" href="#/"><span data-icon="cloud"></span>Skyloft</a>
+        <nav data-tabs aria-label="Modules"></nav>
+        <nav data-tools aria-label="Instance">
+          <a href="#/notifications" data-bell aria-label="Notifications"
+            ><span data-icon="bell"></span><span class="sky-label">Inbox</span
+            ><span data-unread hidden></span
+          ></a>
+          <a href="#/system" data-system hidden
+            ><span data-icon="activity"></span><span class="sky-label">System</span></a
+          >
+          <a href="#/settings" data-settings hidden
+            ><span data-icon="settings"></span><span class="sky-label">Settings</span></a
+          >
+          <div data-theme-toggle role="group" aria-label="Theme">
+            <button type="button" value="light" aria-label="Light" title="Light theme">
+              <span data-icon="sun"></span>
+            </button>
+            <button type="button" value="dark" aria-label="Dark" title="Dark theme">
+              <span data-icon="moon"></span>
+            </button>
+            <button type="button" value="system" aria-label="System" title="Same as the device">
+              <span data-icon="monitor"></span>
+            </button>
+          </div>
+        </nav>
+      </div>
+      <div class="sky-backdrop" data-backdrop></div>
+      <div class="sky-page">
+        <header class="sky-header">
+          <button type="button" data-menu aria-controls="menu" aria-label="Menu">
+            <span data-icon="panel-left"></span>
+          </button>
+          <strong>Skyloft</strong>
+        </header>
+        <div data-offline hidden role="status">Offline — reconnect to see current data.</div>
+        <div data-update hidden role="status">
+          A new version of Skyloft is ready. <button type="button">Reload</button>
+        </div>
+        <main id="app" tabindex="-1">
+          <section data-home>
+            <h1>Skyloft</h1>
+            <p data-status>Loading the core…</p>
+            <div class="sky-tiles" data-tiles></div>
+            <noscript>This instance needs JavaScript to run.</noscript>
+          </section>
+        </main>
+      </div>
     </div>
-    <header class="sky-header">
-      <nav data-tabs aria-label="Modules"></nav>
-      <nav data-tools aria-label="Instance">
-        <a href="#/notifications" data-bell aria-label="Notifications"
-          >Inbox <span data-unread hidden></span
-        ></a>
-        <a href="#/settings" data-settings hidden>Settings</a>
-        <a href="#/system" data-system hidden>System</a>
-        <button type="button" data-theme-toggle>Theme</button>
-      </nav>
-    </header>
-    <main id="app" tabindex="-1">
-      <h1>Skyloft</h1>
-      <p data-status>Loading the core…</p>
-      <noscript>This instance needs JavaScript to run.</noscript>
-    </main>
   </body>
 </html>

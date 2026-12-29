@@ -2,7 +2,9 @@
 // are external, resolved by the shell's import map. A real module would compile JSX to
 // this shape (`react` and `@skyloft/sdk` marked external).
 import { createElement as h, useEffect, useState } from 'react';
-import { api, usePermission, usePrincipal, toast } from '@skyloft/sdk';
+import {
+  Button, Card, Field, PageTitle, Stack, api, toast, usePermission, usePrincipal,
+} from '@skyloft/sdk';
 
 const hello = api.module('hello');
 
@@ -29,28 +31,34 @@ export default function HelloTab() {
   }
 
   return h(
-    'section',
+    Stack,
     { className: 'hello' },
-    h('h2', null, 'Hello'),
-    h('p', { 'data-hello-message': '' }, message ?? 'Loading…'),
-    h('p', null, principal ? `Signed in as ${principal.name} (${principal.role})` : ''),
+    h(PageTitle, null, 'Hello'),
     h(
-      'form',
-      { onSubmit: send, className: 'settings-form' },
-      h(
-        'label',
-        null,
-        'Echo',
-        h('input', {
-          name: 'text',
-          value: text,
-          onChange: (event) => setText(event.target.value),
-          disabled: canWrite !== true,
-        }),
-      ),
-      h('button', { type: 'submit', disabled: canWrite !== true }, 'Send'),
-      canWrite === false ? h('small', null, 'Echo needs the member role.') : null,
+      Card,
+      null,
+      h('p', { 'data-hello-message': '' }, message ?? 'Loading…'),
+      h('small', null, principal ? `Signed in as ${principal.name} (${principal.role})` : ''),
     ),
-    echo === null ? null : h('p', { 'data-hello-echo': '' }, echo),
+    h(
+      Card,
+      null,
+      h(
+        'form',
+        { onSubmit: send, className: 'sky-stack' },
+        h(
+          Field,
+          { label: 'Echo', hint: canWrite === false ? 'Echo needs the member role.' : undefined },
+          h('input', {
+            name: 'text',
+            value: text,
+            onChange: (event) => setText(event.target.value),
+            disabled: canWrite !== true,
+          }),
+        ),
+        h(Button, { type: 'submit', kind: 'primary', disabled: canWrite !== true }, 'Send'),
+      ),
+      echo === null ? null : h('p', { 'data-hello-echo': '' }, echo),
+    ),
   );
 }
