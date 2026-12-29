@@ -354,7 +354,7 @@ class ModuleLoader:
     ) -> None:
         """Mount a container module: its UI from modules/<id>, its API through the proxy.
 
-        The container runs on its own (``skyloft make``, ``skyloft module start``); the
+        The container runs on its own (``skyloft start``, ``skyloft module start``); the
         core neither starts nor waits for it, so it may come up after the core.
         """
         module_id = manifest.id

@@ -112,7 +112,7 @@ default to it.
 
 ### 8. The product does not require Ansible, Tailscale or a domain
 
-`skyloft make` performs a preflight, asks for sudo only to install missing system
+`skyloft start` performs a preflight, asks for sudo only to install missing system
 packages (Docker), generates Compose, builds the UI, starts, and healthchecks. Remote
 access is the operator's choice: Tailscale, WireGuard, a Cloudflare tunnel, or a plain
 reverse proxy with a DNS-01 certificate.

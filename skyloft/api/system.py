@@ -192,7 +192,7 @@ class InstanceUpdate(BaseModel):
 
 
 # The browser only leaves a request file; the host's updater (a systemd path unit that
-# `skyloft make` writes) runs the transaction. Nothing here can run a command.
+# `skyloft start` writes) runs the transaction. Nothing here can run a command.
 @router.get("/update")
 @permission("core:instance.update")
 def instance_update_status(request: Request) -> dict[str, object]:

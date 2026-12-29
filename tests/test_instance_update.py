@@ -84,7 +84,7 @@ def test_bad_or_older_versions_are_refused(deployed: Path, version: str) -> None
 
 def test_an_instance_not_made_by_make_cannot_update_from_the_shell(tmp_path: Path) -> None:
     refused = client_for(tmp_path).post("/api/system/update", json={"version": "9.9.9"})
-    assert refused.status_code == 409 and "skyloft make" in refused.json()["message"]
+    assert refused.status_code == 409 and "skyloft start" in refused.json()["message"]
 
 
 def test_update_switches_the_image_after_a_snapshot(deployed: Path) -> None:

@@ -29,7 +29,7 @@ Rules:
   authoritative. Do not "just start the server on the laptop" and call it the server.
 - Inside the VM everything is allowed: `apt`, `uv`, `systemctl`, Docker from P08-07.
 - Outside the VM these stay forbidden: any `tailscale` command, any route to the private
-  instance or its machines, any bridged network adapter, `skyloft make`/`init`/`doctor`
+  instance or its machines, any bridged network adapter, `skyloft start`/`init`/`doctor`
   against a machine the user did not offer, any credential copied from the private instance.
 - Model endpoint exception: the VM may call the inference API on the host's host-only
   address (`192.0.2.1`) and nothing else; those tests skip when it is absent.

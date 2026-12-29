@@ -12,7 +12,7 @@ means editing the core ([ADR-015](docs/adr/ADR-015-core-first-and-sdk-freeze.md)
 
 ```sh
 skyloft init          # name, domain, machines, paths
-skyloft make          # generate compose, build, start, healthcheck
+skyloft start          # generate compose, build, start, healthcheck
 skyloft module install devices
 ```
 

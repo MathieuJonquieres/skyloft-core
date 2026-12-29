@@ -60,7 +60,7 @@ def serve(
         False, "--reload", help="Auto-reload on code changes (dev mode only)"
     ),
 ) -> None:
-    """Start the core."""
+    """Run the core alone in this terminal, without Docker (development, own service)."""
     import uvicorn
 
     from skyloft.config import Settings
@@ -154,22 +154,22 @@ def init_command(
         typer.echo(f"kept  {item}")
     for warning in report.warnings:
         typer.echo(f"warning: {warning}", err=True)
-    typer.echo(f"  next: cd {directory} && skyloft make   (any skyloft command works from there)")
+    typer.echo(f"  next: cd {directory} && skyloft start   (any skyloft command works from there)")
 
 
-@app.command("make")
-def make_command(
+@app.command("start")
+def start_command(
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the plan, change nothing"),
     directory: Path | None = typer.Option(
         None, "--dir", help="Deployment root (default: found from the current directory)"
     ),
     gate: float = typer.Option(120.0, "--gate", help="Seconds to wait for a healthy core"),
 ) -> None:
-    """Preflight, generate Compose, pull, start, health gate, print the URL. Idempotent."""
-    from skyloft.deploy import make
+    """Start the instance, or apply what changed. Safe to run again."""
+    from skyloft.deploy import start_instance
 
     try:
-        report = make(_root(directory), dry_run=dry_run, gate_seconds=gate)
+        report = start_instance(_root(directory), dry_run=dry_run, gate_seconds=gate)
     except SkyloftError as exc:
         raise _fail(exc) from None
     for step in report.steps:
@@ -178,6 +178,59 @@ def make_command(
         typer.echo("dry run: nothing written or started")
         return
     typer.echo(f"Skyloft is up: {report.url}")
+
+
+@app.command("stop")
+def stop_command(
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
+) -> None:
+    """Stop the instance: the core and its modules. Nothing is deleted."""
+    from skyloft.deploy import stop_instance
+
+    try:
+        stop_instance(_root(directory))
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    typer.echo("Skyloft is stopped; the data is kept. Start it again: skyloft start")
+
+
+@app.command("status")
+def status_command(
+    directory: Path | None = typer.Option(
+        None, "--dir", help="Deployment root (default: found from the current directory)"
+    ),
+    as_json: bool = JsonOption,
+) -> None:
+    """Say whether the instance runs. Exit 0 when it does, 1 otherwise."""
+    from dataclasses import asdict
+
+    from skyloft.deploy import instance_status
+
+    try:
+        status = instance_status(_root(directory))
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    if as_json:
+        _echo_json(asdict(status))
+    else:
+        typer.echo(f"{status.name}: {status.state}")
+        typer.echo(f"  address     {status.url}")
+        core = f"version {status.core}" if status.core else "does not answer"
+        typer.echo(f"  core        {core} (127.0.0.1:{status.port})")
+        for n, item in enumerate(status.containers):
+            health = f" ({item['health']})" if item["health"] else ""
+            label = "containers" if n == 0 else ""
+            typer.echo(f"  {label:<10}  {item['service']}: {item['state']}{health}")
+        for n, change in enumerate(status.changes):
+            typer.echo(f"  {'to apply' if n == 0 else '':<10}  {change}")
+        if status.state in ("degraded", "unknown"):
+            typer.echo("  hint: skyloft doctor")
+        elif status.state != "running" or status.changes:
+            typer.echo("  hint: skyloft start")
+    if status.state != "running":
+        raise typer.Exit(ExitCode.FAILED)
 
 
 @app.command("update")
@@ -710,7 +763,7 @@ def _installer(settings):
 def _restart_hint(settings, what: str) -> None:
     from skyloft.deploy import COMPOSE
 
-    how = "skyloft make" if (settings.home / COMPOSE).is_file() else "systemctl restart skyloft"
+    how = "skyloft start" if (settings.home / COMPOSE).is_file() else "systemctl restart skyloft"
     typer.echo(f"  restart the core to {what} ({how})")
 
 
@@ -1038,7 +1091,7 @@ def restore(
     archive = _snapshot_path(settings, snapshot_name)
     deployed = (settings.home / COMPOSE).is_file()
     # Container modules hold the state open too: stop the whole deployment.
-    stop = f"docker compose -f {COMPOSE} stop" if deployed else "systemctl stop skyloft"
+    stop = "skyloft stop" if deployed else "systemctl stop skyloft"
     if _core_running(settings):
         raise _fail(
             BackupError(
@@ -1057,7 +1110,7 @@ def restore(
     typer.echo(f"restored {archive.name} into {settings.state_root}")
     if previous is not None:
         typer.echo(f"  previous state kept in {previous}")
-    start = "skyloft make" if deployed else "systemctl start skyloft"
+    start = "skyloft start" if deployed else "systemctl start skyloft"
     typer.echo(f"  start it again: {start}")
 
 

@@ -20,7 +20,7 @@ from skyloft.cli import app as cli
 from skyloft.config import Settings
 from skyloft.core.authz import Principal, Role
 from skyloft.core.lockfile import lock_current
-from skyloft.deploy import init_instance, make
+from skyloft.deploy import init_instance, start_instance
 from skyloft.exit_codes import ExitCode
 from tests.browser import live_server
 from tests.helpers import modules_root
@@ -146,7 +146,7 @@ def deployed(tmp_path: Path, monkeypatch) -> tuple[Path, FakeDocker]:
     lock.save(root / "skyloft.lock")
     docker = FakeDocker()
     monkeypatch.setattr("skyloft.deploy.system_runner", docker)
-    make(root, probe=lambda _u: True, uid=1000, gid=1000)
+    start_instance(root, probe=lambda _u: True, uid=1000, gid=1000)
     monkeypatch.setenv("SKYLOFT_HOME", str(root))
     return root, docker
 
@@ -163,4 +163,4 @@ def test_start_stop_and_logs_touch_only_the_module(deployed) -> None:
     assert docker.calls[-1][-3:] == ["--tail", "20", "mod-container-fake-app"]
     assert all("skyloft" not in call[-1:] for call in docker.calls[-3:])  # core untouched
     not_container = runner.invoke(cli, ["module", "stop", "hello"])
-    assert not_container.exit_code == ExitCode.USAGE and "skyloft make" in not_container.output
+    assert not_container.exit_code == ExitCode.USAGE and "skyloft start" in not_container.output

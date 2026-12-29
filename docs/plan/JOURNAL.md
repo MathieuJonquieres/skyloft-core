@@ -807,3 +807,15 @@ Long details live here, never in the step headings. One section per step, same i
   - after a rollback or a restore, container modules kept writing to the replaced state;
   - an unsafe fragment is now refused at install, not at the next `make`.
 - Remaining: the run in the VM.
+
+## P08-13
+
+- `skyloft make` is now `skyloft start`, with no alias: nothing was released. Entries above
+  keep the old name.
+- `stop` is `docker compose stop`: Docker's `unless-stopped` policy then leaves the instance
+  down after a reboot, until `start`.
+- `status` answers "does it run", `doctor` "why not". States: `running`, `degraded`,
+  `stopped`, `not started`, `unknown` (Docker does not answer). A program answering on the
+  port while every container is down does not count as the instance.
+- `status` also compares the lock with the label of the last `start`, so a Python module
+  installed since is listed. The proof script covers stop, status and start again.

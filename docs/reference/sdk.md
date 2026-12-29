@@ -221,7 +221,7 @@ Resolved by the shell's import map; mark it external in a module build.
 - **`Card`**
 - **`Button`**: <Button kind="primary|danger|plain" busy={saving}>Save</Button>
 - **`Field`**: <Field label="Name" hint="Shown to others" error={msg}><input /></Field>: the label, hint and error are tied to the control for screen readers.
-- **`copyText`**: await copyText('skyloft make') — also works on plain HTTP, where the clipboard API is off. Throws when the browser refuses.
+- **`copyText`**: await copyText('skyloft start') — also works on plain HTTP, where the clipboard API is off. Throws when the browser refuses.
 - **`CopyButton`**: <CopyButton text={command} />: copies, then says so for two seconds.
 - **`getTheme`**: -- theme --------------------------------------------------------------------------- 'system' (default), 'light' or 'dark'; remembered on this device.
 - **`setTheme`**

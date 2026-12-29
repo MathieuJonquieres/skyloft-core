@@ -5,7 +5,7 @@ Each check returns a :class:`Check`; the worst level decides the exit code (0 cl
 Run on the instance's own machine, it also reads the state: schema against the code and
 the lockfile against ``modules/`` (P10-01), then the host checks that need no Docker:
 port, permissions, clock, disk, backup age and failed modules with the command that fixes
-them (P08-09), and Docker, Compose and the containers once `skyloft make` deployed it.
+them (P08-09), and Docker, Compose and the containers once `skyloft start` deployed it.
 """
 
 from __future__ import annotations
@@ -288,8 +288,8 @@ def check_modules(modules: list[dict[str, object]]) -> Check:
 
 
 def check_docker(root: Path, runner) -> list[Check]:
-    """Docker, Compose and the deployment's containers, when ``skyloft make`` deployed it."""
-    from skyloft.deploy import COMPOSE, compose_package, docker_plan
+    """Docker, Compose and the deployment's containers, when ``skyloft start`` deployed it."""
+    from skyloft.deploy import compose_package, compose_rows, container_ok, docker_plan
 
     version = runner(["docker", "version", "--format", "{{.Server.Version}}"])
     if version.returncode == 127:
@@ -303,22 +303,15 @@ def check_docker(root: Path, runner) -> list[Check]:
         checks.append(Check("compose", "error", "plugin missing",
                             hint=f"sudo apt-get install -y {compose_package()}"))  # fmt: skip
         return checks
-    ps = runner(["docker", "compose", "-f", COMPOSE, "ps", "--all", "--format", "json"], cwd=root)
-    rows = []
-    for line in ps.stdout.splitlines():
-        line = line.strip()
-        if line.startswith("["):
-            rows.extend(json.loads(line))
-        elif line:
-            rows.append(json.loads(line))
+    rows = compose_rows(root, runner)
     bad = [f"{r.get('Service')}: {r.get('State')} {r.get('Health') or ''}".strip()
-           for r in rows if r.get("State") != "running" or r.get("Health") == "unhealthy"]  # fmt: skip
-    if ps.returncode != 0 or not rows:
+           for r in rows or [] if not container_ok(r)]  # fmt: skip
+    if not rows:
         checks.append(Check("compose", "warn", "no container of this deployment is running",
-                            hint="skyloft make"))  # fmt: skip
+                            hint="skyloft start"))  # fmt: skip
     elif bad:
         checks.append(Check("compose", "error", f"{len(bad)} container(s) not running",
-                            hint="docker compose logs <service>; then skyloft make",
+                            hint="docker compose logs <service>; then skyloft start",
                             details=bad))  # fmt: skip
     else:
         checks.append(Check("compose", "ok", f"{len(rows)} container(s) running"))

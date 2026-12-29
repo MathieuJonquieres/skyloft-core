@@ -8,9 +8,11 @@ the commands, the read commands that take `--json`, completion and the exit code
 | Command | What it does |
 |---|---|
 | `skyloft init --hostname <name>` | Write a deployment root (`skyloft.toml`); see deploy.md. |
-| `skyloft make [--dry-run]` | Preflight, generate Compose, pull, start, health gate. |
+| `skyloft start [--dry-run]` | Start the instance or apply what changed: preflight, generate Compose, pull, health gate. |
+| `skyloft stop` | Stop the core and its modules; containers and data stay. |
+| `skyloft status [--json]` | Running or not, address, version, containers, what `start` would apply. |
 | `skyloft update [VERSION] [--from-request]` | Snapshot, new image, health gate; rolls back on failure. |
-| `skyloft serve [--host] [--port]` | Start the core. `--reload` only with `SKYLOFT_DEV=1`. |
+| `skyloft serve [--host] [--port]` | Run the core alone, without Docker. `--reload` only with `SKYLOFT_DEV=1`. |
 | `skyloft doctor [--url] [--json]` | Check the instance and its host, one line per check. |
 | `skyloft modules [--json]` | Discovered modules, state and errors. |
 | `skyloft module info <id> [--json]` | One module: state, health, manifest, lock entry, state size. |
@@ -29,7 +31,7 @@ the commands, the read commands that take `--json`, completion and the exit code
 ## Read commands and `--json`
 
 Every command that only reads takes `--json` and prints one JSON document on stdout:
-`doctor`, `modules`, `module info`, `module audit`, `module lint`, `module verify`,
+`status`, `doctor`, `modules`, `module info`, `module audit`, `module lint`, `module verify`,
 `secret list`, `backup list`, `lock --check`, `trust list`, `version`. Messages for
 humans go to stderr, so `skyloft modules --json | jq` always parses.
 
@@ -51,7 +53,9 @@ Stable from 1.0 (`skyloft/exit_codes.py`):
 | 2 | `USAGE` | Wrong arguments: a bad option value, an unknown snapshot, an empty secret. |
 | 3 | `CORE_RUNNING` | The command needs the core stopped: `restore`, `secret rotate-key`. |
 
-`skyloft doctor` exits with the worst check: 0 clean, 1 warnings, 2 errors.
+`skyloft status` exits 0 when the instance runs and 1 in every other state (`degraded`,
+`stopped`, `not started`, `unknown`). `skyloft doctor` exits with the worst check: 0 clean,
+1 warnings, 2 errors.
 
 ## Doctor checks
 
@@ -59,5 +63,5 @@ Stable from 1.0 (`skyloft/exit_codes.py`):
 `clock`, `schema`, `secrets` (expiry), `lockfile` (drift), `services` (when
 `machines.toml` exists), `permissions` (state private, key `600`), `disk`, `backup`
 (age of the latest snapshot), `modules` (each failed module with one sentence and the
-command that fixes it), and once `skyloft make` deployed the root: `docker`, `compose`
+command that fixes it), and once `skyloft start` deployed the root: `docker`, `compose`
 (every container running and not unhealthy).

@@ -14,17 +14,17 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P05 — Events, jobs and scheduling | ✅ | 8/8 | P02, P04, P06 |
 | P06 — Settings and audit | ✅ | 5/5 | P02, P04 |
 | P07 — HTTP surface | ✅ | 8/8 | P02, P06 |
-| P08 — Lifecycle, CLI and distribution | 🔄 | 8/12 | P02, P04, P06, P07, P10 |
+| P08 — Lifecycle, CLI and distribution | 🔄 | 9/13 | P02, P04, P06, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
 | P10 — Freeze 1.0 | 🔄 | 3/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**72 / 95 steps done.**
+**73 / 96 steps done.**
 
 ## Next actionable
 
 - P01-13 ⬜ VM as the public server — `P01-specifications.md`
-- P08-06 🔄 `init`, `make`, `doctor` — `P08-lifecycle-and-cli.md`
+- P08-06 🔄 `init`, `start`, `doctor` — `P08-lifecycle-and-cli.md`
 - P08-07 🔄 Container runtime — `P08-lifecycle-and-cli.md`
 - P08-11 🔄 Deployment proof against a real Docker, in one command — `P08-lifecycle-and-cli.md`
 - P10-04 🔄 Release artifacts and clean repository — `P10-freeze-1.0.md`

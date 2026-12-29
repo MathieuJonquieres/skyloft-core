@@ -58,7 +58,14 @@ def test_the_whole_path_ends_on_ok(machine, tmp_path: Path) -> None:
     done = prove(machine, "--this-machine-is-disposable", "--port", str(free_port()), "--gate", "8")
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.rstrip().endswith("ok: the deployment path works against this Docker")
-    for step in ("container module", "isolation", "update", "rollback", "uninstall"):
+    for step in (
+        "stop and status",
+        "container module",
+        "isolation",
+        "update",
+        "rollback",
+        "uninstall",
+    ):
         assert f"== {step} ..." in done.stdout
     assert "never healthy, back on 9000.0.1" in done.stdout
     assert not list(tmp_path.glob("skyloft-proof-*"))  # nothing left behind

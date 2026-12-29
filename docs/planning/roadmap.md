@@ -97,7 +97,7 @@ restart preserves jobs, secrets and settings; no module needs a core import outs
 - `install hello` → `uninstall hello` → state intact → `install hello` → state recovered;
 - uninstalling a consumed provider is refused with the exact command to run first;
 - a tampered artifact is rejected before any file lands in `modules/`;
-- `make` on a clean host reaches a healthy UI in under 10 minutes;
+- `start` on a clean host reaches a healthy UI in under 10 minutes;
 - `backup verify` restores a snapshot and compares hashes.
 
 ### M4 — SDK surface and contract suite

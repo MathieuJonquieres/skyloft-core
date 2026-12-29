@@ -2,7 +2,7 @@
 
     uv run python scripts/prove_deployment.py --this-machine-is-disposable
 
-Builds the image, then does what an operator does: ``init``, ``make``, ``doctor``, install a
+Builds the image, then does what an operator does: ``init``, ``start``, ``doctor``, install a
 container module, stop and start it, take a snapshot, update the core from the shell, and
 survive an update that never becomes healthy (rollback). Ends on ``ok`` or on the first step
 that fails, with the logs. This closes P08-06, P08-07, P08-10 and P08-11.
@@ -129,21 +129,32 @@ class Proof:
                      stdin=f"FROM {IMAGE}:v0\n{line}\n")  # fmt: skip
         return f"v0, v{GOOD}, v{BROKEN}"
 
-    def init_and_make(self) -> str:
-        """init, dry run, make, and a second make that changes nothing."""
+    def init_and_start(self) -> str:
+        """init, dry run, start, and a second start that changes nothing."""
         self.skyloft("init", "--name", NAME, "--hostname", "localhost", "--proxy", "none",
                      "--port", str(self.port), "--dir", str(self.root))  # fmt: skip
         self.set_image("0")
-        self.skyloft("make", "--dry-run")
+        self.skyloft("start", "--dry-run")
         check(not (self.root / "compose.yml").exists(), "a dry run wrote compose.yml")
         started = time.monotonic()
-        self.skyloft("make", "--gate", str(self.gate))
+        self.skyloft("start", "--gate", str(self.gate))
         took = time.monotonic() - started
-        check(self.http("/api/health")[0] == 200, "the core does not answer after make")
-        check(self.changes() == [], f"right after make: {self.changes()}")
-        again = self.skyloft("make", "--gate", str(self.gate))
-        check("compose.yml: unchanged" in again, f"make is not idempotent:\n{again}")
+        check(self.http("/api/health")[0] == 200, "the core does not answer after start")
+        check(self.changes() == [], f"right after start: {self.changes()}")
+        again = self.skyloft("start", "--gate", str(self.gate))
+        check("compose.yml: unchanged" in again, f"start is not idempotent:\n{again}")
         return f"healthy in {took:.0f} s"
+
+    def stop_and_status(self) -> str:
+        """The whole instance stops, says so, and starts again."""
+        check(json.loads(self.skyloft("status", "--json"))["state"] == "running", "not running")
+        self.skyloft("stop")
+        check(self.http("/api/health")[0] == 0, "the core still answers after stop")
+        stopped = json.loads(self.skyloft("status", "--json", ok=(1,)))
+        check(stopped["state"] == "stopped", f"after stop: {stopped}")
+        self.skyloft("start", "--gate", str(self.gate))
+        check(json.loads(self.skyloft("status", "--json"))["state"] == "running", "not back")
+        return "running, stopped, running"
 
     def doctor(self) -> str:
         """No error on a fresh instance (warnings: plain HTTP, no backup yet)."""
@@ -154,7 +165,7 @@ class Proof:
         return ", ".join(f"{name} {level}" for name, level in levels.items())
 
     def container_module(self) -> str:
-        """Install a signed container module: reported, applied by make, served by the core."""
+        """Install a signed container module: reported, applied by start, served by the core."""
         source = REPO / "tests" / "fixtures" / "modules" / MODULE
         with tempfile.TemporaryDirectory(prefix="skyloft-proof-module-") as tmp:
             key = Path(tmp) / "author.key"
@@ -166,9 +177,9 @@ class Proof:
             self.skyloft("module", "install", str(artifact), "--trust", "community")
         waiting = self.changes()
         check(f"service {SERVICE}: not created yet" in waiting, f"not reported: {waiting}")
-        self.skyloft("make", "--gate", str(self.gate))
+        self.skyloft("start", "--gate", str(self.gate))
         self.until("the module answers through the core", self.module_answers)
-        check(self.changes() == [], f"after make: {self.changes()}")
+        check(self.changes() == [], f"after start: {self.changes()}")
         return "installed, reported, started, proxied"
 
     def isolation(self) -> str:
@@ -245,7 +256,7 @@ class Proof:
     def uninstall(self) -> str:
         """Its container goes, its state stays."""
         self.skyloft("module", "uninstall", MODULE)
-        self.skyloft("make", "--gate", str(self.gate))
+        self.skyloft("start", "--gate", str(self.gate))
         check(SERVICE not in self.run("docker", "compose", "ps", "--services"), "still running")
         check((self.root / "state" / "modules" / MODULE).is_dir(), "its state was deleted")
         self.until("the core forgets it", lambda: self.http(f"/api/m/{MODULE}/")[0] == 404)
@@ -254,7 +265,7 @@ class Proof:
     # -- all -------------------------------------------------------------
 
     STEPS = (
-        "build", "init_and_make", "doctor", "container_module", "isolation", "stop_and_start",
+        "build", "init_and_start", "stop_and_status", "doctor", "container_module", "isolation", "stop_and_start",
         "backup", "update", "rollback", "uninstall",
     )  # fmt: skip
 
@@ -311,7 +322,7 @@ def refusal(disposable: bool) -> str | None:
     if not disposable:
         return "this starts and removes containers: add --this-machine-is-disposable"
     if shutil.which("docker") is None:
-        return "Docker is not installed; `skyloft make` prints the commands"
+        return "Docker is not installed; `skyloft start` prints the commands"
     found = subprocess.run(["docker", "ps", "-aq"], capture_output=True, text=True)
     if found.returncode != 0:
         return f"Docker does not answer: {found.stderr.strip()}"
