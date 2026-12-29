@@ -16,24 +16,27 @@ Core first: P01-P10 must be ✅ before P20 starts.
 | P07 — HTTP surface | ✅ | 9/9 | P02, P06, P08 |
 | P08 — Lifecycle, CLI and distribution | ✅ | 15/15 | P02, P04, P06, P07, P10 |
 | P09 — SDK and conformance | ✅ | 6/6 | P03, P05, P06, P07, P08 |
-| P10 — Freeze 1.0 | 🔄 | 4/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
+| P10 — Freeze 1.0 | ✅ | 5/5 | P02, P03, P04, P05, P06, P07, P08, P09 |
 | P20 — Module track | ⬜ | 0/15 | P06, P07, P10 |
 
-**85 / 101 steps done.**
+**86 / 101 steps done.**
 
 ## Next actionable
 
-- P10-05 🔄 Tag `v1.0.0` and outside-author trial — `P10-freeze-1.0.md`
+- P20-01 ⬜ `devices` — pilot — `P20-module-track.md`
+- P20-02 ⬜ `drive` — cloud interface — `P20-module-track.md`
+- P20-06 ⬜ `backup-restic` — `P20-module-track.md`
+- P20-11 ⬜ `accounts` — multi-user — `P20-module-track.md`
 
 ## Blocked
 
-- P20-01 `devices` — pilot — waiting on P10-05
-- P20-02 `drive` — cloud interface — waiting on P10-05
 - P20-03 `storage-s3` — first remote backend — waiting on P20-02
 - P20-04 `ai` + `voice` — waiting on P20-01
 - P20-05 `chat` — waiting on P20-02, P20-04
-- P20-06 `backup-restic` — waiting on P10-05
 - P20-07 `github` + `projects` — waiting on P20-02
 - P20-08 `agents` + `ide` — waiting on P20-01, P20-02
 - P20-09 `sync` + `play` — waiting on P20-01, P20-02
-- P20-10 `alerts` — waiting on P20-01, P10-05
+- P20-10 `alerts` — waiting on P20-01
+- P20-12 `terminal` — waiting on P20-01
+- P20-13 `runner` + `docker` — waiting on P20-07
+- P20-14 `stats` + `info` — waiting on P20-01

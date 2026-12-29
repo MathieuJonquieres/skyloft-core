@@ -922,6 +922,10 @@ Long details live here, never in the step headings. One section per step, same i
   glued its button to the field.
 - The release workflow now stops before anything is public when the tag, the version, the
   changelog or the official key is wrong.
+- Released 2026-12-29: tag `v1.0.0`, GitHub release, public `amd64` image, `hello` signed with
+  the official key in `skyloft-registry`. Checked afterwards on the VM as a stranger would:
+  `install.sh` through `curl` with the published image, then `skyloft module install hello`
+  by name.
 
 ## After 1.0
 
