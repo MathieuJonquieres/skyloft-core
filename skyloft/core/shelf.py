@@ -42,17 +42,19 @@ class Plan:
 
 
 def plan(
-    module_id: str,
+    wanted: Iterable[str],
     offers: dict[str, Offer],
     provided: dict[str, tuple[str, str]],
     prefer: Iterable[str] = (),
 ) -> Plan:
-    """``provided``: contract → (module or ``core``, version) of what is installed.
+    """Everything to install for ``wanted``, each module once however many need it.
 
-    Where several modules could do a job, the first of ``prefer`` among them is taken, else
-    the first by name; ``choices`` says there was one.
+    ``provided``: contract → (module or ``core``, version) of what is installed. Where several
+    modules could do a job, one that is wanted is taken. If none is, the first of ``prefer``,
+    else the first by name, and ``choices`` says there was a choice.
     """
-    preferred = set(prefer)
+    wanted = list(dict.fromkeys(wanted))
+    ranks = [set(wanted), set(prefer)]
     provided = dict(provided)
     out = Plan()
     seen: set[str] = set()
@@ -79,8 +81,8 @@ def plan(
         if not found:
             out.problems.append(f"{asking.name} needs {contract} {wanted}, which no module offers.")
             return None
-        found.sort(key=lambda other: (other not in preferred, other))
-        if len(found) > 1:
+        found.sort(key=lambda other: (*(other not in rank for rank in ranks), other))
+        if len(found) > 1 and found[0] not in ranks[0]:
             out.choices[contract] = sorted(found)
         return found[0]
 
@@ -115,5 +117,28 @@ def plan(
                 provided[contract] = (current, version)
         out.install.append(current)
 
-    visit(module_id)
+    for module_id in wanted:
+        visit(module_id)
     return out
+
+
+def removal(gone: Iterable[str], offers: dict[str, Offer]) -> list[str]:
+    """``gone`` and every installed module that cannot work without them, in the order to
+    remove: a module before the ones it requires."""
+    here = {o.id: o for o in offers.values() if o.installed}
+    out = {m for m in gone if m in here}
+    while True:
+        lost = {c for m in out for c in here[m].provides}
+        lost -= {c for m, o in here.items() if m not in out for c in o.provides}
+        more = {m for m, o in here.items() if m not in out and lost & set(o.requires)}
+        if not more:
+            break
+        out |= more
+    order: list[str] = []
+    left = sorted(out)
+    while left:
+        needed = {c for m in left for c in here[m].requires}
+        free = [m for m in left if not needed & set(here[m].provides)] or left  # or: a loop
+        order += free
+        left = [m for m in left if m not in free]
+    return order

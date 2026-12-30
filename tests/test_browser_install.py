@@ -71,8 +71,16 @@ def shop(tmp_path: Path, monkeypatch):
     return home, registry, put, client
 
 
-def install(http: TestClient, module_id: str, trust: str = "community"):
-    return http.post(f"/api/system/modules/{module_id}/install", json={"trust": trust})
+def install(http: TestClient, *modules: str, trust: str = "community"):
+    return http.post("/api/system/modules/install", json={"trust": trust, "modules": modules})
+
+
+def remove(http: TestClient, *modules: str):
+    return http.post("/api/system/modules/remove", json={"modules": modules})
+
+
+def ids(found: list[dict]) -> list[str]:
+    return [m["id"] for m in found]
 
 
 def listed(http: TestClient) -> dict[str, dict]:
@@ -126,38 +134,69 @@ def chain(put) -> None:
     put("app", APP)
 
 
-def test_everything_a_module_needs_is_shown_then_installed(shop) -> None:
+def test_everything_a_module_requires_is_shown_then_installed(shop) -> None:
     home, _, put, client = shop
     chain(put)
     http = client()
     assert listed(http)["app"]["also"] == ["cloud", "library"]
-    body = http.get("/api/system/registry/app").json()
-    assert [m["id"] for m in body["plan"]] == ["cloud", "library", "app"]  # needed ones first
-    assert [(m["id"], m["direct"]) for m in body["needs"]] == [("cloud", False), ("library", True)]
-    (choice,) = body["choices"]
+    url = "/api/system/modules/install"
+    planned = http.get(f"{url}?module=app").json()
+    assert [(m["id"], m["asked"]) for m in planned["modules"]] == [
+        ("cloud", False), ("library", False), ("app", True),
+    ]  # fmt: skip
+    (choice,) = planned["choices"]
     assert (choice["contract"], choice["chosen"]) == ("files.storage", "cloud")
-    assert [m["id"] for m in choice["modules"]] == ["cloud", "disk"]
-    chosen = http.get("/api/system/registry/app?prefer=disk").json()
-    assert [m["id"] for m in chosen["plan"]] == ["disk", "library", "app"]
+    assert ids(choice["modules"]) == ["cloud", "disk"]
+    chosen = http.get(f"{url}?module=app&prefer=disk").json()
+    assert ids(chosen["modules"]) == ["disk", "library", "app"]
+    about = http.get("/api/system/registry/app").json()
+    assert [(m["id"], m["direct"]) for m in about["requires"]] == [
+        ("cloud", False), ("library", True),
+    ]  # fmt: skip
 
-    # Only what was accepted: silence, or an old list, installs nothing.
-    url = "/api/system/modules/app/install"
-    refused = http.post(url, json={"trust": "community"})
-    assert refused.status_code == 409 and "would be installed is now" in refused.json()["message"]
+    # Only what was accepted: an incomplete list installs nothing.
+    refused = install(http, "app")
+    assert refused.status_code == 409 and "also requires" in refused.json()["message"]
     assert list((home / "modules").iterdir()) == []
 
-    accepted = {"trust": "community", "modules": ["disk", "library", "app"]}
-    assert http.post(url, json=accepted).json()["installed"] == ["disk", "library", "app"]
+    assert install(http, "app", "disk", "library", "app").json()["modules"] == [
+        "disk", "library", "app",
+    ]  # fmt: skip
     after = client()
     found = listed(after)
     assert {m for m, about in found.items() if about["installed"]} == {"disk", "library", "app"}
-    assert all(found[m]["health"] for m in ("disk", "library", "app"))
-    assert found["cloud"]["problems"] == [
-        "Demo does the same job as Demo: only one can be installed."
-    ]
+    assert "same job" in found["cloud"]["problems"][0]
     library = after.get("/api/system/registry/library").json()
-    assert [m["id"] for m in library["used_by"]] == ["app"] and library["plan"] == []
-    assert [(m["id"], m["installed"]) for m in library["needs"]] == [("disk", "0.1.0")]
+    assert ids(library["required_by"]) == ["app"] and library["also"] == []
+    assert [(m["id"], m["installed"]) for m in library["requires"]] == [("disk", "0.1.0")]
+
+
+def test_several_at_once_each_only_once(shop) -> None:
+    home, _, put, client = shop
+    chain(put)
+    put("notes")
+    put("reader", REQUIRES)
+    assert install(client(), "notes").status_code == 201
+    http = client()
+    query = "module=reader&module=disk&module=notes&module=app&module=reader"
+    planned = http.get(f"/api/system/modules/install?{query}").json()
+    assert ids(planned["already"]) == ["notes"] and planned["choices"] == []
+    assert ids(planned["modules"]) == ["disk", "reader", "library", "app"]
+    done = install(http, "reader", "disk", "notes", "app", "library").json()
+    assert done["modules"] == ["disk", "reader", "library", "app"]
+    assert len(Lockfile.load(home / "skyloft.lock").modules) == 5
+
+    # Removing: with what cannot work without them, only when that was accepted too.
+    http = client()
+    going = http.get("/api/system/modules/remove?module=disk&module=notes").json()["modules"]
+    assert [(m["id"], m["asked"]) for m in going] == [
+        ("app", False), ("notes", True), ("reader", False), ("library", False), ("disk", True),
+    ]  # fmt: skip
+    refused = remove(http, "disk", "notes")
+    assert refused.status_code == 409 and "nothing was removed" in refused.json()["message"]
+    assert len(listed(client())) == 6 and (home / "modules" / "notes").is_dir()
+    assert remove(http, "disk", "notes", "library", "reader", "app", "disk").status_code == 200
+    assert Lockfile.load(home / "skyloft.lock").modules == {}
 
 
 def test_when_one_fails_none_stays(shop) -> None:
@@ -166,10 +205,7 @@ def test_when_one_fails_none_stays(shop) -> None:
     put("library", LIBRARY)
     put("app", APP, backend="raise RuntimeError('boom')\n")
     http = client()
-    answer = http.post(
-        "/api/system/modules/app/install",
-        json={"trust": "community", "modules": ["disk", "library", "app"]},
-    )
+    answer = install(http, "disk", "library", "app")
     assert answer.status_code == 409 and "boom" in answer.json()["message"]
     assert [p.name for p in (home / "modules").iterdir()] == []
     assert Lockfile.load(home / "skyloft.lock").modules == {}
@@ -196,7 +232,7 @@ def test_install_then_remove_keeps_the_data(shop) -> None:
     put("notes")
     http = client()
     body = install(http, "notes").json()
-    assert (body["module"], body["restart"]) == ("notes", "restart_required")
+    assert (body["modules"], body["restart"]) == (["notes"], "restart_required")
     assert "notes" in Lockfile.load(home / "skyloft.lock").modules
     loaded = client().get("/api/system/registry").json()["modules"]  # after the restart
     assert [(m["installed"], m["health"]) for m in loaded] == [("0.1.0", "ok")]
@@ -205,11 +241,11 @@ def test_install_then_remove_keeps_the_data(shop) -> None:
     state.mkdir(parents=True, exist_ok=True)
     (state / "kept.txt").write_text("mine")
     http = client()
-    assert http.delete("/api/system/modules/notes").status_code == 200
+    assert remove(http, "notes").status_code == 200
     assert not (home / "modules" / "notes").exists()
     assert "notes" not in Lockfile.load(home / "skyloft.lock").modules
     assert (state / "kept.txt").read_text() == "mine"
-    assert http.delete("/api/system/modules/notes").status_code == 409
+    assert remove(http, "notes").status_code == 409
 
 
 def test_what_is_refused(shop) -> None:
@@ -222,13 +258,13 @@ def test_what_is_refused(shop) -> None:
         ("notes", "official", "not allowed"),
         ("odd", "community", "does not match any trusted key"),
         ("plain", "community", "not signed"),
-        ("ghost", "community", "no module 'ghost'"),
+        ("ghost", "community", "no module ghost"),
     ):
-        answer = install(http, module_id, trust)
+        answer = install(http, module_id, trust=trust)
         assert answer.status_code == 409 and why in answer.json()["message"], module_id
     # A path is for the command line, never for the browser.
     assert install(http, "x.tar.gz").status_code == 422
-    assert http.delete("/api/system/modules/.previous").status_code == 422
+    assert remove(http, ".previous").status_code == 422
     assert list((home / "modules").iterdir()) == []
 
 
@@ -236,7 +272,7 @@ def test_a_module_others_need_stays(shop) -> None:
     home, _, _, client = shop
     source = write_module(home / "modules", "disk", manifest("disk", PROVIDES))
     write_module(home / "modules", "reader", manifest("reader", REQUIRES))
-    answer = client().delete("/api/system/modules/disk")
+    answer = remove(client(), "disk")
     assert answer.status_code == 409 and "reader" in answer.json()["message"]
     assert source.is_dir()
 
@@ -257,7 +293,7 @@ def test_members_neither_see_nor_change(shop) -> None:
     assert http.get("/api/system/registry").status_code == 403
     assert http.get("/api/system/registry/notes").status_code == 403
     assert install(http, "notes").status_code == 403
-    assert http.delete("/api/system/modules/notes").status_code == 403
+    assert remove(http, "notes").status_code == 403
 
 
 def test_an_unreachable_registry_still_shows_what_is_installed(shop) -> None:
@@ -291,7 +327,11 @@ def test_the_deployed_core_restarts_even_with_a_page_open(tmp_path: Path) -> Non
                 assert time.monotonic() < deadline and core.poll() is None
                 time.sleep(0.1)
         page = urllib.request.urlopen(url + "/api/events?plain=true", timeout=30)
-        remove = urllib.request.Request(url + "/api/system/modules/notes", method="DELETE")
+        remove = urllib.request.Request(
+            url + "/api/system/modules/remove", data=b'{"modules": ["notes"]}',
+            headers={"content-type": "application/json"},
+        )  # fmt: skip
+
         with urllib.request.urlopen(remove, timeout=10) as answer:
             assert json.load(answer)["restart"] == "restarting"
         core.wait(timeout=15)

@@ -6,6 +6,7 @@ Every read command takes ``--json``; exit codes are :class:`skyloft.exit_codes.E
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import typer
@@ -975,28 +976,81 @@ def _allow(trust: str) -> frozenset[str]:
 
 @module_app.command("install", rich_help_panel="Use modules")
 def module_install(
-    source: str = typer.Argument(..., help="Registry id, or a .tar.gz artifact file"),
-    version: str | None = typer.Option(None, "--version", help="Exact version (registry only)"),
+    sources: list[str] = typer.Argument(
+        ..., metavar="MODULE...", help="Registry ids, or .tar.gz artifact files"
+    ),
+    version: str | None = typer.Option(
+        None, "--version", help="Exact version (one module of the registry)"
+    ),
     trust: str = typer.Option("official", "--trust", help="Accept: official or community"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Verify and print the plan only"),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Also install the required modules without asking"
+    ),
 ) -> None:
-    """Verify, unpack, migrate, healthcheck, move into modules/ and lock — or nothing."""
+    """Install modules with everything they require: all of it, or nothing."""
     from skyloft.config import Settings
 
+    if version is not None and len(set(sources)) > 1:
+        raise _fail(
+            Exception("--version: only for one module\n  hint: install that one on its own"),
+            ExitCode.USAGE,
+        )
     settings = Settings()
     _migrate_or_exit(settings)
+    installer, allow = _installer(settings), _allow(trust)
     try:
-        report = _installer(settings).install(
-            source, version=version, allow=_allow(trust), dry_run=dry_run
-        )
+        order = installer.order(sources, version=version, allow=allow)
     except SkyloftError as exc:
         raise _fail(exc) from None
-    head = f"{report.module} {report.version} ({report.trust}, {report.source})"
-    if report.dry_run:
-        typer.echo(f"would install {head}: " + " → ".join(report.steps))
+    offers, plan = order.offers, order.plan
+    for module_id in order.there:
+        typer.echo(f"{module_id} {offers[module_id].installed} is already installed")
+    if not order.wanted:
         return
-    typer.echo(f"installed {head}")
-    _restart_hint(settings, "mount it")
+    if plan.problems:
+        raise _fail(Exception("install: " + "\n".join(plan.problems)))
+    names = " ".join(dict.fromkeys(sources))
+    how = "" if trust == "official" else f" --trust {trust}"  # the hint works as it is
+    for contract, options in plan.choices.items():
+        raise _fail(
+            Exception(
+                f"install: {contract} is required, and several modules provide it: "
+                f"{', '.join(options)}\n  hint: add the one you want: "
+                f"skyloft module install {names} {options[0]}{how}"
+            )
+        )
+    required = [m for m in plan.install if m not in order.wanted]
+    for module_id in required:
+        by = ", ".join(plan.needed_by[module_id])
+        typer.echo(f"also {module_id} {offers[module_id].version}, required by {by}")
+    if dry_run:
+        try:
+            installer.verify_all(order, allow=allow)
+        except SkyloftError as exc:
+            raise _fail(exc) from None
+        for module_id in plan.install:
+            offer = offers[module_id]
+            typer.echo(f"would install {module_id} {offer.version} ({offer.trust or 'community'})")
+        return
+    if required and not yes:
+        if not sys.stdin.isatty():
+            raise _fail(
+                Exception(
+                    "install: other modules are required (listed above)\n"
+                    f"  hint: skyloft module install {names} --yes{how}"
+                )
+            )
+        if not typer.confirm(f"Install {len(plan.install)} modules?", default=True):
+            typer.echo("nothing was installed")
+            raise typer.Exit(ExitCode.FAILED)
+    try:
+        reports = installer.install_all(order, allow=allow)
+    except SkyloftError as exc:
+        raise _fail(exc) from None
+    for report in reports:
+        typer.echo(f"installed {report.module} {report.version} ({report.trust}, {report.source})")
+    _restart_hint(settings, "mount " + ("it" if len(reports) == 1 else "them"))
 
 
 @module_app.command("update", rich_help_panel="Use modules")
@@ -1043,20 +1097,20 @@ def module_rollback(module_id: str = typer.Argument(..., help="Installed module 
 
 @module_app.command("uninstall", rich_help_panel="Use modules")
 def module_uninstall(
-    module_id: str = typer.Argument(..., help="Installed module id"),
+    modules: list[str] = typer.Argument(..., metavar="MODULE...", help="Installed module ids"),
     purge: bool = typer.Option(
-        False, "--purge", help="Also delete its state, settings and scoped secrets"
+        False, "--purge", help="Also delete their state, settings and scoped secrets"
     ),
 ) -> None:
-    """Remove a module's code. State and secrets are kept unless --purge."""
+    """Remove modules' code, in any order. State and secrets are kept unless --purge."""
     from skyloft.config import Settings
-    from skyloft.core.install import uninstall
+    from skyloft.core.install import uninstall_all
 
     settings = Settings()
     _migrate_or_exit(settings)
     try:
-        report = uninstall(
-            module_id,
+        reports = uninstall_all(
+            modules,
             modules_root=settings.modules_root,
             state_root=settings.state_root,
             lock_path=settings.lock_path,
@@ -1065,12 +1119,13 @@ def module_uninstall(
         )
     except SkyloftError as exc:
         raise _fail(exc) from None
-    typer.echo(f"uninstalled {module_id}")
-    if report.purged:
-        typer.echo(f"  purged its state, settings and {report.secrets_removed} secret(s)")
-    elif report.kept_path is not None:
-        typer.echo(f"  kept {report.kept_path} ({report.kept_bytes} bytes); --purge removes it")
-    _restart_hint(settings, "unmount it")
+    for report in reports:
+        typer.echo(f"uninstalled {report.module}")
+        if report.purged:
+            typer.echo(f"  purged its state, settings and {report.secrets_removed} secret(s)")
+        elif report.kept_path is not None:
+            typer.echo(f"  kept {report.kept_path} ({report.kept_bytes} bytes); --purge removes it")
+    _restart_hint(settings, "unmount " + ("it" if len(reports) == 1 else "them"))
 
 
 registry_app = typer.Typer(no_args_is_help=True, help="Build a static module registry.")

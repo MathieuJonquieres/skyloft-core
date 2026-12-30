@@ -490,6 +490,11 @@ class RegistryClient:
                 out.append(Offer(module_id, module_id, version=release.version))
         return out
 
+    def offer(self, module_id: str, version: str) -> Offer:
+        """One exact release."""
+        release = self.resolve(module_id, version)
+        return _offer(release, self.index()["modules"][module_id]["versions"][version])
+
     def readme(self, module_id: str) -> str | None:
         """The README the registry keeps next to a module; for display, like the index."""
         try:

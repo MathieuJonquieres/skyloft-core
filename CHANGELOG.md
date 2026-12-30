@@ -7,8 +7,10 @@ module that works keeps working.
 
 - The daily backup is also handed to the module that keeps copies elsewhere.
 - A module may require a contract the core itself provides.
+- `skyloft module install` and `uninstall` take several modules, and `install` brings the ones
+  they require after asking (`--yes` to accept in a script).
 - Modules can be listed, installed and removed through the API by an admin
-  (`/api/system/registry`, `/api/system/modules/{id}`): signed ones only, by a key the server
+  (`/api/system/registry`, `/api/system/modules/install`, `/remove`): signed ones only, by a key the server
   already trusts. A module comes with everything it needs, or not at all. A removed module
   keeps its data.
 - `skyloft registry publish` keeps the newest README next to each module, and says in the index

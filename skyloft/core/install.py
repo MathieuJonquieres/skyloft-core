@@ -20,7 +20,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,13 +38,14 @@ from skyloft.core.artifacts import (
     RegistryClient,
     VerifiedArtifact,
     extract,
+    sha256_file,
     verify_artifact,
 )
 from skyloft.core.db import MODULE_DB, migrate_module, module_state_dir
 from skyloft.core.errors import SkyloftError
 from skyloft.core.lockfile import LockEntry, Lockfile, entry_for
 from skyloft.core.manifest import ModuleManifest, load_manifest, normalize_sdk
-from skyloft.core.shelf import Offer
+from skyloft.core.shelf import Offer, Plan, plan, removal
 
 STAGING_PREFIX = ".staging-"
 PREVIOUS_DIR = ".previous"  # modules/.previous/<id>/{code,state,lock.json}: one rollback step
@@ -158,6 +159,17 @@ def _lint(staged: Path) -> None:
             f"{len(report.errors)} lint error(s)\n" + "\n".join(f.render() for f in report.errors),
             "the module author must fix these (`skyloft module lint`)",
         )
+
+
+@dataclass
+class Order:
+    """What was asked, and what it comes to: see :meth:`Installer.order`."""
+
+    offers: dict[str, Offer]
+    wanted: list[str]  # asked and to install
+    there: list[str]  # asked, but installed already
+    plan: Plan
+    files: dict[str, Path]  # the modules given as a file
 
 
 class Installer:
@@ -346,16 +358,112 @@ class Installer:
 
     # -- update and rollback -------------------------------------------------
 
+    def order(
+        self,
+        sources: list[str],
+        *,
+        version: str | None = None,
+        allow: frozenset[str] = frozenset({"official"}),
+        prefer: Iterable[str] = (),
+    ) -> Order:
+        """What installing these registry ids and artifact files comes to.
+
+        Repeated names, and modules already there, are not installed twice.
+        """
+        files: dict[str, Path] = {}
+        offered: dict[str, Offer] = {}
+        wanted: list[str] = []
+        for source in dict.fromkeys(sources):
+            path = Path(source)
+            if not (path.suffixes[-2:] == [".tar", ".gz"] or path.is_file()):
+                wanted.append(source)
+                continue
+            path, _, _ = self._fetch(source, None)
+            try:
+                verified = verify_artifact(path, self.keyring, allow=allow)
+            except ArtifactError as exc:
+                raise InstallError("verify", str(exc)) from None
+            manifest = verified.manifest
+            if manifest.id in files and sha256_file(files[manifest.id]) != verified.sha256:
+                raise InstallError(
+                    "resolve", f"{files[manifest.id]} and {path} are both '{manifest.id}'",
+                    "give one of them",
+                )  # fmt: skip
+            files[manifest.id] = path
+            wanted.append(manifest.id)
+            offer = Offer(manifest.id, manifest.module.name, version=manifest.version)
+            offer.provides = dict(manifest.provides.versions)
+            offer.requires = dict(manifest.requires.versions)
+            offer.trust, offer.signer = verified.trust, verified.signer
+            offered[manifest.id] = offer
+        wanted = list(dict.fromkeys(wanted))
+
+        def look(registry: bool) -> Order:
+            offers, problem = self.offers(registry=registry)
+            for module_id, offer in offered.items():
+                there = offers.get(module_id)
+                if there and there.installed and there.installed != offer.version:
+                    raise InstallError(
+                        "validate", f"{module_id} {there.installed} is already installed",
+                        f"use `skyloft module update {module_id} --from {files[module_id]}`",
+                    )  # fmt: skip
+                if not (there and there.installed):
+                    offers[module_id] = offer
+            if version is not None:
+                (module_id,) = wanted
+                if module_id not in files and not (
+                    module_id in offers and offers[module_id].installed
+                ):
+                    try:
+                        offers[module_id] = self._judged(self.registry.offer(module_id, version))
+                    except (ArtifactError, OSError) as exc:
+                        raise InstallError("resolve", str(exc)) from None
+            unknown = [m for m in wanted if m not in offers]
+            if unknown:
+                raise InstallError(
+                    "resolve", problem or f"no module {', '.join(unknown)} in the registry",
+                    f"the registry is {self.registry.url}" if self.registry else None,
+                )  # fmt: skip
+            there = [m for m in wanted if offers[m].installed]
+            new = [m for m in wanted if m not in there]
+            found = plan(new, offers, self.installed_provides(), prefer)
+            return Order(offers, new, there, found, files)
+
+        if len(files) < len(wanted):
+            return look(True)
+        alone = look(False)  # files only: no network unless they need something else
+        return look(True) if alone.plan.problems and self.registry else alone
+
+    def verify_all(self, order: Order, *, allow: frozenset[str]) -> None:
+        """Every signature of the plan, without installing anything."""
+        for module_id in order.plan.install:
+            if module_id in order.files:
+                continue  # verified when it was read
+            artifact, expected, _ = self._fetch(module_id, order.offers[module_id].version)
+            try:
+                verify_artifact(artifact, self.keyring, expected_sha256=expected, allow=allow)
+            except ArtifactError as exc:
+                raise InstallError("verify", f"{module_id}: {exc}") from None
+
     def install_all(
-        self, modules: list[str], *, allow: frozenset[str], signed: bool = False
+        self, order: Order, *, allow: frozenset[str], signed: bool = False
     ) -> list[InstallReport]:
-        """Install registry modules in this order, or none of them."""
+        """Install the whole plan, in its order, or none of it."""
+        if order.plan.problems:
+            raise InstallError("validate", " ".join(order.plan.problems))
         done: list[InstallReport] = []
+        modules = order.plan.install
         new_state = [m for m in modules if not module_state_dir(self.state_root, m).exists()]
         try:
             for module_id in modules:
-                done.append(self.install(module_id, allow=allow, signed=signed))
-        except InstallError:
+                file = order.files.get(module_id)
+                version = None if file else order.offers[module_id].version
+                done.append(
+                    self.install(
+                        str(file or module_id), version=version, allow=allow, signed=signed
+                    )
+                )
+        except InstallError as exc:
             for report in reversed(done):
                 uninstall(
                     report.module,
@@ -367,30 +475,32 @@ class Installer:
                     shutil.rmtree(
                         module_state_dir(self.state_root, report.module), ignore_errors=True
                     )
+            if len(modules) > 1:
+                exc.args = (f"{modules[len(done)]}: {exc}",)
             raise
         return done
 
-    def offers(self) -> tuple[dict[str, Offer], str | None]:
+    def _judged(self, offer: Offer) -> Offer:
+        found = self.keyring.keys.get(offer.signer or "")
+        offer.trust = found[1] if found else None
+        return offer
+
+    def offers(self, *, registry: bool = True) -> tuple[dict[str, Offer], str | None]:
         """Everything installed or in the registry, and why the registry is missing."""
-        assert self.registry is not None
-        problem = None
+        offers, problem = {}, None
         try:
-            offers = {offer.id: offer for offer in self.registry.catalog()}
+            if registry and self.registry is not None:
+                offers = {offer.id: self._judged(offer) for offer in self.registry.catalog()}
         except (SkyloftError, OSError) as exc:  # what is installed can still be managed
-            offers, problem = {}, str(exc).partition("\n  hint: ")[0]
-        for offer in offers.values():
-            found = self.keyring.keys.get(offer.signer or "")
-            offer.trust = found[1] if found else None
-        for module_id, manifest in _installed(self.modules_root).items():
-            about = manifest.module
-            offer = offers.setdefault(module_id, Offer(module_id, about.name))
-            offer.installed = about.version
-            offer.description = offer.description or about.description
-            offer.license, offer.homepage = about.license, about.homepage
-            offer.permissions = manifest.permissions.model_dump(exclude_defaults=True)
+            problem = str(exc).partition("\n  hint: ")[0]
+        for module_id, here in installed_offers(self.modules_root).items():
+            offer = offers.setdefault(module_id, here)
+            offer.installed = here.installed
+            offer.description = offer.description or here.description
             # What runs here counts, not what its next release will say.
-            offer.provides = dict(manifest.provides.versions)
-            offer.requires = dict(manifest.requires.versions)
+            offer.license, offer.homepage = here.license, here.homepage
+            offer.permissions = here.permissions
+            offer.provides, offer.requires = here.provides, here.requires
         return offers, problem
 
     def readme(self, module_id: str) -> str | None:
@@ -630,6 +740,65 @@ def dependents(modules_root: Path, module_id: str) -> list[str]:
     return sorted(mid for mid, m in others.items() if lost & set(m.requires.contracts))
 
 
+UNREADABLE = "?"  # the version of a module whose manifest is broken: it can only be removed
+
+
+def installed_offers(modules_root: Path) -> dict[str, Offer]:
+    broken = {
+        path.parent.name: Offer(path.parent.name, path.parent.name, installed=UNREADABLE)
+        for path in modules_root.glob("[a-z]*/module.toml")
+    }
+    return broken | {
+        module_id: Offer(
+            module_id, m.module.name, description=m.module.description, installed=m.module.version,
+            license=m.module.license, homepage=m.module.homepage,
+            permissions=m.permissions.model_dump(exclude_defaults=True),
+            provides=dict(m.provides.versions), requires=dict(m.requires.versions),
+        )
+        for module_id, m in _installed(modules_root).items()
+    }  # fmt: skip
+
+
+def uninstall_all(
+    modules: Iterable[str],
+    *,
+    modules_root: Path,
+    state_root: Path,
+    lock_path: Path,
+    cache_root: Path | None = None,
+    purge: bool = False,
+) -> list[UninstallReport]:
+    """Remove these modules together, or none: a module still needed by another one stays."""
+    modules = list(dict.fromkeys(modules))
+    here = installed_offers(modules_root)
+    absent = [m for m in modules if m not in here]
+    if absent:
+        raise InstallError(
+            "uninstall", f"not installed: {', '.join(absent)}; nothing was removed",
+            "list installed modules with `skyloft module list`",
+        )  # fmt: skip
+    order = removal(modules, here)
+    others = [m for m in order if m not in modules]
+    if others:
+        why = [m for m in modules if set(removal([m], here)) & set(others)] or modules
+        raise InstallError(
+            "uninstall",
+            f"{', '.join(others)} cannot work without {', '.join(why)}; nothing was removed",
+            f"remove them together: skyloft module uninstall {' '.join(order)}",
+        )
+    return [
+        uninstall(
+            module_id,
+            modules_root=modules_root,
+            state_root=state_root,
+            lock_path=lock_path,
+            cache_root=cache_root,
+            purge=purge,
+        )
+        for module_id in order
+    ]
+
+
 def uninstall(
     module_id: str,
     *,
@@ -654,13 +823,11 @@ def uninstall(
         )  # fmt: skip
     blockers = dependents(modules_root, module_id)
     if blockers:
-        order = " && ".join(f"skyloft module uninstall {m}" for m in blockers)
         raise InstallError(
             "uninstall",
             f"{', '.join(blockers)} require{'s' if len(blockers) == 1 else ''} a contract "
             f"only '{module_id}' provides",
-            f"remove {'it' if len(blockers) == 1 else 'them'} first: "
-            f"{order} && skyloft module uninstall {module_id}",
+            f"remove them together: skyloft module uninstall {' '.join([*blockers, module_id])}",
         )
 
     # Move aside first: the lock is updated next, and a failure there puts the code back.
