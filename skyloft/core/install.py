@@ -28,6 +28,7 @@ from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 from skyloft import SDK_VERSION
+from skyloft.contracts import CONTRACTS
 from skyloft.contracts.base import ContractVersionMismatch, satisfies
 from skyloft.core.artifacts import (
     ArtifactError,
@@ -182,8 +183,12 @@ class Installer:
             raise InstallError("resolve", str(exc)) from None
 
     def _installed_provides(self) -> dict[str, tuple[str, str]]:
-        """contract → (provider module, version) over what is installed."""
-        provided: dict[str, tuple[str, str]] = {}
+        """contract → (provider module, version) over what is installed, the core included."""
+        provided: dict[str, tuple[str, str]] = {
+            spec.name: ("core", spec.version)
+            for spec in CONTRACTS.values()
+            if spec.provided_by == "core"
+        }
         for module_id, manifest in _installed(self.modules_root).items():
             for name in manifest.provides.contracts:
                 provided[name] = (module_id, manifest.provides.versions.get(name, "1.0"))

@@ -123,6 +123,14 @@ def test_validate_failure_already_installed_and_missing_contract(tmp_path: Path,
     assert not (other.modules_root / "demo").exists()
 
 
+def test_what_the_core_provides_is_never_missing(tmp_path: Path, key) -> None:
+    contracts = '["services.registry@^1.0", "notifications.transport@^1.0"]'
+    needs = MINIMAL + f"\n[requires]\ncontracts = {contracts}\n"
+    inst = installer(tmp_path, key)
+    inst.install(str(build(tmp_path, key, manifest=needs, name="needs")))
+    assert (inst.modules_root / "demo").exists()
+
+
 def test_venv_failure(tmp_path: Path, key) -> None:
     def broken(_venv: Path, _requirements: list[str]) -> None:
         raise RuntimeError("no index reachable")
