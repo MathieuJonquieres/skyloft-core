@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from typer.testing import CliRunner
 
 from skyloft.app import create_app
 from skyloft.cli import app as cli
-from skyloft.core.artifacts import Keyring, encode_public, pack
+from skyloft.core.artifacts import Keyring, add_trusted_key, encode_public, pack, publish
 from skyloft.core.db import MODULE_DB, module_state_dir
 from skyloft.core.install import Installer, InstallError
 from skyloft.core.lockfile import Lockfile
@@ -123,6 +125,14 @@ def test_validate_failure_already_installed_and_missing_contract(tmp_path: Path,
     assert not (other.modules_root / "demo").exists()
 
 
+def test_what_the_core_provides_is_never_missing(tmp_path: Path, key) -> None:
+    contracts = '["services.registry@^1.0", "notifications.transport@^1.0"]'
+    needs = MINIMAL + f"\n[requires]\ncontracts = {contracts}\n"
+    inst = installer(tmp_path, key)
+    inst.install(str(build(tmp_path, key, manifest=needs, name="needs")))
+    assert (inst.modules_root / "demo").exists()
+
+
 def test_venv_failure(tmp_path: Path, key) -> None:
     def broken(_venv: Path, _requirements: list[str]) -> None:
         raise RuntimeError("no index reachable")
@@ -217,3 +227,97 @@ def test_cli_install(tmp_path: Path, key, monkeypatch) -> None:
     assert done.exit_code == 0, done.output
     assert "installed demo 0.1.0 (community" in done.output
     assert runner.invoke(cli, ["lock", "--check"]).exit_code == 0
+
+
+def test_cli_takes_several_modules(tmp_path: Path, key, monkeypatch) -> None:
+    """Ids and files together; each once, with what they require; removed in any order."""
+    home, registry = tmp_path / "home", tmp_path / "registry"
+    home.mkdir()
+    monkeypatch.setenv("SKYLOFT_HOME", str(home))
+    monkeypatch.setenv("SKYLOFT_REGISTRY_URL", (registry / "registry.json").as_uri())
+    ring = Keyring()
+    ring.add(key.public_key(), "community", "me")
+    add_trusted_key(home / "trust.toml", "me", encode_public(key.public_key()))
+    provides = '[provides]\ncontracts = ["{}"]\n'
+    requires = '[requires]\ncontracts = ["{}"]\n'
+    files = {}
+    for name, extra in {
+        "disk": provides.format("files.storage"),
+        "cloud": provides.format("files.storage"),
+        "reader": requires.format("files.storage"),
+        "writer": requires.format("files.storage"),
+        "watch": provides.format("devices.inventory"),
+        "wake": requires.format("devices.inventory"),
+    }.items():
+        manifest = MINIMAL.replace('"demo"', f'"{name}"') + extra
+        backend = BACKEND_OK.replace("demo:", f"{name}:")
+        source = write_module(tmp_path / f"src-{name}", name, manifest, backend)
+        files[name] = pack(source, tmp_path / "dist", key)
+        publish(files[name], registry, ring)
+
+    def run(*args: str, code: int = 0) -> str:
+        result = CliRunner().invoke(cli, ["module", *args])
+        assert result.exit_code == code, result.output
+        return result.output
+
+    def here() -> set[str]:
+        return set(Lockfile.load(home / "skyloft.lock").modules)
+
+    ok = ("--trust", "community")
+    # Two could do the job: it asks which, and names them.
+    asked = run("install", "reader", "writer", *ok, code=1)
+    assert "cloud, disk" in asked and "skyloft module install reader writer cloud" in asked
+    # Nobody to answer: what else is required is said, never installed silently.
+    silent = run("install", "wake", "wake", *ok, code=1)
+    assert (
+        "also watch 0.1.0, required by wake" in silent
+        and "install wake --yes --trust community" in silent
+    )
+    assert "would install watch" in run("install", "wake", "--dry-run", *ok)
+    assert here() == set()
+
+    out = run("install", "reader", str(files["disk"]), "writer", "reader", "disk", *ok)
+    assert [line for line in out.splitlines() if line.startswith("installed")] == [
+        "installed disk 0.1.0 (community, file:disk-0.1.0.tar.gz)",
+        "installed reader 0.1.0 (community, registry:reader)",
+        "installed writer 0.1.0 (community, registry:writer)",
+    ]
+    out = run("install", "disk", "wake", "reader", "--yes", *ok)
+    assert "disk 0.1.0 is already installed" in out and "installed watch 0.1.0" in out
+    assert here() == {"disk", "reader", "writer", "watch", "wake"}
+    assert "already installed" in run("install", "wake", *ok)
+    assert "only for one module" in run("install", "a", "b", "--version", "1.0.0", code=2)
+    assert "no module ghost" in run("install", "ghost", "cloud", *ok, code=1)
+
+    kept = run("uninstall", "disk", "reader", "wake", code=1)
+    assert "writer cannot work without disk;" in kept  # neither reader nor wake is the reason
+    assert "skyloft module uninstall reader wake writer disk" in kept
+    assert "not installed: ghost" in run("uninstall", "ghost", "wake", code=1)
+    assert len(here()) == 5
+    out = run("uninstall", "disk", "reader", "writer", "disk")
+    assert out.count("uninstalled ") == 3 and here() == {"watch", "wake"}
+
+
+def test_a_module_with_a_broken_manifest_can_still_be_removed(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("SKYLOFT_HOME", str(tmp_path))
+    path = write_module(tmp_path / "modules", "demo")
+    (path / "module.toml").write_text("not toml at all [")
+    result = CliRunner().invoke(cli, ["module", "uninstall", "demo"])
+    assert result.exit_code == 0, result.output
+    assert not path.exists()
+
+
+@pytest.mark.skipif(not shutil.which("uv") or os.getuid() == 0, reason="needs uv, not root")
+def test_dependencies_install_without_a_home(tmp_path: Path, monkeypatch) -> None:
+    """The core's container: a user id with no home to keep uv's cache in."""
+    from skyloft.core.errors import SkyloftError
+    from skyloft.core.install import build_venv
+
+    closed = tmp_path / "home"
+    closed.mkdir(mode=0o500)
+    monkeypatch.setenv("HOME", str(closed))
+    for name in ("XDG_CACHE_HOME", "UV_CACHE_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(SkyloftError, match=r"dependency install failed: .*nowhere"):
+        build_venv(tmp_path / "venv", [str(tmp_path / "nowhere-1.0-py3-none-any.whl")])
+    assert (tmp_path / "venv" / "pyvenv.cfg").is_file()  # that far without a cache

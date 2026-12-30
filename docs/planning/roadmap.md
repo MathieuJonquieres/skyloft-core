@@ -181,7 +181,8 @@ never merged. Delete v1 only after two weeks of clean operation on v2.
 
 ## Not building
 
-- A dependency resolver, a marketplace UI, or a plugin rating system.
+- A version solver (installing brings what a module needs, always at its newest release), or a
+  marketplace with ratings and payments.
 - Hot reload of in-process modules in production.
 - Multi-host orchestration, clustering, RBAC beyond owner/admin/member/guest.
 - A generic form engine beyond four field types.

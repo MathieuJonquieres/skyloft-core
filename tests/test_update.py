@@ -194,6 +194,7 @@ def test_shell_api_is_admin_only_and_restarts(tmp_path, key, installed, monkeypa
 def test_without_a_supervisor_the_restart_is_only_flagged(monkeypatch) -> None:
     monkeypatch.delenv("INVOCATION_ID", raising=False)
     monkeypatch.delenv("SKYLOFT_SUPERVISED", raising=False)
+    monkeypatch.delenv("SKYLOFT_HOST_ROOT", raising=False)
 
     class Runtime:
         restart_required = None
@@ -201,3 +202,5 @@ def test_without_a_supervisor_the_restart_is_only_flagged(monkeypatch) -> None:
     runtime = Runtime()
     assert restart.request_restart(runtime, "updated x") == "restart_required"
     assert runtime.restart_required == "updated x"
+    monkeypatch.setenv("SKYLOFT_HOST_ROOT", "/srv/instance")  # a container of `skyloft start`
+    assert restart.supervised()

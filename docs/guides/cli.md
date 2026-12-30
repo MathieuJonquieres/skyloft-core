@@ -20,7 +20,9 @@ the commands, the read commands that take `--json`, completion and the exit code
 | `skyloft module info <id> [--json]` | One module: state, health, manifest, lock entry, state size. |
 | `skyloft module audit <id> [--since] [--action] [--json]` | One module's audit log. |
 | `skyloft module start/stop/logs <id>` | A container module's containers only; the core keeps running. |
-| `skyloft module install/update/rollback/uninstall` | Transactions; `--dry-run`, `--trust`, `--purge`. |
+| `skyloft module install A B…` | Ids and `.tar.gz` files, each once, with everything they require: all of it, or nothing. `--yes` accepts the required ones without asking; `--dry-run`, `--trust`, `--version`. |
+| `skyloft module uninstall A B…` | In any order; refused while another module requires one of them. `--purge` deletes their data. |
+| `skyloft module update/rollback A` | Transactions; `--dry-run`, `--trust`. |
 | `skyloft module new/lint/keygen/pack/verify` | Author and check modules; `lint` and `verify` take `--json`. |
 | `skyloft secret set/list/rm/rotate-key` | Encrypted secrets; `list --json`. Values are never printed. |
 | `skyloft backup now/list/verify`, `skyloft restore` | Snapshots; `list --json`. |

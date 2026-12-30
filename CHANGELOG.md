@@ -3,6 +3,25 @@
 Versions follow the [compatibility policy](docs/guides/compatibility.md): within 1.x, a
 module that works keeps working.
 
+## 1.2.0
+
+- The daily backup is also handed to the module that keeps copies elsewhere.
+- A module may require a contract the core itself provides.
+- `skyloft module install` and `uninstall` take several modules, and `install` brings the ones
+  they require after asking (`--yes` to accept in a script).
+- Modules can be listed, installed and removed through the API by an admin
+  (`/api/system/registry`, `/api/system/modules/install`, `/remove`): signed ones only, by a
+  key the server already trusts. A module comes with everything it requires, or not at all. A
+  removed module keeps its data.
+- `skyloft registry publish` keeps the newest README next to each module, and says in the index
+  what a module needs and has access to.
+- A module with Python dependencies can be installed and updated from the browser: in its
+  container, the core had nowhere to put the downloads.
+- After a module changes from the browser, a core started by `skyloft start` restarts by itself;
+  it waited for a restart by hand. An open page no longer holds the stop back.
+- Two modules doing the same job: the second one is refused before it is installed.
+- A tab in the `instance` group sits above the Inbox.
+
 ## 1.1.0
 
 - `skyloft update` alone installs the latest release: it shows what changes, asks, updates the

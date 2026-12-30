@@ -56,6 +56,34 @@ def test_one_backup_a_day_and_only_the_automatic_ones_are_pruned(core) -> None:
     assert titles(runtime) == []
 
 
+def test_the_newest_snapshot_goes_to_the_backup_target(core) -> None:
+    _, runtime, upkeep = core
+    taken: list[str] = []
+
+    class Target:
+        broken = True
+
+        def put(self, archive: Path) -> None:
+            if self.broken:
+                raise RuntimeError("no network")
+            taken.append(archive.name)
+
+    target, now = Target(), datetime.now(UTC)
+    upkeep.contracts = runtime.contracts
+    upkeep.run(now)  # nothing provides it: nothing to do, nothing to say
+    assert titles(runtime) == []
+    runtime.contracts.provide("backup.target", target, source="usb")
+    upkeep.run(now)
+    upkeep.run(now + timedelta(hours=2))
+    assert titles(runtime) == ["The backup was not copied off this machine"]
+    target.broken = False
+    upkeep.run(now + timedelta(hours=2, minutes=15))  # an hour between two tries
+    assert taken == []
+    upkeep.run(now + timedelta(hours=4))
+    upkeep.run(now + timedelta(hours=5))
+    assert taken == [backup.list_snapshots(upkeep.backup_root)[-1].name]
+
+
 def test_zero_stops_the_daily_backup(core) -> None:
     _, runtime, upkeep = core
     runtime.settings_registry.set(INSTANCE, {"backup_keep": 0})

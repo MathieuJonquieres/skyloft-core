@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from skyloft import MODULE_API, SDK_VERSION, __version__
 from skyloft.core.authz import permission
 from skyloft.core.errors import ApiError, SkyloftError
+from skyloft.core.manifest import KEBAB
 
 router = APIRouter(tags=["system"])
 
@@ -155,14 +156,14 @@ def _installer(request: Request):
 
 
 def _lifecycle(request: Request, action, what: str) -> dict[str, object]:
-    from skyloft.core.errors import ApiError, SkyloftError
-    from skyloft.core.restart import request_restart
+    from skyloft.core.errors import SkyloftError
+    from skyloft.core.restart import changing, request_restart
 
     try:
-        report = action(_installer(request))
+        with changing:
+            report = action(_installer(request))
     except SkyloftError as exc:
-        message, _, hint = str(exc).partition("\n  hint: ")
-        raise ApiError(409, "lifecycle_failed", message, hint=hint or None) from None
+        raise _refused(exc) from None
     restart = request_restart(request.app.state.skyloft, f"{what} {report.module} {report.version}")
     return {"module": report.module, "version": report.version, "steps": report.steps,
             "restart": restart}  # fmt: skip
@@ -179,6 +180,220 @@ def update_module(request: Request, module_id: str, body: UpdateRequest) -> dict
         lambda inst: inst.update(module_id, version=body.version, allow=allow),
         "updated",
     )
+
+
+def _known_id(module_id: str) -> str:
+    # The installer also takes file paths; from the browser, only a registry id.
+    if not KEBAB.fullmatch(module_id):
+        raise ApiError(422, "invalid_module", f"'{module_id[:80]}' is not a module id")
+    return module_id
+
+
+def _brief(offer) -> dict[str, object]:
+    return {
+        "id": offer.id,
+        "name": offer.name,
+        "description": offer.description,
+        "version": offer.version,
+        "installed": offer.installed,
+        # None: unsigned, by a key this server does not know, or the index is silent.
+        "trust": offer.trust,
+        "signer": offer.signer,
+    }
+
+
+def _summary(runtime, installer, offer, plan) -> dict[str, object]:
+    from packaging.version import Version
+
+    from skyloft.core.install import UNREADABLE
+
+    loaded = runtime.registry.get(offer.id)
+    return {
+        **_brief(offer),
+        "update": bool(offer.version and offer.installed)
+        and offer.installed != UNREADABLE
+        and Version(offer.version) > Version(offer.installed),
+        "health": loaded.health if loaded and offer.installed else None,
+        "previous": bool(offer.installed) and installer.has_previous(offer.id),
+        "also": [m for m in plan.install if m != offer.id],  # what installing it brings
+        "problems": plan.problems,
+    }
+
+
+@router.get("/registry")
+@permission("core:modules.install")
+def list_registry(request: Request) -> dict[str, object]:
+    """What is installed and what the registry offers this core, in one list."""
+    from skyloft.core.shelf import plan
+
+    runtime = request.app.state.skyloft
+    installer = _installer(request)
+    offers, problem = installer.offers()
+    provided = installer.installed_provides()
+    return {
+        "url": installer.registry.url,
+        "problem": problem,
+        "restart_required": runtime.restart_required,
+        "modules": [
+            _summary(runtime, installer, offers[m], plan([m], offers, provided))
+            for m in sorted(offers)
+        ],
+    }
+
+
+@router.get("/registry/{module_id}")
+@permission("core:modules.install")
+def show_module(request: Request, module_id: str) -> dict[str, object]:
+    """One module: its README, what it requires and what requires it."""
+    from skyloft.core.shelf import plan
+
+    _known_id(module_id)
+    installer = _installer(request)
+    offers, _ = installer.offers()
+    offer = offers.get(module_id)
+    if offer is None:
+        raise ApiError(404, "unknown_module", f"no module '{module_id}' here or in the registry")
+    found = plan([module_id], offers, installer.installed_provides())
+    here = [m for m in found.needed_by if offers[m].installed]
+    return {
+        **_summary(request.app.state.skyloft, installer, offer, found),
+        "license": offer.license,
+        "homepage": offer.homepage,
+        "size": offer.size,
+        "permissions": offer.permissions,
+        "readme": installer.readme(module_id),
+        # Direct and indirect.
+        "requires": [
+            {**_brief(offers[m]), "required_by": [offers[by].name for by in found.needed_by[m]],
+             "direct": module_id in found.needed_by[m]}
+            for m in [*here, *(m for m in found.install if m in found.needed_by)]
+        ],
+        "required_by": [
+            _brief(o) for o in offers.values()
+            if o.installed and o.id != module_id and set(o.requires) & set(offer.provides)
+        ],
+    }  # fmt: skip
+
+
+Ids = Annotated[list[str], Query(min_length=1, max_length=200)]
+
+
+def _refused(exc: SkyloftError) -> ApiError:
+    message, _, hint = str(exc).partition("\n  hint: ")
+    return ApiError(409, "lifecycle_failed", message, hint=hint or None)
+
+
+# Two steps: the plan says everything that would change, then the change is asked for with
+# that same list. A registry that moved in between never adds a module nobody saw.
+@router.get("/modules/install")
+@permission("core:modules.install")
+def plan_install(
+    request: Request, module: Ids, prefer: Annotated[list[str] | None, Query()] = None
+) -> dict[str, object]:
+    """What installing these modules brings, each once, in order.
+
+    ``prefer`` answers ``choices``: which module does a job that several could do.
+    """
+    try:
+        order = _installer(request).order([_known_id(m) for m in module], prefer=prefer or ())
+    except SkyloftError as exc:
+        raise _refused(exc) from None
+    offers, found = order.offers, order.plan
+    return {
+        "already": [_brief(offers[m]) for m in order.there],
+        "modules": [
+            {**_brief(offers[m]), "asked": m in order.wanted,
+             "required_by": [offers[by].name for by in found.needed_by.get(m, [])]}
+            for m in found.install
+        ],
+        "choices": [
+            {"contract": contract, "modules": [_brief(offers[m]) for m in options],
+             "chosen": next((m for m in found.install if m in options), None)}
+            for contract, options in found.choices.items()
+        ],
+        "problems": found.problems,
+    }  # fmt: skip
+
+
+class InstallRequest(BaseModel):
+    modules: list[str] = Field(min_length=1, max_length=200)  # the whole list, as planned
+    trust: Literal["official", "community"] = "official"
+
+
+@router.post("/modules/install", status_code=201)
+@permission("core:modules.install")
+def install_modules(request: Request, body: InstallRequest) -> dict[str, object]:
+    """Install from the registry: all of the list, or nothing.
+
+    Trusting a new key stays on the server (`skyloft trust add`)."""
+    from skyloft.core.install import InstallError
+
+    accepted = [_known_id(m) for m in body.modules]
+    allow = frozenset({"official"} if body.trust == "official" else {"official", "community"})
+
+    def action(installer):
+        order = installer.order(accepted)
+        extra = [order.offers[m].name for m in order.plan.install if m not in accepted]
+        if extra and not order.plan.problems:
+            raise InstallError(
+                "validate", f"this also requires {', '.join(extra)}",
+                "look at the list again, then accept it",
+            )  # fmt: skip
+        if not order.plan.install and not order.plan.problems:
+            raise InstallError("validate", "already installed")
+        return [r.module for r in installer.install_all(order, allow=allow, signed=True)]
+
+    return _change(request, action, "installed")
+
+
+def _change(request: Request, action, what: str) -> dict[str, object]:
+    from skyloft.core.restart import changing, request_restart
+
+    try:
+        with changing:
+            modules = action(_installer(request))
+    except SkyloftError as exc:
+        raise _refused(exc) from None
+    restart = request_restart(request.app.state.skyloft, f"{what} {', '.join(modules)}")
+    return {"modules": modules, "restart": restart}
+
+
+@router.get("/modules/remove")
+@permission("core:modules.install")
+def plan_removal(request: Request, module: Ids) -> dict[str, object]:
+    """These modules and the ones that cannot work without them, in the order to remove."""
+    from skyloft.core.install import installed_offers
+    from skyloft.core.shelf import removal
+
+    asked = {_known_id(m) for m in module}
+    offers = installed_offers(request.app.state.skyloft.settings.modules_root)
+    return {"modules": [{**_brief(offers[m]), "asked": m in asked} for m in removal(asked, offers)]}
+
+
+class RemoveRequest(BaseModel):
+    modules: list[str] = Field(min_length=1, max_length=200)
+
+
+@router.post("/modules/remove")
+@permission("core:modules.install")
+def remove_modules(request: Request, body: RemoveRequest) -> dict[str, object]:
+    """Remove the code; the data stays. Deleting it too stays on the server (`--purge`)."""
+    from skyloft.core.install import uninstall_all
+
+    modules = [_known_id(m) for m in body.modules]
+    settings = request.app.state.skyloft.settings
+
+    def action(_installer):
+        reports = uninstall_all(
+            modules,
+            modules_root=settings.modules_root,
+            state_root=settings.state_root,
+            lock_path=settings.lock_path,
+            cache_root=settings.cache_root,
+        )
+        return [report.module for report in reports]
+
+    return _change(request, action, "removed")
 
 
 @router.post("/modules/{module_id}/rollback")

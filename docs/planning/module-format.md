@@ -99,7 +99,7 @@ health = "/api/tags"
 | `module.id` | yes | lowercase kebab-case, unique, matches the directory name |
 | `module.version` | yes | semver |
 | `ui.tabs[].icon` | no | a name from the list below; another one shows a puzzle piece |
-| `ui.tabs[].group` | no | heading in the menu; `main` comes first, the others in alphabetical order |
+| `ui.tabs[].group` | no | heading in the menu; `main` comes first, the others in alphabetical order. `instance` puts the tab above the Inbox, for tools about the whole instance (a core before 1.2 shows it as a heading like any other) |
 | `module.api` | yes | module API major; the core refuses an unknown major |
 | `module.sdk` | yes | SDK version range. Caret ranges (`^1.0`) are accepted and translated to PEP 440 |
 | `entry.runtime` | yes | `python` (in-process) or `container` |

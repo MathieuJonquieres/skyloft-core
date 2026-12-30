@@ -2,10 +2,11 @@ import { api, getTheme, setTheme, subscribe } from '@skyloft/sdk';
 import { closeDrawer, drawIcons, startMenu } from './menu.f49075d4.js';
 import { watchUnread } from './notifications.6b9d50a9.js';
 import { probeOnline, startPwa } from './pwa.d64b2f5e.js';
-import { loadTabs, mountTab, renderNav, renderTiles, showBadges } from './tabs.a11fbb30.js';
+import { loadTabs, mountTab, renderNav, renderTiles, showBadges } from './tabs.5e55a05d.js';
 
 const app = document.querySelector('#app');
 const nav = document.querySelector('[data-tabs]');
+const tools = document.querySelector('[data-tools]');
 const home = document.querySelector('[data-home]');
 const status = document.querySelector('[data-status]');
 const operatorLinks = document.querySelectorAll('[data-system], [data-settings]');
@@ -55,7 +56,7 @@ async function refreshTabs() {
   } catch {
     tabs = [];
   }
-  renderNav(nav, tabs);
+  renderNav(nav, tools, tabs);
   renderTiles(document.querySelector('[data-tiles]'), tabs, principal);
   for (const link of operatorLinks) link.hidden = !OPERATORS.has(principal?.role);
   await refreshBadges();
@@ -63,7 +64,7 @@ async function refreshTabs() {
 
 async function refreshBadges() {
   try {
-    showBadges(nav, (await api.get('/api/shell/badges')).badges);
+    showBadges((await api.get('/api/shell/badges')).badges);
   } catch {
     // The menu works without its counters.
   }

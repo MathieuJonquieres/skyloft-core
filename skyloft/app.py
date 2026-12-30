@@ -142,6 +142,7 @@ def create_app(
         authorizer.grant(
             {
                 "core:modules.update": Role.ADMIN,
+                "core:modules.install": Role.ADMIN,
                 NOTIFY_PERMISSION: Role.GUEST,
                 OWN_JOBS: Role.GUEST,
                 "core:instance.update": Role.ADMIN,
@@ -206,7 +207,9 @@ def create_app(
         scheduler.start()
         background.start()
         release = asyncio.create_task(_release_loop(notifications), name="skyloft-quiet-hours")
-        upkeep = Upkeep(settings.state_root, settings.backup_root, settings_registry, notifications)
+        upkeep = Upkeep(
+            settings.state_root, settings.backup_root, settings_registry, notifications, contracts
+        )
         keep = asyncio.create_task(_upkeep_loop(upkeep), name="skyloft-upkeep")
         watch = asyncio.create_task(_watch_containers(loader, registry), name="skyloft-health")
         try:
