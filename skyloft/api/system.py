@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -156,17 +155,12 @@ def _installer(request: Request):
     )
 
 
-# Two changes at once would race on the lock file. The restart waits for both: the server
-# finishes the requests it is answering before it stops.
-_changing = threading.Lock()
-
-
 def _lifecycle(request: Request, action, what: str) -> dict[str, object]:
     from skyloft.core.errors import ApiError, SkyloftError
-    from skyloft.core.restart import request_restart
+    from skyloft.core.restart import changing, request_restart
 
     try:
-        with _changing:
+        with changing:
             report = action(_installer(request))
     except SkyloftError as exc:
         message, _, hint = str(exc).partition("\n  hint: ")
@@ -282,12 +276,12 @@ def install_module(request: Request, module_id: str, body: UpdateRequest) -> dic
 def uninstall_module(request: Request, module_id: str) -> dict[str, object]:
     """Remove the code; the data stays. Deleting it too stays on the server (`--purge`)."""
     from skyloft.core.install import uninstall
-    from skyloft.core.restart import request_restart
+    from skyloft.core.restart import changing, request_restart
 
     _known_id(module_id)
     settings = request.app.state.skyloft.settings
     try:
-        with _changing:
+        with changing:
             report = uninstall(
                 module_id,
                 modules_root=settings.modules_root,

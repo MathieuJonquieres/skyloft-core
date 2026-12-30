@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -36,6 +42,7 @@ def shop(tmp_path: Path, monkeypatch):
     """A registry on disk, a home that trusts one key, and how to publish to the first."""
     monkeypatch.delenv("INVOCATION_ID", raising=False)
     monkeypatch.delenv("SKYLOFT_SUPERVISED", raising=False)
+    monkeypatch.delenv("SKYLOFT_HOST_ROOT", raising=False)
     home, registry = tmp_path / "home", tmp_path / "registry"
     (home / "modules").mkdir(parents=True)
     known, stranger = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
@@ -174,6 +181,38 @@ def test_an_unreachable_registry_still_shows_what_is_installed(shop) -> None:
     assert "registry" in body["problem"] and body["restart_required"] is None
     (mine,) = body["modules"]
     assert (mine["id"], mine["installed"], mine["version"]) == ("mine", "0.1.0", None)
+
+
+def test_the_deployed_core_restarts_even_with_a_page_open(tmp_path: Path) -> None:
+    """Under `skyloft start`: the process ends by itself, the container starts it again."""
+    write_module(tmp_path / "modules", "notes", manifest("notes"))
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = os.environ | {"SKYLOFT_HOME": str(tmp_path), "SKYLOFT_HOST_ROOT": str(tmp_path)}
+    core = subprocess.Popen(
+        [sys.executable, "-m", "skyloft", "serve", "--port", str(port)],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )  # fmt: skip
+    url = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                urllib.request.urlopen(url + "/api/health", timeout=2).close()
+                break
+            except OSError:
+                assert time.monotonic() < deadline and core.poll() is None
+                time.sleep(0.1)
+        page = urllib.request.urlopen(url + "/api/events?plain=true", timeout=30)
+        remove = urllib.request.Request(url + "/api/system/modules/notes", method="DELETE")
+        with urllib.request.urlopen(remove, timeout=10) as answer:
+            assert json.load(answer)["restart"] == "restarting"
+        core.wait(timeout=15)
+        page.close()
+    finally:
+        core.kill()
+        core.wait()
 
 
 def test_an_instance_tab_sits_above_the_inbox(tmp_path: Path) -> None:

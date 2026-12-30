@@ -51,6 +51,8 @@ def _echo_json(data: object) -> None:
 
 ANY = ("0.0.0.0", "::")  # in the container, or a VM: the core still refuses public visitors
 JsonOption = typer.Option(False, "--json", help="Machine-readable output")
+# How long a stop waits for the answers being sent; docker stop would kill after 10 s.
+GRACEFUL_STOP_S = 3
 
 
 @app.command("doctor", rich_help_panel="Instance")
@@ -586,6 +588,8 @@ def serve(
         reload=reload,
         log_level=settings.log_level,
         proxy_headers=False,  # the core's own middleware reads them, from trusted proxies
+        # An open page keeps a live connection for ever: a stop or a restart does not wait it out.
+        timeout_graceful_shutdown=GRACEFUL_STOP_S,
     )
 
 

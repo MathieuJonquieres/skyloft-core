@@ -10,6 +10,9 @@ module that works keeps working.
 - Modules can be listed, installed and removed through the API by an admin
   (`/api/system/registry`, `/api/system/modules/{id}`): signed ones only, by a key the server
   already trusts. A removed module keeps its data.
+- After a module changes from the browser, a core started by `skyloft start` restarts by itself;
+  it waited for a restart by hand. An open page no longer holds the stop back.
+- Two modules doing the same job: the second one is refused before it is installed.
 - A tab in the `instance` group sits above the Inbox.
 
 ## 1.1.0
