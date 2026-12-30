@@ -4,6 +4,8 @@ One pass every quarter of an hour, off the event loop:
 
 - a snapshot when the latest one is a day old, then the automatic ones beyond
   ``backup_keep`` are deleted. Snapshots taken by hand or before an update are never touched;
+- the newest snapshot is handed to the module providing ``backup.target``, if one is
+  installed, and again an hour later when that fails;
 - a notification to the owner when that fails, when no backup was restored for
   ``restore_test_days``, and when a secret expires within ``secret_expiry_warning_days``.
   The same message waits a week before it is repeated.
@@ -23,12 +25,14 @@ from skyloft.core.authz import TRUSTED_PRINCIPAL
 from skyloft.core.backup import (
     AUTOMATIC,
     last_snapshot,
+    list_snapshots,
     meta_get,
     meta_set,
     prune,
     restore_test_due,
     snapshot,
 )
+from skyloft.core.contracts import ContractRegistry
 from skyloft.core.notifications import CoreNotifications
 from skyloft.core.secrets import expiring_secrets
 from skyloft.core.settings import INSTANCE, SettingsRegistry
@@ -37,6 +41,8 @@ log = logging.getLogger(__name__)
 
 BACKUP_EVERY = timedelta(days=1)
 REPEAT_AFTER = timedelta(days=7)
+COPY_AGAIN = timedelta(hours=1)
+COPIED = "backup.copied"  # name of the last snapshot the backup target took
 TOLD = "upkeep.told"  # message key → when it was last sent
 
 
@@ -47,16 +53,20 @@ class Upkeep:
         backup_root: Path,
         settings: SettingsRegistry,
         notifications: CoreNotifications,
+        contracts: ContractRegistry | None = None,
     ) -> None:
         self.state_root = state_root
         self.backup_root = backup_root
         self.settings = settings
         self.notifications = notifications
+        self.contracts = contracts
+        self._copy_after: datetime | None = None
 
     def run(self, now: datetime | None = None) -> None:
         now = now or datetime.now(UTC)
         values = self.settings.get(INSTANCE)
         self._backup(values["backup_keep"], now)
+        self._copy(now)
         self._restore_reminder(timedelta(days=values["restore_test_days"]), now)
         self._secrets(timedelta(days=values["secret_expiry_warning_days"]), now)
 
@@ -75,6 +85,33 @@ class Upkeep:
             return
         self._forget("backup")
         log.info("backup: daily snapshot %s, %d old one(s) removed", made.id, len(removed))
+
+    def _copy(self, now: datetime) -> None:
+        """Hand the newest snapshot to the module that keeps copies off this machine."""
+        if self.contracts is None or self.contracts.provider_of("backup.target") is None:
+            return
+        if self._copy_after and now < self._copy_after:
+            return
+        snapshots = list_snapshots(self.backup_root)
+        if not snapshots or snapshots[-1].name == meta_get(self.state_root, COPIED):
+            return
+        try:
+            self.contracts.resolve("backup.target").put(snapshots[-1])
+        except Exception as exc:  # no network, target full, a module's bug: say it, try again
+            log.warning("backup: %s was not copied: %s", snapshots[-1].name, exc)
+            self._copy_after = now + COPY_AGAIN
+            self._tell(
+                "backup-copy",
+                "The backup was not copied off this machine",
+                str(exc),
+                now,
+                level="warning",
+            )
+            return
+        self._copy_after = None
+        meta_set(self.state_root, COPIED, snapshots[-1].name)
+        self._forget("backup-copy")
+        log.info("backup: %s copied to the backup target", snapshots[-1].name)
 
     def _restore_reminder(self, period: timedelta, now: datetime) -> None:
         if last_snapshot(self.state_root) and restore_test_due(self.state_root, period, now):
