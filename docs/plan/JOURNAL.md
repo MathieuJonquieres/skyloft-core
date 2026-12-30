@@ -933,3 +933,7 @@ Long details live here, never in the step headings. One section per step, same i
   already had; only then uv installs the wheel of the same release for the command, and the new
   command runs `start`. A clone's `skyloft:local` image has no next release, so the published
   one takes over. Proved on the VM from a clone marked 0.9.9 to the real 1.0.0.
+- 1.2.0: modules from the browser and several at once. `skyloft/core/shelf.py` turns what was
+  asked into one plan (each module once, required ones first), and the command and the API both
+  apply it, all or nothing. Found on the VM, both in 1.1.0: under Docker the core did not restart
+  by itself after a module change, and uv had no writable cache inside the container.
