@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -225,3 +227,19 @@ def test_cli_install(tmp_path: Path, key, monkeypatch) -> None:
     assert done.exit_code == 0, done.output
     assert "installed demo 0.1.0 (community" in done.output
     assert runner.invoke(cli, ["lock", "--check"]).exit_code == 0
+
+
+@pytest.mark.skipif(not shutil.which("uv") or os.getuid() == 0, reason="needs uv, not root")
+def test_dependencies_install_without_a_home(tmp_path: Path, monkeypatch) -> None:
+    """The core's container: a user id with no home to keep uv's cache in."""
+    from skyloft.core.errors import SkyloftError
+    from skyloft.core.install import build_venv
+
+    closed = tmp_path / "home"
+    closed.mkdir(mode=0o500)
+    monkeypatch.setenv("HOME", str(closed))
+    for name in ("XDG_CACHE_HOME", "UV_CACHE_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(SkyloftError, match=r"dependency install failed: .*nowhere"):
+        build_venv(tmp_path / "venv", [str(tmp_path / "nowhere-1.0-py3-none-any.whl")])
+    assert (tmp_path / "venv" / "pyvenv.cfg").is_file()  # that far without a cache

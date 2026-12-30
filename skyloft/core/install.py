@@ -76,24 +76,34 @@ def site_packages(venv: Path) -> Path:
     return venv / relative
 
 
+def _installer_env() -> dict[str, str]:
+    """In the core's container the user has no home: uv would fail to create its cache."""
+    env = dict(os.environ)
+    home = Path(env.get("XDG_CACHE_HOME") or env.get("HOME") or "/")
+    if "UV_CACHE_DIR" not in env and not os.access(home, os.W_OK):
+        env["UV_NO_CACHE"] = "1"
+    return env
+
+
 def build_venv(venv: Path, requirements: list[str]) -> None:
     """``uv`` when present (fast, cached), otherwise ``venv`` + ``pip``."""
     uv = shutil.which("uv")
+    if uv:
+        create = [uv, "venv", "--quiet", "--python", sys.executable, str(venv)]
+        fill = [uv, "pip", "install", "--quiet", "--python", str(venv)]
+    else:
+        python = venv / ("Scripts" if os.name == "nt" else "bin") / "python"
+        create = [sys.executable, "-m", "venv", str(venv)]
+        fill = [str(python), "-m", "pip", "install", "--quiet"]
     try:
-        if uv:
+        for command in (create, [*fill, *requirements]):
             subprocess.run(
-                [uv, "venv", "--quiet", "--python", sys.executable, str(venv)], check=True
+                command, check=True, capture_output=True, text=True, env=_installer_env()
             )
-            subprocess.run(
-                [uv, "pip", "install", "--quiet", "--python", str(venv), *requirements], check=True
-            )
-        else:
-            subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-            python = venv / ("Scripts" if os.name == "nt" else "bin") / "python"
-            subprocess.run(
-                [str(python), "-m", "pip", "install", "--quiet", *requirements], check=True
-            )
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except subprocess.CalledProcessError as exc:
+        said = " ".join((exc.stderr or "").split())[-500:]
+        raise SkyloftError(f"dependency install failed: {said or exc}") from None
+    except OSError as exc:
         raise SkyloftError(f"dependency install failed ({exc})") from None
 
 
