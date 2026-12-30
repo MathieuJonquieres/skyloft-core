@@ -1,0 +1,200 @@
+"""Install and remove modules from the shell: an admin, signed modules, known keys only."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi.testclient import TestClient
+
+from skyloft.app import create_app
+from skyloft.core.artifacts import Keyring, add_trusted_key, encode_public, pack, publish
+from skyloft.core.authz import Principal, Role
+from skyloft.core.lockfile import Lockfile
+from tests.browser import browser_page, live_server
+from tests.helpers import BACKEND_OK, MINIMAL, settings_for, write_module
+
+PROVIDES = """
+[provides]
+contracts = ["files.storage@1.0"]
+"""
+REQUIRES = """
+[requires]
+contracts = ["files.storage@^1.0", "services.registry"]
+"""
+
+
+def manifest(module_id: str, extra: str = "", version: str = "0.1.0") -> str:
+    text = MINIMAL.replace('"demo"', f'"{module_id}"').replace('"0.1.0"', f'"{version}"')
+    return text + extra
+
+
+@pytest.fixture
+def shop(tmp_path: Path, monkeypatch):
+    """A registry on disk, a home that trusts one key, and how to publish to the first."""
+    monkeypatch.delenv("INVOCATION_ID", raising=False)
+    monkeypatch.delenv("SKYLOFT_SUPERVISED", raising=False)
+    home, registry = tmp_path / "home", tmp_path / "registry"
+    (home / "modules").mkdir(parents=True)
+    known, stranger = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+    add_trusted_key(home / "trust.toml", "me", encode_public(known.public_key()))
+    ring = Keyring()
+    for key in (known, stranger):
+        ring.add(key.public_key(), "community", "any")
+    count = iter(range(1000))
+
+    def put(module_id: str, extra: str = "", *, version="0.1.0", key=known):
+        source = write_module(
+            tmp_path / f"src{next(count)}", module_id, manifest(module_id, extra, version),
+            BACKEND_OK.replace("demo:read", f"{module_id}:read"),
+        )  # fmt: skip
+        publish(pack(source, source / "dist", key), registry, ring, allow_unsigned=True)
+
+    def client(role: Role = Role.ADMIN) -> TestClient:
+        settings = settings_for(home, home / "modules")
+        settings.registry_url = (registry / "registry.json").as_uri()
+        who = Principal(id="ada", name="Ada", role=role, auth="test")
+        return TestClient(create_app(settings, principal_resolver=lambda _request: who))
+
+    put.stranger = stranger
+    return home, registry, put, client
+
+
+def install(http: TestClient, module_id: str, trust: str = "community"):
+    return http.post(f"/api/system/modules/{module_id}/install", json={"trust": trust})
+
+
+def test_the_registry_says_what_fits_and_what_is_missing(shop) -> None:
+    _, registry, put, client = shop
+    put("notes")
+    put("reader", REQUIRES)
+    put("odd", key=put.stranger)
+    put("plain", key=None)
+    assert install(client(), "notes").status_code == 201
+    put("notes", version="0.2.0")
+    put("disk")  # its contract is only in the index: enough to be suggested
+    index = json.loads((registry / "registry.json").read_text())
+    index["modules"]["disk"]["versions"]["0.1.0"]["provides"] = ["files.storage"]
+    index["modules"]["broken"] = {"versions": {"nope": {}}}
+    # An index written before 1.2 has no words for its modules.
+    old = index["modules"]["plain"]["versions"]["0.1.0"]
+    for key in ("name", "description", "provides", "requires", "signer"):
+        del old[key]
+    (registry / "registry.json").write_text(json.dumps(index))
+
+    body = client().get("/api/system/registry").json()
+    found = {m["id"]: m for m in body["modules"]}
+    assert sorted(found) == ["disk", "notes", "odd", "plain", "reader"]
+    assert found["notes"] == {
+        "id": "notes", "name": "Demo", "description": "Test module.", "version": "0.2.0",
+        "installed": "0.1.0", "update": True, "trust": "community",
+        "signer": found["notes"]["signer"], "needs": {}, "conflicts": [], "health": "ok", "previous": False,
+    }  # fmt: skip
+    # The core's own contract is not missing.
+    assert found["reader"]["needs"] == {"files.storage": ["disk"]}
+    assert found["odd"]["trust"] is None and found["odd"]["signer"]
+    assert found["plain"]["name"] == "plain" and found["plain"]["trust"] is None
+
+
+def test_install_then_remove_keeps_the_data(shop) -> None:
+    home, _, put, client = shop
+    put("notes")
+    http = client()
+    body = install(http, "notes").json()
+    assert (body["module"], body["restart"]) == ("notes", "restart_required")
+    assert "notes" in Lockfile.load(home / "skyloft.lock").modules
+    loaded = client().get("/api/system/registry").json()["modules"]  # after the restart
+    assert [(m["installed"], m["health"]) for m in loaded] == [("0.1.0", "ok")]
+
+    state = home / "state" / "modules" / "notes"
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "kept.txt").write_text("mine")
+    http = client()
+    assert http.delete("/api/system/modules/notes").status_code == 200
+    assert not (home / "modules" / "notes").exists()
+    assert "notes" not in Lockfile.load(home / "skyloft.lock").modules
+    assert (state / "kept.txt").read_text() == "mine"
+    assert http.delete("/api/system/modules/notes").status_code == 409
+
+
+def test_what_is_refused(shop) -> None:
+    home, _, put, client = shop
+    put("notes")
+    put("odd", key=put.stranger)
+    put("plain", key=None)
+    http = client()
+    for module_id, trust, why in (
+        ("notes", "official", "not allowed"),
+        ("odd", "community", "does not match any trusted key"),
+        ("plain", "community", "not signed"),
+        ("ghost", "community", "no module 'ghost'"),
+    ):
+        answer = install(http, module_id, trust)
+        assert answer.status_code == 409 and why in answer.json()["message"], module_id
+    # A path is for the command line, never for the browser.
+    assert install(http, "x.tar.gz").status_code == 422
+    assert http.delete("/api/system/modules/.previous").status_code == 422
+    assert list((home / "modules").iterdir()) == []
+
+
+def test_a_module_others_need_stays(shop) -> None:
+    home, _, _, client = shop
+    source = write_module(home / "modules", "disk", manifest("disk", PROVIDES))
+    write_module(home / "modules", "reader", manifest("reader", REQUIRES))
+    answer = client().delete("/api/system/modules/disk")
+    assert answer.status_code == 409 and "reader" in answer.json()["message"]
+    assert source.is_dir()
+
+
+def test_two_modules_never_do_the_same_job(shop) -> None:
+    home, _, put, client = shop
+    write_module(home / "modules", "disk", manifest("disk", PROVIDES))
+    put("cloud", PROVIDES.replace("[provides]", 'provider = "backend.main:files"\n\n[provides]'))
+    listed = client().get("/api/system/registry").json()["modules"]
+    assert {m["id"]: m["conflicts"] for m in listed} == {"cloud": ["disk"], "disk": []}
+    answer = install(client(), "cloud")
+    assert answer.status_code == 409 and "same job as disk" in answer.json()["message"]
+
+
+def test_members_neither_see_nor_change(shop) -> None:
+    _, _, put, client = shop
+    put("notes")
+    http = client(Role.MEMBER)
+    assert http.get("/api/system/registry").status_code == 403
+    assert install(http, "notes").status_code == 403
+    assert http.delete("/api/system/modules/notes").status_code == 403
+
+
+def test_an_unreachable_registry_still_shows_what_is_installed(shop) -> None:
+    home, _, _, client = shop
+    write_module(home / "modules", "mine", manifest("mine"))
+    body = client().get("/api/system/registry").json()
+    assert "registry" in body["problem"] and body["restart_required"] is None
+    (mine,) = body["modules"]
+    assert (mine["id"], mine["installed"], mine["version"]) == ("mine", "0.1.0", None)
+
+
+def test_an_instance_tab_sits_above_the_inbox(tmp_path: Path) -> None:
+    root = tmp_path / "modules"
+    ui = (
+        '\n[ui]\nentry = "ui/dist/index.js"\nshared = ["react", "react-dom", "@skyloft/sdk"]\n'
+        'tabs = [{ id = "main", label = "Notes" }, '
+        '{ id = "all", label = "Everything", group = "instance" }]\n'
+    )
+    path = write_module(root, "notes", manifest("notes", ui))
+    (path / "ui" / "dist").mkdir(parents=True)
+    (path / "ui" / "dist" / "index.js").write_text(
+        "import { createElement } from 'react';\n"
+        "export default ({ tab }) => createElement('p', { id: 'it' }, tab);\n"
+    )
+    with live_server(create_app(settings_for(tmp_path, root))) as url, browser_page() as page:
+        page.goto(url + "/")
+        page.wait_for_selector("[data-tools] a[data-tab='notes:all']")
+        assert page.locator("[data-tabs] a").all_inner_texts() == ["Notes"]
+        links = [t.strip() for t in page.locator("[data-tools] a").all_inner_texts()]
+        assert links == ["Everything", "Inbox", "System", "Settings"]
+        page.click("[data-tools] a[data-tab='notes:all']")
+        page.wait_for_selector("#it")
+        assert page.locator("[data-tools] a[aria-current]").count() == 1

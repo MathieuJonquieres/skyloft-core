@@ -377,7 +377,8 @@ class Release:
 class RegistryClient:
     """``registry.json`` → releases; artifacts cached by sha256, so a re-install is offline.
 
-    Format: ``{"modules": {"<id>": {"versions": {"<v>": {"url", "sha256", "sdk"}}}}}``.
+    Format: ``{"modules": {"<id>": {"versions": {"<v>": {"url", "sha256", "sdk"}}}}}``, plus
+    ``name``, ``description``, ``provides``, ``requires`` and ``signer`` (key id) for display.
     A relative ``url`` is resolved against the registry URL.
     """
 
@@ -408,6 +409,9 @@ class RegistryClient:
         entry = (self.index().get("modules") or {}).get(module_id)
         if not entry:
             raise ArtifactError(self.url, f"no module '{module_id}' in the registry")
+        return self._releases(module_id, entry)
+
+    def _releases(self, module_id: str, entry: dict) -> list[Release]:
         base = self.url.rsplit("/", 1)[0]
         out = []
         for version, info in (entry.get("versions") or {}).items():
@@ -417,14 +421,21 @@ class RegistryClient:
 
     def resolve(self, module_id: str, version: str | None = None) -> Release:
         """The newest release whose SDK range accepts this core (or exactly ``version``)."""
-        candidates = self.releases(module_id)
+        entry = (self.index().get("modules") or {}).get(module_id)
+        if not entry:
+            raise ArtifactError(self.url, f"no module '{module_id}' in the registry")
         if version is not None:
-            for release in candidates:
+            for release in self._releases(module_id, entry):
                 if release.version == version:
                     return release
             raise ArtifactError(self.url, f"{module_id}: no version {version} in the registry")
+        return self._newest(module_id, entry)
+
+    def _newest(self, module_id: str, entry: dict) -> Release:
         compatible = [
-            r for r in candidates if Version(SDK_VERSION) in SpecifierSet(normalize_sdk(r.sdk))
+            r
+            for r in self._releases(module_id, entry)
+            if Version(SDK_VERSION) in SpecifierSet(normalize_sdk(r.sdk))
         ]
         if not compatible:
             raise ArtifactError(
@@ -432,6 +443,33 @@ class RegistryClient:
                 "upgrade Skyloft, or pin an older module version",
             )  # fmt: skip
         return compatible[-1]
+
+    def catalog(self) -> list[dict]:
+        """Every module with a release for this core: its newest one and what it says of itself.
+
+        The words come from the index, which is not signed: they are for display. What gets
+        installed is decided by ``verify_artifact`` alone.
+        """
+        modules = self.index().get("modules")
+        out = []
+        for module_id in sorted(modules if isinstance(modules, dict) else {}):
+            try:
+                release = self._newest(module_id, modules[module_id])
+            except (ArtifactError, AttributeError, KeyError, TypeError, ValueError):
+                continue  # one broken entry, or none for this core: the others still show
+            entry = modules[module_id]["versions"][release.version]
+            out.append(
+                {
+                    "id": module_id,
+                    "version": release.version,
+                    "name": str(entry.get("name") or module_id),
+                    "description": str(entry.get("description") or ""),
+                    "provides": [str(c) for c in entry.get("provides") or []],
+                    "requires": [str(c) for c in entry.get("requires") or []],
+                    "signer": str(entry["signer"]) if entry.get("signer") else None,
+                }
+            )
+        return out
 
     def download(self, release: Release) -> Path:
         target = self.cache_dir / "artifacts" / f"{release.sha256}.tar.gz"
@@ -490,6 +528,11 @@ def publish(
         "url": relative,
         "sha256": verified.sha256,
         "sdk": manifest.module.sdk,
+        "name": manifest.module.name,
+        "description": manifest.module.description,
+        "provides": list(manifest.provides.contracts),
+        "requires": list(manifest.requires.contracts),
+        "signer": verified.signer,
     }
     index.setdefault("format", 1)
     partial = index_path.with_suffix(".partial")

@@ -182,7 +182,7 @@ class Installer:
         except (ArtifactError, OSError) as exc:
             raise InstallError("resolve", str(exc)) from None
 
-    def _installed_provides(self) -> dict[str, tuple[str, str]]:
+    def installed_provides(self) -> dict[str, tuple[str, str]]:
         """contract → (provider module, version) over what is installed, the core included."""
         provided: dict[str, tuple[str, str]] = {
             spec.name: ("core", spec.version)
@@ -207,7 +207,14 @@ class Installer:
                 f"{manifest.id} needs SDK {manifest.module.sdk}, this core has {SDK_VERSION}",
                 "install an older module version, or upgrade Skyloft",
             )
-        provided = self._installed_provides()
+        provided = self.installed_provides()
+        # One provider per contract: the core would refuse the second one when it starts.
+        taken = sorted({provided[c][0] for c in manifest.provides.contracts if c in provided})
+        if taken:
+            raise InstallError(
+                "validate", f"{manifest.id} does the same job as {', '.join(taken)}",
+                f"remove it first: skyloft module uninstall {taken[0]}",
+            )  # fmt: skip
         missing = sorted(set(manifest.requires.contracts) - set(provided))
         if missing:
             raise InstallError(
@@ -232,7 +239,9 @@ class Installer:
         version: str | None = None,
         allow: frozenset[str] = frozenset({"official"}),
         dry_run: bool = False,
+        signed: bool = False,
     ) -> InstallReport:
+        """``signed``: refuse an unsigned artifact, even where ``allow`` has community."""
         artifact, expected, provenance = self._fetch(source, version)
         try:
             verified = verify_artifact(
@@ -240,6 +249,11 @@ class Installer:
             )
         except ArtifactError as exc:
             raise InstallError("verify", str(exc)) from None
+        if signed and verified.signer is None:
+            raise InstallError(
+                "verify", f"{verified.manifest.id} is not signed",
+                "from the browser, a module must be signed by a key this server trusts",
+            )  # fmt: skip
         self._check(verified)
         manifest = verified.manifest
         report = InstallReport(manifest.id, manifest.version, verified.trust, provenance)
@@ -321,6 +335,9 @@ class Installer:
 
     def _previous_dir(self, module_id: str) -> Path:
         return self.modules_root / PREVIOUS_DIR / module_id
+
+    def has_previous(self, module_id: str) -> bool:
+        return self._previous_dir(module_id).is_dir()
 
     def update(
         self,

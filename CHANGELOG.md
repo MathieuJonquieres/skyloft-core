@@ -3,6 +3,15 @@
 Versions follow the [compatibility policy](docs/guides/compatibility.md): within 1.x, a
 module that works keeps working.
 
+## Unreleased
+
+- The daily backup is also handed to the module that keeps copies elsewhere.
+- A module may require a contract the core itself provides.
+- Modules can be listed, installed and removed through the API by an admin
+  (`/api/system/registry`, `/api/system/modules/{id}`): signed ones only, by a key the server
+  already trusts. A removed module keeps its data.
+- A tab in the `instance` group sits above the Inbox.
+
 ## 1.1.0
 
 - `skyloft update` alone installs the latest release: it shows what changes, asks, updates the

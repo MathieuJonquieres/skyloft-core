@@ -142,6 +142,7 @@ def create_app(
         authorizer.grant(
             {
                 "core:modules.update": Role.ADMIN,
+                "core:modules.install": Role.ADMIN,
                 NOTIFY_PERMISSION: Role.GUEST,
                 OWN_JOBS: Role.GUEST,
                 "core:instance.update": Role.ADMIN,

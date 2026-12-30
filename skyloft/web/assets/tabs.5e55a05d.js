@@ -15,11 +15,35 @@ export function tabHref(tab) {
   return `#/m/${tab.module}/${tab.tab}`;
 }
 
-export function renderNav(nav, tabs) {
+// Tabs of the "instance" group sit with the instance's own pages, above the Inbox.
+const INSTANCE = 'instance';
+
+function navLink(tab) {
+  const link = document.createElement('a');
+  const label = document.createElement('span');
+  label.className = 'sky-label';
+  label.textContent = tab.label;
+  link.dataset.tab = tab.id;
+  const badge = document.createElement('span');
+  badge.dataset.badge = '';
+  badge.hidden = true;
+  link.append(icon(tab.icon), label, badge);
+  if (tab.allowed) {
+    link.href = tabHref(tab);
+  } else {
+    link.setAttribute('aria-disabled', 'true');
+    link.title = `Needs the ${tab.audience} role`;
+  }
+  return link;
+}
+
+export function renderNav(nav, tools, tabs) {
+  for (const old of tools.querySelectorAll('a[data-tab]')) old.remove();
+  tools.prepend(...tabs.filter((tab) => tab.group === INSTANCE).map(navLink));
   nav.replaceChildren();
   let group = null;
   let list = null;
-  for (const tab of tabs) {
+  for (const tab of tabs.filter((t) => t.group !== INSTANCE)) {
     if (tab.group !== group) {
       group = tab.group;
       list = document.createElement('details');
@@ -32,22 +56,7 @@ export function renderNav(nav, tabs) {
       list.append(heading);
       nav.append(list);
     }
-    const link = document.createElement('a');
-    const label = document.createElement('span');
-    label.className = 'sky-label';
-    label.textContent = tab.label;
-    link.dataset.tab = tab.id;
-    const badge = document.createElement('span');
-    badge.dataset.badge = '';
-    badge.hidden = true;
-    link.append(icon(tab.icon), label, badge);
-    if (tab.allowed) {
-      link.href = tabHref(tab);
-    } else {
-      link.setAttribute('aria-disabled', 'true');
-      link.title = `Needs the ${tab.audience} role`;
-    }
-    list.append(link);
+    list.append(navLink(tab));
   }
 }
 
@@ -78,8 +87,8 @@ export function renderTiles(place, tabs, principal) {
 }
 
 // { 'runner:main': 3 } → a counter next to the tab; a tab that is absent has none.
-export function showBadges(nav, badges) {
-  for (const link of nav.querySelectorAll('a[data-tab]')) {
+export function showBadges(badges) {
+  for (const link of document.querySelectorAll('a[data-tab]')) {
     const count = badges[link.dataset.tab] ?? 0;
     const badge = link.querySelector('[data-badge]');
     badge.hidden = count === 0;

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 from skyloft import MODULE_API, SDK_VERSION, __version__
 from skyloft.core.authz import permission
 from skyloft.core.errors import ApiError, SkyloftError
+from skyloft.core.manifest import KEBAB
 
 router = APIRouter(tags=["system"])
 
@@ -154,12 +156,18 @@ def _installer(request: Request):
     )
 
 
+# Two changes at once would race on the lock file. The restart waits for both: the server
+# finishes the requests it is answering before it stops.
+_changing = threading.Lock()
+
+
 def _lifecycle(request: Request, action, what: str) -> dict[str, object]:
     from skyloft.core.errors import ApiError, SkyloftError
     from skyloft.core.restart import request_restart
 
     try:
-        report = action(_installer(request))
+        with _changing:
+            report = action(_installer(request))
     except SkyloftError as exc:
         message, _, hint = str(exc).partition("\n  hint: ")
         raise ApiError(409, "lifecycle_failed", message, hint=hint or None) from None
@@ -179,6 +187,119 @@ def update_module(request: Request, module_id: str, body: UpdateRequest) -> dict
         lambda inst: inst.update(module_id, version=body.version, allow=allow),
         "updated",
     )
+
+
+def _known_id(module_id: str) -> str:
+    # The installer also takes file paths; from the browser, only a registry id.
+    if not KEBAB.fullmatch(module_id):
+        raise ApiError(422, "invalid_module", f"'{module_id[:80]}' is not a module id")
+    return module_id
+
+
+@router.get("/registry")
+@permission("core:modules.install")
+def list_registry(request: Request) -> dict[str, object]:
+    """What is installed and what the registry offers this core, in one list."""
+    from packaging.version import Version
+
+    runtime = request.app.state.skyloft
+    installer = _installer(request)
+    problem = None
+    try:
+        catalog = installer.registry.catalog()
+    except (SkyloftError, OSError) as exc:  # what is installed can still be managed
+        catalog, problem = [], str(exc).partition("\n  hint: ")[0]
+    installed = {m.module_id: m for m in runtime.registry.all()}
+    offered = {item["id"] for item in catalog}
+    provided = installer.installed_provides()
+    levels = {kid: level for kid, (_, level, _name) in installer.keyring.keys.items()}
+    modules = []
+    for item in catalog:
+        current = installed[item["id"]].version if item["id"] in installed else None
+        modules.append(
+            {
+                **{key: item[key] for key in ("id", "name", "description", "version", "signer")},
+                "installed": current,
+                "update": bool(current) and Version(item["version"]) > Version(current),
+                # None: unsigned, by a key this server does not know, or the index is silent.
+                "trust": levels.get(item["signer"]),
+                # A contract nothing installed provides → the modules that would.
+                "needs": {
+                    contract: [m["id"] for m in catalog if contract in m["provides"]]
+                    for contract in item["requires"]
+                    if contract not in provided
+                },
+                # Only one module may do a job: the installed ones to remove first.
+                "conflicts": sorted(
+                    {provided[c][0] for c in item["provides"] if c in provided} - {item["id"]}
+                ),
+            }
+        )
+    for module_id, module in installed.items():
+        if module_id not in offered:
+            about = module.manifest.module if module.manifest else None
+            modules.append(
+                {
+                    "id": module_id,
+                    "name": about.name if about else module_id,
+                    "description": about.description if about else "",
+                    "version": None,
+                    "signer": None,
+                    "installed": module.version or "?",
+                    "update": False,
+                    "trust": None,
+                    "needs": {},
+                    "conflicts": [],
+                }
+            )
+    for item in modules:
+        module = installed.get(item["id"])
+        item["health"] = module.health if module else None
+        item["previous"] = module is not None and installer.has_previous(item["id"])
+    return {
+        "url": installer.registry.url,
+        "problem": problem,
+        "restart_required": runtime.restart_required,
+        "modules": sorted(modules, key=lambda m: m["id"]),
+    }
+
+
+@router.post("/modules/{module_id}/install", status_code=201)
+@permission("core:modules.install")
+def install_module(request: Request, module_id: str, body: UpdateRequest) -> dict[str, object]:
+    """Install from the registry. Trusting a new key stays on the server (`trust add`)."""
+    _known_id(module_id)
+    allow = frozenset({"official"} if body.trust == "official" else {"official", "community"})
+    return _lifecycle(
+        request,
+        lambda inst: inst.install(module_id, version=body.version, allow=allow, signed=True),
+        "installed",
+    )
+
+
+@router.delete("/modules/{module_id}")
+@permission("core:modules.install")
+def uninstall_module(request: Request, module_id: str) -> dict[str, object]:
+    """Remove the code; the data stays. Deleting it too stays on the server (`--purge`)."""
+    from skyloft.core.install import uninstall
+    from skyloft.core.restart import request_restart
+
+    _known_id(module_id)
+    settings = request.app.state.skyloft.settings
+    try:
+        with _changing:
+            report = uninstall(
+                module_id,
+                modules_root=settings.modules_root,
+                state_root=settings.state_root,
+                lock_path=settings.lock_path,
+                cache_root=settings.cache_root,
+            )
+    except SkyloftError as exc:
+        message, _, hint = str(exc).partition("\n  hint: ")
+        raise ApiError(409, "lifecycle_failed", message, hint=hint or None) from None
+    restart = request_restart(request.app.state.skyloft, f"removed {module_id}")
+    return {"module": module_id, "kept_bytes": report.kept_bytes, "restart": restart}
 
 
 @router.post("/modules/{module_id}/rollback")
