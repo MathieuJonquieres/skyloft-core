@@ -44,12 +44,16 @@ from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 from skyloft import SDK_VERSION
+from skyloft.contracts import default_range, default_version, parse_ref
 from skyloft.core.errors import SkyloftError
 from skyloft.core.lockfile import SKIP_DIRS, SKIP_SUFFIXES
 from skyloft.core.manifest import ModuleManifest, normalize_sdk, parse_manifest_text
+from skyloft.core.shelf import Offer
 
 CHECKSUMS = "checksums.txt"
 SIGNATURE = "signature.ed25519"
+README = "README.md"
+MAX_README_BYTES = 200_000
 OFFICIAL_KEYS = Path(__file__).resolve().parents[1] / "trust" / "official.keys"
 Trust = Literal["official", "community"]
 MAX_ARTIFACT_BYTES = 256 * 1024**2
@@ -106,6 +110,8 @@ class Keyring:
 
     def add(self, public: Ed25519PublicKey, level: Trust, name: str) -> str:
         kid = key_id(public)
+        if kid in self.keys and self.keys[kid][1] == "official":
+            return kid  # trusting it again by hand does not make it less official
         self.keys[kid] = (public, level, name)
         return kid
 
@@ -374,11 +380,31 @@ class Release:
     sdk: str
 
 
+def _offer(release: Release, about: dict) -> Offer:
+    size, permissions = about.get("size"), about.get("permissions")
+    provides = [parse_ref(str(ref)) for ref in about.get("provides") or []]
+    requires = [parse_ref(str(ref)) for ref in about.get("requires") or []]
+    return Offer(
+        id=release.module,
+        name=str(about.get("name") or release.module),
+        description=str(about.get("description") or ""),
+        version=release.version,
+        provides={name: version or default_version(name) for name, version in provides},
+        requires={name: wanted or default_range(name) for name, wanted in requires},
+        signer=str(about["signer"]) if about.get("signer") else None,
+        license=str(about["license"]) if about.get("license") else None,
+        homepage=str(about["homepage"]) if about.get("homepage") else None,
+        size=size if isinstance(size, int) else None,
+        permissions=permissions if isinstance(permissions, dict) else {},
+    )
+
+
 class RegistryClient:
     """``registry.json`` → releases; artifacts cached by sha256, so a re-install is offline.
 
     Format: ``{"modules": {"<id>": {"versions": {"<v>": {"url", "sha256", "sdk"}}}}}``, plus
-    ``name``, ``description``, ``provides``, ``requires`` and ``signer`` (key id) for display.
+    what the module says of itself (name, description, contracts, permissions, ``signer``), for
+    display and to work out what it needs. ``<id>/README.md`` is the newest release's.
     A relative ``url`` is resolved against the registry URL.
     """
 
@@ -444,7 +470,7 @@ class RegistryClient:
             )  # fmt: skip
         return compatible[-1]
 
-    def catalog(self) -> list[dict]:
+    def catalog(self) -> list[Offer]:
         """Every module with a release for this core: its newest one and what it says of itself.
 
         The words come from the index, which is not signed: they are for display. What gets
@@ -457,19 +483,20 @@ class RegistryClient:
                 release = self._newest(module_id, modules[module_id])
             except (ArtifactError, AttributeError, KeyError, TypeError, ValueError):
                 continue  # one broken entry, or none for this core: the others still show
-            entry = modules[module_id]["versions"][release.version]
-            out.append(
-                {
-                    "id": module_id,
-                    "version": release.version,
-                    "name": str(entry.get("name") or module_id),
-                    "description": str(entry.get("description") or ""),
-                    "provides": [str(c) for c in entry.get("provides") or []],
-                    "requires": [str(c) for c in entry.get("requires") or []],
-                    "signer": str(entry["signer"]) if entry.get("signer") else None,
-                }
-            )
+            about = modules[module_id]["versions"][release.version]
+            try:
+                out.append(_offer(release, about))
+            except (AttributeError, TypeError, ValueError):
+                out.append(Offer(module_id, module_id, version=release.version))
         return out
+
+    def readme(self, module_id: str) -> str | None:
+        """The README the registry keeps next to a module; for display, like the index."""
+        try:
+            raw = self.fetch(f"{self.url.rsplit('/', 1)[0]}/{module_id}/{README}")
+        except OSError:
+            return None
+        return raw[:MAX_README_BYTES].decode("utf-8", "replace")
 
     def download(self, release: Release) -> Path:
         target = self.cache_dir / "artifacts" / f"{release.sha256}.tar.gz"
@@ -530,10 +557,16 @@ def publish(
         "sdk": manifest.module.sdk,
         "name": manifest.module.name,
         "description": manifest.module.description,
-        "provides": list(manifest.provides.contracts),
-        "requires": list(manifest.requires.contracts),
+        "license": manifest.module.license,
+        "homepage": manifest.module.homepage,
+        "size": target.stat().st_size,
+        "provides": [f"{name}@{v}" for name, v in manifest.provides.versions.items()],
+        "requires": [f"{name}@{v}" for name, v in manifest.requires.versions.items()],
+        "permissions": manifest.permissions.model_dump(exclude_defaults=True),
         "signer": verified.signer,
     }
+    if manifest.version == max(versions, key=Version) and README in verified.files:
+        (target.parent / README).write_bytes(verified.files[README])
     index.setdefault("format", 1)
     partial = index_path.with_suffix(".partial")
     partial.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")

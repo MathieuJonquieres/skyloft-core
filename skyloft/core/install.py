@@ -31,6 +31,8 @@ from skyloft import SDK_VERSION
 from skyloft.contracts import CONTRACTS
 from skyloft.contracts.base import ContractVersionMismatch, satisfies
 from skyloft.core.artifacts import (
+    MAX_README_BYTES,
+    README,
     ArtifactError,
     Keyring,
     RegistryClient,
@@ -42,6 +44,7 @@ from skyloft.core.db import MODULE_DB, migrate_module, module_state_dir
 from skyloft.core.errors import SkyloftError
 from skyloft.core.lockfile import LockEntry, Lockfile, entry_for
 from skyloft.core.manifest import ModuleManifest, load_manifest, normalize_sdk
+from skyloft.core.shelf import Offer
 
 STAGING_PREFIX = ".staging-"
 PREVIOUS_DIR = ".previous"  # modules/.previous/<id>/{code,state,lock.json}: one rollback step
@@ -332,6 +335,60 @@ class Installer:
         return report
 
     # -- update and rollback -------------------------------------------------
+
+    def install_all(
+        self, modules: list[str], *, allow: frozenset[str], signed: bool = False
+    ) -> list[InstallReport]:
+        """Install registry modules in this order, or none of them."""
+        done: list[InstallReport] = []
+        new_state = [m for m in modules if not module_state_dir(self.state_root, m).exists()]
+        try:
+            for module_id in modules:
+                done.append(self.install(module_id, allow=allow, signed=signed))
+        except InstallError:
+            for report in reversed(done):
+                uninstall(
+                    report.module,
+                    modules_root=self.modules_root,
+                    state_root=self.state_root,
+                    lock_path=self.lock_path,
+                )
+                if report.module in new_state:
+                    shutil.rmtree(
+                        module_state_dir(self.state_root, report.module), ignore_errors=True
+                    )
+            raise
+        return done
+
+    def offers(self) -> tuple[dict[str, Offer], str | None]:
+        """Everything installed or in the registry, and why the registry is missing."""
+        assert self.registry is not None
+        problem = None
+        try:
+            offers = {offer.id: offer for offer in self.registry.catalog()}
+        except (SkyloftError, OSError) as exc:  # what is installed can still be managed
+            offers, problem = {}, str(exc).partition("\n  hint: ")[0]
+        for offer in offers.values():
+            found = self.keyring.keys.get(offer.signer or "")
+            offer.trust = found[1] if found else None
+        for module_id, manifest in _installed(self.modules_root).items():
+            about = manifest.module
+            offer = offers.setdefault(module_id, Offer(module_id, about.name))
+            offer.installed = about.version
+            offer.description = offer.description or about.description
+            offer.license, offer.homepage = about.license, about.homepage
+            offer.permissions = manifest.permissions.model_dump(exclude_defaults=True)
+            # What runs here counts, not what its next release will say.
+            offer.provides = dict(manifest.provides.versions)
+            offer.requires = dict(manifest.requires.versions)
+        return offers, problem
+
+    def readme(self, module_id: str) -> str | None:
+        local = self.modules_root / module_id / README
+        found = self.registry.readme(module_id) if self.registry else None
+        if found is None and local.is_file():
+            found = local.read_bytes()[:MAX_README_BYTES].decode("utf-8", "replace")
+        return found
 
     def _previous_dir(self, module_id: str) -> Path:
         return self.modules_root / PREVIOUS_DIR / module_id

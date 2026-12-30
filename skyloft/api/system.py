@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
@@ -190,85 +190,154 @@ def _known_id(module_id: str) -> str:
     return module_id
 
 
+UNREADABLE = "?"  # the version of a module whose manifest is broken
+
+
+def _summary(runtime, installer, offer, plan) -> dict[str, object]:
+    from packaging.version import Version
+
+    loaded = runtime.registry.get(offer.id)
+    return {
+        "id": offer.id,
+        "name": offer.name,
+        "description": offer.description,
+        "version": offer.version,
+        "installed": offer.installed,
+        "update": bool(offer.version and offer.installed)
+        and offer.installed != UNREADABLE
+        and Version(offer.version) > Version(offer.installed),
+        # None: unsigned, by a key this server does not know, or the index is silent.
+        "trust": offer.trust,
+        "signer": offer.signer,
+        "health": loaded.health if loaded and offer.installed else None,
+        "previous": bool(offer.installed) and installer.has_previous(offer.id),
+        "also": [m for m in plan.install if m != offer.id],  # what installing it brings
+        "problems": plan.problems,
+    }
+
+
 @router.get("/registry")
 @permission("core:modules.install")
 def list_registry(request: Request) -> dict[str, object]:
     """What is installed and what the registry offers this core, in one list."""
-    from packaging.version import Version
+    from skyloft.core.shelf import Offer, plan
 
     runtime = request.app.state.skyloft
     installer = _installer(request)
-    problem = None
-    try:
-        catalog = installer.registry.catalog()
-    except (SkyloftError, OSError) as exc:  # what is installed can still be managed
-        catalog, problem = [], str(exc).partition("\n  hint: ")[0]
-    installed = {m.module_id: m for m in runtime.registry.all()}
-    offered = {item["id"] for item in catalog}
+    offers, problem = installer.offers()
     provided = installer.installed_provides()
-    levels = {kid: level for kid, (_, level, _name) in installer.keyring.keys.items()}
-    modules = []
-    for item in catalog:
-        current = installed[item["id"]].version if item["id"] in installed else None
-        modules.append(
-            {
-                **{key: item[key] for key in ("id", "name", "description", "version", "signer")},
-                "installed": current,
-                "update": bool(current) and Version(item["version"]) > Version(current),
-                # None: unsigned, by a key this server does not know, or the index is silent.
-                "trust": levels.get(item["signer"]),
-                # A contract nothing installed provides → the modules that would.
-                "needs": {
-                    contract: [m["id"] for m in catalog if contract in m["provides"]]
-                    for contract in item["requires"]
-                    if contract not in provided
-                },
-                # Only one module may do a job: the installed ones to remove first.
-                "conflicts": sorted(
-                    {provided[c][0] for c in item["provides"] if c in provided} - {item["id"]}
-                ),
-            }
-        )
-    for module_id, module in installed.items():
-        if module_id not in offered:
-            about = module.manifest.module if module.manifest else None
-            modules.append(
-                {
-                    "id": module_id,
-                    "name": about.name if about else module_id,
-                    "description": about.description if about else "",
-                    "version": None,
-                    "signer": None,
-                    "installed": module.version or "?",
-                    "update": False,
-                    "trust": None,
-                    "needs": {},
-                    "conflicts": [],
-                }
-            )
-    for item in modules:
-        module = installed.get(item["id"])
-        item["health"] = module.health if module else None
-        item["previous"] = module is not None and installer.has_previous(item["id"])
+    for module in runtime.registry.all():  # its manifest does not read: shown, as broken
+        offer = offers.setdefault(module.module_id, Offer(module.module_id, module.module_id))
+        if not offer.installed and module.path.is_dir():
+            offer.installed = UNREADABLE
     return {
         "url": installer.registry.url,
         "problem": problem,
         "restart_required": runtime.restart_required,
-        "modules": sorted(modules, key=lambda m: m["id"]),
+        "modules": [
+            _summary(runtime, installer, offers[m], plan(m, offers, provided))
+            for m in sorted(offers)
+        ],
     }
+
+
+@router.get("/registry/{module_id}")
+@permission("core:modules.install")
+def show_module(
+    request: Request, module_id: str, prefer: Annotated[list[str] | None, Query()] = None
+) -> dict[str, object]:
+    """One module: its README, what it needs, and the plan to install it.
+
+    ``prefer`` answers ``choices``: which module does a job that several could do.
+    """
+    from skyloft.core.shelf import plan
+
+    _known_id(module_id)
+    installer = _installer(request)
+    offers, _ = installer.offers()
+    offer = offers.get(module_id)
+    if offer is None:
+        raise ApiError(404, "unknown_module", f"no module '{module_id}' here or in the registry")
+    found = plan(module_id, offers, installer.installed_provides(), prefer or ())
+
+    def brief(other: str) -> dict[str, object]:
+        o = offers[other]
+        return {"id": o.id, "name": o.name, "description": o.description,
+                "version": o.version, "installed": o.installed, "trust": o.trust,
+                "signer": o.signer}  # fmt: skip
+
+    return {
+        **_summary(request.app.state.skyloft, installer, offer, found),
+        "license": offer.license,
+        "homepage": offer.homepage,
+        "size": offer.size,
+        "permissions": offer.permissions,
+        "readme": installer.readme(module_id),
+        # Direct and indirect, the closest to the module last, like the plan.
+        "needs": [
+            {**brief(m), "needed_by": [offers[by].name for by in found.needed_by[m]],
+             "direct": module_id in found.needed_by[m]}
+            for m in _in_order(found, offers)
+        ],
+        "used_by": [
+            brief(o.id) for o in offers.values()
+            if o.installed and o.id != module_id and set(o.requires) & set(offer.provides)
+        ],
+        "plan": [brief(m) for m in found.install],
+        "choices": [
+            {"contract": contract, "modules": [brief(m) for m in options],
+             "chosen": next((m for m in found.install if m in options), None)}
+            for contract, options in found.choices.items()
+        ],
+    }  # fmt: skip
+
+
+def _in_order(found, offers) -> list[str]:
+    here = [m for m in found.needed_by if offers[m].installed]
+    return here + [m for m in found.install if m in found.needed_by]
+
+
+class InstallRequest(BaseModel):
+    # What the person agreed to, dependencies included. Anything else is refused: a registry
+    # that changed in between never adds a module nobody saw.
+    modules: list[str] | None = None
+    trust: Literal["official", "community"] = "official"
 
 
 @router.post("/modules/{module_id}/install", status_code=201)
 @permission("core:modules.install")
-def install_module(request: Request, module_id: str, body: UpdateRequest) -> dict[str, object]:
-    """Install from the registry. Trusting a new key stays on the server (`trust add`)."""
+def install_module(request: Request, module_id: str, body: InstallRequest) -> dict[str, object]:
+    """Install from the registry, with what it needs: all of it, or nothing.
+
+    Trusting a new key stays on the server (`skyloft trust add`)."""
+    from skyloft.core.install import InstallError
+    from skyloft.core.shelf import plan
+
     _known_id(module_id)
+    accepted = {_known_id(m) for m in body.modules or []} | {module_id}
     allow = frozenset({"official"} if body.trust == "official" else {"official", "community"})
-    return _lifecycle(
-        request,
-        lambda inst: inst.install(module_id, version=body.version, allow=allow, signed=True),
-        "installed",
-    )
+    done: list[str] = []
+
+    def action(installer):
+        offers, _ = installer.offers()
+        order = [module_id]  # not offered, or already there: the installer says it better
+        if module_id in offers and not offers[module_id].installed:
+            found = plan(module_id, offers, installer.installed_provides(), accepted)
+            if found.problems:
+                raise InstallError("validate", " ".join(found.problems))
+            if set(found.install) != accepted:
+                names = ", ".join(offers[m].name for m in found.install)
+                raise InstallError(
+                    "validate", f"what would be installed is now: {names}",
+                    "look at the list again, then accept it",
+                )  # fmt: skip
+            order = found.install
+        reports = installer.install_all(order, allow=allow, signed=True)
+        done.extend(report.module for report in reports)
+        return reports[-1]
+
+    answer = _lifecycle(request, action, "installed")
+    return {**answer, "installed": done}
 
 
 @router.delete("/modules/{module_id}")

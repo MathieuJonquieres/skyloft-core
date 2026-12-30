@@ -52,11 +52,13 @@ def shop(tmp_path: Path, monkeypatch):
         ring.add(key.public_key(), "community", "any")
     count = iter(range(1000))
 
-    def put(module_id: str, extra: str = "", *, version="0.1.0", key=known):
+    def put(module_id: str, extra="", *, version="0.1.0", key=known, backend=None, readme=None):
         source = write_module(
             tmp_path / f"src{next(count)}", module_id, manifest(module_id, extra, version),
-            BACKEND_OK.replace("demo:read", f"{module_id}:read"),
+            backend or BACKEND_OK.replace("demo:read", f"{module_id}:read"),
         )  # fmt: skip
+        if readme:
+            (source / "README.md").write_text(readme)
         publish(pack(source, source / "dist", key), registry, ring, allow_unsigned=True)
 
     def client(role: Role = Role.ADMIN) -> TestClient:
@@ -73,36 +75,120 @@ def install(http: TestClient, module_id: str, trust: str = "community"):
     return http.post(f"/api/system/modules/{module_id}/install", json={"trust": trust})
 
 
-def test_the_registry_says_what_fits_and_what_is_missing(shop) -> None:
+def listed(http: TestClient) -> dict[str, dict]:
+    return {m["id"]: m for m in http.get("/api/system/registry").json()["modules"]}
+
+
+def test_the_registry_says_what_fits(shop) -> None:
     _, registry, put, client = shop
     put("notes")
-    put("reader", REQUIRES)
     put("odd", key=put.stranger)
     put("plain", key=None)
     assert install(client(), "notes").status_code == 201
     put("notes", version="0.2.0")
-    put("disk")  # its contract is only in the index: enough to be suggested
     index = json.loads((registry / "registry.json").read_text())
-    index["modules"]["disk"]["versions"]["0.1.0"]["provides"] = ["files.storage"]
     index["modules"]["broken"] = {"versions": {"nope": {}}}
+    index["modules"]["vague"] = {"versions": {"1.0.0": {"url": "v", "sha256": "0", "size": []}}}
+    index["modules"]["vague"]["versions"]["1.0.0"]["provides"] = 7
     # An index written before 1.2 has no words for its modules.
     old = index["modules"]["plain"]["versions"]["0.1.0"]
-    for key in ("name", "description", "provides", "requires", "signer"):
-        del old[key]
+    index["modules"]["plain"]["versions"]["0.1.0"] = {k: old[k] for k in ("url", "sha256", "sdk")}
     (registry / "registry.json").write_text(json.dumps(index))
 
-    body = client().get("/api/system/registry").json()
-    found = {m["id"]: m for m in body["modules"]}
-    assert sorted(found) == ["disk", "notes", "odd", "plain", "reader"]
+    found = listed(client())
+    assert sorted(found) == ["notes", "odd", "plain", "vague"]
     assert found["notes"] == {
         "id": "notes", "name": "Demo", "description": "Test module.", "version": "0.2.0",
-        "installed": "0.1.0", "update": True, "trust": "community",
-        "signer": found["notes"]["signer"], "needs": {}, "conflicts": [], "health": "ok", "previous": False,
+        "installed": "0.1.0", "update": True, "trust": "community", "health": "ok",
+        "signer": found["notes"]["signer"], "previous": False, "also": [], "problems": [],
     }  # fmt: skip
-    # The core's own contract is not missing.
-    assert found["reader"]["needs"] == {"files.storage": ["disk"]}
     assert found["odd"]["trust"] is None and found["odd"]["signer"]
     assert found["plain"]["name"] == "plain" and found["plain"]["trust"] is None
+
+
+# app → (library → storage), and storage is what two modules can do.
+LIBRARY = """
+[provides]
+contracts = ["projects.workspace@1.0"]
+[requires]
+contracts = ["files.storage@^1.0"]
+"""
+APP = """
+[requires]
+contracts = ["projects.workspace@^1.0", "services.registry"]
+"""
+
+
+def chain(put) -> None:
+    put("disk", PROVIDES)
+    put("cloud", PROVIDES)
+    put("library", LIBRARY)
+    put("app", APP)
+
+
+def test_everything_a_module_needs_is_shown_then_installed(shop) -> None:
+    home, _, put, client = shop
+    chain(put)
+    http = client()
+    assert listed(http)["app"]["also"] == ["cloud", "library"]
+    body = http.get("/api/system/registry/app").json()
+    assert [m["id"] for m in body["plan"]] == ["cloud", "library", "app"]  # needed ones first
+    assert [(m["id"], m["direct"]) for m in body["needs"]] == [("cloud", False), ("library", True)]
+    (choice,) = body["choices"]
+    assert (choice["contract"], choice["chosen"]) == ("files.storage", "cloud")
+    assert [m["id"] for m in choice["modules"]] == ["cloud", "disk"]
+    chosen = http.get("/api/system/registry/app?prefer=disk").json()
+    assert [m["id"] for m in chosen["plan"]] == ["disk", "library", "app"]
+
+    # Only what was accepted: silence, or an old list, installs nothing.
+    url = "/api/system/modules/app/install"
+    refused = http.post(url, json={"trust": "community"})
+    assert refused.status_code == 409 and "would be installed is now" in refused.json()["message"]
+    assert list((home / "modules").iterdir()) == []
+
+    accepted = {"trust": "community", "modules": ["disk", "library", "app"]}
+    assert http.post(url, json=accepted).json()["installed"] == ["disk", "library", "app"]
+    after = client()
+    found = listed(after)
+    assert {m for m, about in found.items() if about["installed"]} == {"disk", "library", "app"}
+    assert all(found[m]["health"] for m in ("disk", "library", "app"))
+    assert found["cloud"]["problems"] == [
+        "Demo does the same job as Demo: only one can be installed."
+    ]
+    library = after.get("/api/system/registry/library").json()
+    assert [m["id"] for m in library["used_by"]] == ["app"] and library["plan"] == []
+    assert [(m["id"], m["installed"]) for m in library["needs"]] == [("disk", "0.1.0")]
+
+
+def test_when_one_fails_none_stays(shop) -> None:
+    home, _, put, client = shop
+    put("disk", PROVIDES)
+    put("library", LIBRARY)
+    put("app", APP, backend="raise RuntimeError('boom')\n")
+    http = client()
+    answer = http.post(
+        "/api/system/modules/app/install",
+        json={"trust": "community", "modules": ["disk", "library", "app"]},
+    )
+    assert answer.status_code == 409 and "boom" in answer.json()["message"]
+    assert [p.name for p in (home / "modules").iterdir()] == []
+    assert Lockfile.load(home / "skyloft.lock").modules == {}
+    assert not (home / "state" / "modules" / "disk").exists()
+
+
+def test_the_readme_comes_from_the_registry(shop) -> None:
+    home, registry, put, client = shop
+    put("notes", readme="# Notes\n\nOld words.\n")
+    put("notes", version="0.2.0", readme="# Notes\n\nNew words.\n")
+    assert (registry / "notes" / "README.md").read_text().endswith("New words.\n")
+    http = client()
+    body = http.get("/api/system/registry/notes").json()
+    assert "New words." in body["readme"] and body["size"] > 0
+    write_module(home / "modules", "mine", manifest("mine"))
+    (home / "modules" / "mine" / "README.md").write_text("Only here.")
+    assert client().get("/api/system/registry/mine").json()["readme"] == "Only here."
+    assert http.get("/api/system/registry/ghost").status_code == 404
+    assert http.get("/api/system/registry/..%2Fsecret").status_code in (404, 422)
 
 
 def test_install_then_remove_keeps_the_data(shop) -> None:
@@ -158,11 +244,10 @@ def test_a_module_others_need_stays(shop) -> None:
 def test_two_modules_never_do_the_same_job(shop) -> None:
     home, _, put, client = shop
     write_module(home / "modules", "disk", manifest("disk", PROVIDES))
-    put("cloud", PROVIDES.replace("[provides]", 'provider = "backend.main:files"\n\n[provides]'))
-    listed = client().get("/api/system/registry").json()["modules"]
-    assert {m["id"]: m["conflicts"] for m in listed} == {"cloud": ["disk"], "disk": []}
+    put("cloud", PROVIDES)
+    assert "same job" in listed(client())["cloud"]["problems"][0]
     answer = install(client(), "cloud")
-    assert answer.status_code == 409 and "same job as disk" in answer.json()["message"]
+    assert answer.status_code == 409 and "same job" in answer.json()["message"]
 
 
 def test_members_neither_see_nor_change(shop) -> None:
@@ -170,6 +255,7 @@ def test_members_neither_see_nor_change(shop) -> None:
     put("notes")
     http = client(Role.MEMBER)
     assert http.get("/api/system/registry").status_code == 403
+    assert http.get("/api/system/registry/notes").status_code == 403
     assert install(http, "notes").status_code == 403
     assert http.delete("/api/system/modules/notes").status_code == 403
 
